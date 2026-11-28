@@ -113,11 +113,22 @@ suspend fun cargarDemoSiCorresponde(context: Context, uid: String) {
     val clave = "$CLAVE_YA_INTENTADA:${CuentaLocal.nombreDeBase(uid)}"
     // El candado evita sembrar dos veces si la Activity se recrea (por ejemplo, al rotar) mientras carga.
     candado.withLock {
-        if (prefs.getBoolean(clave, false)) return
+        val db = AppDatabase.obtener(context, uid)
         try {
-            val sembro = sembrarDatosDeEjemplo(AppDatabase.obtener(context, uid))
-            Log.i(TAG, if (sembro) "Datos de demostración cargados" else "La base demo ya tenía datos: no se cargó nada")
-            prefs.edit().putBoolean(clave, true).apply()
+            // Versión 1 (compras, de Carlos): una sola vez por base.
+            if (!prefs.getBoolean(clave, false)) {
+                val sembro = sembrarDatosDeEjemplo(db)
+                Log.i(TAG, if (sembro) "Datos de demostración cargados" else "La base demo ya tenía datos: no se cargó nada")
+                prefs.edit().putBoolean(clave, true).apply()
+            }
+            // Versión 2 (ventas, gastos y secados): también una sola vez, y se agrega a una base demo que ya tenía
+            // la versión 1 sin duplicar ni borrar nada (ampliarDatosDeEjemplo revisa que no se haya cargado antes).
+            val claveV2 = "$clave:v2"
+            if (!prefs.getBoolean(claveV2, false)) {
+                val amplio = ampliarDatosDeEjemplo(db, com.cafesmart.app.data.finanzas.fechaDeHoy())
+                Log.i(TAG, if (amplio) "Ventas, gastos y secados de ejemplo cargados" else "Ampliación no aplicada (ya estaba o falta la semilla)")
+                prefs.edit().putBoolean(claveV2, true).apply()
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

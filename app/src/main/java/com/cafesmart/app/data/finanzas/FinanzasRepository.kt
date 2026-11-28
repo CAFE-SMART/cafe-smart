@@ -130,6 +130,13 @@ data class AjusteGasto(val fecha: Fecha, val montoPesos: Double)
  */
 data class MermaRegistrada(val fecha: Fecha, val kg: Double, val pesos: Double = 0.0, val porcentaje: Double = 0.0)
 
+/**
+ * Cuántas ventas hay: las filas con el mismo ventaId (una venta de varios sublotes) cuentan una vez; las que no traen
+ * id (0, por ejemplo de pruebas o versiones anteriores) cuentan cada una.
+ */
+fun contarVentas(ventas: List<VentaRegistrada>): Int =
+    ventas.filter { it.ventaId != 0L }.map { it.ventaId }.toSet().size + ventas.count { it.ventaId == 0L }
+
 /** Resumen de las ventas dadas en el periodo. Cada venta se calcula con calcularUtilidad y se suman. */
 fun resumirVentas(ventas: List<VentaRegistrada>, periodo: PeriodoFinanciero, hoy: Fecha): ResumenFinanciero {
     val enPeriodo = ventas.filter { enElPeriodo(it.fecha, periodo, hoy) }
@@ -142,7 +149,8 @@ fun resumirVentas(ventas: List<VentaRegistrada>, periodo: PeriodoFinanciero, hoy
         gastos = calculos.sumOf { it.gastosPesos },
         utilidad = calculos.sumOf { it.utilidadPesos },
         mermaKg = 0.0,
-        ventas = enPeriodo.size,
+        // Una venta de varios sublotes cuenta una vez (sus filas comparten ventaId).
+        ventas = contarVentas(enPeriodo),
         ventasSinCostoHistorico = enPeriodo.count { !it.costoHistorico },
     )
 }

@@ -48,7 +48,7 @@ fun indicadoresDelDia(
         ventas = ventas?.filter { it.fecha == hoy }?.let { v ->
             VentasDelDia(
                 // Una venta de varios sublotes cuenta una vez (las filas comparten ventaId).
-                ventas = v.map<VentaRegistrada, Any> { if (it.ventaId != 0L) it.ventaId else it }.toSet().size,
+                ventas = com.cafesmart.app.data.finanzas.contarVentas(v),
                 kgVendidos = redondearKg(v.sumOf { it.kgVendidos }),
                 ingresosPesos = v.sumOf { calcularUtilidad(it.kgVendidos, it.precioVentaKg, it.precioCompraKg, it.gastos).ingresosPesos },
             )
