@@ -43,7 +43,9 @@ class ContactosScreenUiTest {
         compose.waitForIdle()
         compose.onNodeWithText("Ana Pérez").assertIsDisplayed()
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("1234567")
-        compose.onNodeWithText("Ana Pérez").assertIsDisplayed()
+        // Al escribir se abre el teclado y ocupa la parte de abajo: el resultado se lleva a la vista, como haría
+        // la persona, y se comprueba que se ve (la lista ya no queda tapada por el teclado: imePadding).
+        compose.onNodeWithText("Ana Pérez").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Luis Rojas").assertDoesNotExist()
         compose.onNodeWithText("Ana Pérez").performClick()
         compose.onNode(hasSetTextAction() and hasText("Ana Pérez")).performTextReplacement("Ana María Pérez")

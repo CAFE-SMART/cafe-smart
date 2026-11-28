@@ -34,7 +34,9 @@ fun ContactosScreen(estado: ContactosUiState, vm: ContactosViewModel, onBack: ()
     val esCliente = estado.tipo == TipoContacto.CLIENTES
     val plural = if (esCliente) "clientes" else "productores"
     val singular = if (esCliente) "cliente" else "productor"
-    Column(Modifier.fillMaxSize().background(SurfaceScreen)) {
+    // imePadding: con el teclado abierto (al buscar) la lista se acorta por encima de él y los resultados se pueden
+    // ver y desplazar; sin esto quedaban tapados por el teclado.
+    Column(Modifier.fillMaxSize().background(SurfaceScreen).imePadding()) {
         EncabezadoPantalla(titulo = "Clientes y productores", onBack = onBack)
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
