@@ -107,9 +107,9 @@ class ContactosDialogosUiTest {
         return (maxOf(la, lb) / minOf(la, lb)).toDouble()
     }
 
-    /** El fondo del diálogo es blanco, no el lila por defecto de Material 3. */
-    private fun fondoDelDialogoBlanco() {
-        val mapa = compose.onNode(isDialog()).captureToImage().toPixelMap()
+    /** El fondo del diálogo con [titulo] es blanco, no el lila por defecto de Material 3. */
+    private fun fondoDelDialogoBlanco(titulo: String) {
+        val mapa = compose.onNode(isDialog() and hasAnyDescendant(hasText(titulo))).captureToImage().toPixelMap()
         val cuenta = HashMap<Color, Int>()
         for (x in 0 until mapa.width) for (y in 0 until mapa.height) cuenta.merge(mapa[x, y], 1, Int::plus)
         val fondo = cuenta.maxByOrNull { it.value }!!.key
@@ -133,8 +133,10 @@ class ContactosDialogosUiTest {
         pedirEliminar("productor")
         compose.onNodeWithText("¿Eliminar productor?").assertIsDisplayed()
         compose.onNodeWithText("Se eliminará de tus contactos. Esta acción no se puede deshacer.").assertIsDisplayed()
-        compose.onNodeWithText("Luis Rojas", useUnmergedTree = true).assertExists()
-        fondoDelDialogoBlanco()
+        // El nombre aparece en el diálogo como dato secundario.
+        compose.onNode(hasText("Luis Rojas") and hasAnyAncestor(isDialog() and hasAnyDescendant(hasText("¿Eliminar productor?"))),
+            useUnmergedTree = true).assertExists()
+        fondoDelDialogoBlanco("¿Eliminar productor?")
         accionesLegibles("contacto_eliminar_cancelar", "contacto_eliminar_confirmar")
         compose.onNodeWithTag("contacto_eliminar_cancelar").performClick()
         compose.onNodeWithText("¿Eliminar productor?").assertDoesNotExist()
@@ -171,7 +173,7 @@ class ContactosDialogosUiTest {
         compose.waitUntil(5_000) { vm.estado.value.avisoEliminar != null }
         compose.onNodeWithText("No se puede eliminar").assertIsDisplayed()
         compose.onNodeWithText("Este productor tiene 2 compras registradas. Su historial está protegido.").assertIsDisplayed()
-        fondoDelDialogoBlanco()
+        fondoDelDialogoBlanco("No se puede eliminar")
         accionesLegibles("contacto_entendido")
         compose.onNodeWithTag("contacto_entendido").performClick()
         compose.onNodeWithText("No se puede eliminar").assertDoesNotExist()
@@ -204,7 +206,7 @@ class ContactosDialogosUiTest {
         compose.onNodeWithContentDescription("Cerrar").performScrollTo().performClick()
         compose.onNodeWithText("¿Descartar cambios?").assertIsDisplayed()
         compose.onNodeWithText("Perderás los cambios que no hayas guardado.").assertIsDisplayed()
-        fondoDelDialogoBlanco()
+        fondoDelDialogoBlanco("¿Descartar cambios?")
         accionesLegibles("contacto_seguir_editando", "contacto_descartar")
         compose.onNodeWithTag("contacto_seguir_editando").performClick()
         compose.onNode(hasSetTextAction() and hasText("Ana Cambiada")).assertExists()
