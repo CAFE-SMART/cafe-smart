@@ -103,13 +103,53 @@ Si agregas una pantalla, añade su constante en `Routes.kt`, su `composable` en 
 ## Configuración de Firebase
 `google-services.json` no está en el repositorio. Las credenciales están en el Google Doc del equipo (pestaña "Móvil — Credenciales y Firebase"); descárgalo de ahí y colócalo en `app/`. Como referencia de su estructura está `app/google-services.json.example` (quítale el `.example` al nombre).
 
-## Datos de ejemplo (solo debug)
-En la versión **debug**, la primera vez que se abre la app instalada limpia se cargan en Room 4 productores, 9 compras, 7 lotes y 10 sublotes de ejemplo (834 kg en bodega, las cifras del Figma), para probar y grabar las demos. En **release** no se carga nada: el código vive en `app/src/debug/.../data/seed/SemillaDeEjemplo.kt` y en `app/src/release/` hay una función del mismo nombre que no hace nada.
-- Solo se carga una vez y solo si la base no tiene productores ni sublotes (no pisa datos reales). Para repetirla: desinstalar la app o *Borrar almacenamiento*.
-- No crea el Negocio: se crea al registrarse; para el "de 3.000 kg" del Figma, configura la capacidad en Ajustes.
-- Los datos son del dispositivo, no de la cuenta: cualquier usuario que inicie sesión en esa instalación debug verá los mismos productores, compras y sublotes.
-- Se cargan mientras se dibuja la primera pantalla: si en la primera apertura algo muestra 0 kg, cierra y vuelve a abrir la app.
-- Para probar los estados vacíos (por ejemplo, cuenta nueva sin compras) en debug: la marca de "ya se cargó" queda guardada, así que borrar filas con *Database Inspector* no vuelve a sembrar. Bórralas en este orden por las llaves foráneas: `sublote`, `compra`, `lote`, `productor`. Desinstalar la app o *Borrar almacenamiento* sí vuelve a cargar los datos de ejemplo.
+## Modo demostración (datos de ejemplo)
+El modo demostración llena la app con datos ficticios para probar pantallas y grabar demos: 4 productores, 9 compras, 7 lotes y 10 sublotes (834 kg en bodega, las cifras del Figma). No crea ventas, gastos, secados, clientes ni el Negocio.
+
+**Compilación normal (por defecto): sin datos de ejemplo.** Una cuenta nueva empieza vacía y los registros reales no se tocan.
+
+Windows:
+```
+.\gradlew.bat :app:assembleDebug
+```
+macOS/Linux:
+```
+./gradlew :app:assembleDebug
+```
+
+**Compilación con demostración:** se activa solo con la propiedad `cafeSmartDemo`.
+
+Windows:
+```
+.\gradlew.bat :app:assembleDebug -PcafeSmartDemo=true
+```
+macOS/Linux:
+```
+./gradlew :app:assembleDebug -PcafeSmartDemo=true
+```
+
+El comando solo compila la variante habilitada. Los datos se cargan después, al abrir esa app e iniciar sesión, no durante la compilación.
+
+Para instalar el APK (`app/build/outputs/apk/debug/app-debug.apk`), usa Run en Android Studio (agrega `-PcafeSmartDemo=true` en *Settings › Build › Gradle › Command-line options*) o ejecuta:
+```
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Cómo funciona:
+- **Aislada de los datos reales.** Los datos de ejemplo van en una base aparte por cuenta, `cafesmart-demo-<uid>.db`. Nunca se mezclan con la base real de la cuenta (`cafesmart-<uid>.db`) ni con la de otra cuenta.
+- **Una vez por cuenta.** Se cargan una sola vez para cada cuenta que inicia sesión. Reiniciar no duplica nada.
+- **Siempre visible.** Toda la app muestra arriba la franja «Modo demostración: los datos son ficticios».
+- **Accesos provisionales.** Solo en esta variante aparece «Vender sublote» en el Detalle del sublote. Hoy abre pantallas de relleno, porque la venta desde el detalle aún no está desarrollada. En la app normal se vende desde Ventas.
+- **Volver al modo normal.** Compila sin la propiedad e instala encima. La app vuelve a abrir la base real de cada cuenta. La base demo no se borra, pero no se usa.
+- **Activarlo más tarde.** Si se usó la app en modo normal, después se puede activar la demostración: el modo normal no marca nada.
+- **En release no existe.** Allí `BuildConfig.DATOS_DEMO` es siempre `false` y `app/src/release/.../SemillaDeEjemplo.kt` no hace nada, aunque se pase la propiedad.
+
+Las pantallas de solo lectura se abren desde registros reales. Por ejemplo, el **Detalle del sublote** se abre desde Inventario › tipo › calidad › sublote, o desde «Sublotes más antiguos» en Inicio, siempre con el id del sublote elegido.
+
+## Datos de cada cuenta
+Cada cuenta (uid de Firebase) tiene su propia base Room en el teléfono, `cafesmart-<uid>.db`, y sus propios límites de entrada. Una cuenta no puede ver las compras, ventas, gastos, inventario, contactos, secados ni el negocio de otra: la otra base ni siquiera se abre. Cerrar sesión no borra nada; al volver a entrar, la cuenta encuentra sus datos.
+
+La base compartida de versiones anteriores (`cafesmart.db`) no se asigna a ninguna cuenta, porque no se sabe de quién son sus registros. Queda intacta en el teléfono.
 
 ## Pruebas
 El proyecto usa **JUnit 4** para las pruebas unitarias. Están en `app/src/test/java/com/cafesmart/app/` y no necesitan emulador ni celular.
