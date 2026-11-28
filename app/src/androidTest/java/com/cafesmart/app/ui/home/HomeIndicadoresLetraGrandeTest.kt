@@ -36,7 +36,10 @@ class HomeIndicadoresLetraGrandeTest {
             val resultados = mutableListOf<TextLayoutResult>()
             compose.onNodeWithText(etiqueta, useUnmergedTree = true)
                 .fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(resultados)
-            assertFalse("«$etiqueta» se corta con letra $escala", resultados.single().hasVisualOverflow)
+            // El defecto era el texto recortado con puntos suspensivos ("Kg compra…"). hasVisualOverflow no
+            // sirve aquí: también se activa por el interlineado ajustado (13 sp) aunque no se corte nada.
+            val texto = resultados.single()
+            assertFalse("«$etiqueta» se corta con letra $escala", texto.isLineEllipsized(texto.lineCount - 1))
         }
     }
 
