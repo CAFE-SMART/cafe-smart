@@ -39,6 +39,8 @@ data class ResumenFinanciero(
     val ajustesGastos: Long = 0,
     // Valor de la merma al costo de compra del café que se secó (RN-G-26). Informativo: no resta en la utilidad.
     val mermaPesos: Long = 0,
+    // Ventas del periodo sin costo histórico guardado (anteriores a la versión 6): se avisa en el Resumen.
+    val ventasSinCostoHistorico: Int = 0,
     // Cuántas ventas hay en el periodo.
     val ventas: Int = 0,
     // Total pagado por las compras del periodo y cuántas fueron.
@@ -81,6 +83,9 @@ data class VentaRegistrada(
     val detalle: String = "",
     // Hora de la venta (milisegundos), para ordenar movimientos del mismo día. 0 = desconocida.
     val instante: Long = 0L,
+    // false = venta guardada antes de la versión 6: su costo y gastos se calculan con los datos actuales del
+    // sublote (no se guardaron al vender). No es un costo histórico garantizado.
+    val costoHistorico: Boolean = true,
 )
 
 /**
@@ -136,6 +141,7 @@ fun resumirVentas(ventas: List<VentaRegistrada>, periodo: PeriodoFinanciero, hoy
         utilidad = calculos.sumOf { it.utilidadPesos },
         mermaKg = 0.0,
         ventas = enPeriodo.size,
+        ventasSinCostoHistorico = enPeriodo.count { !it.costoHistorico },
     )
 }
 

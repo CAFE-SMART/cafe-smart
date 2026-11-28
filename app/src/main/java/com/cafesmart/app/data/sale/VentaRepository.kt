@@ -189,6 +189,8 @@ fun costoHistoricoRoom(base: AppDatabase): suspend (Long, Double) -> RegistroHis
         val contribuciones = contribucionesDeGastos(
             sublotes, base.gastoDao().todosLosRepartos(), base.secadoDao().listarFinalizados(), gastos,
         )
-        registroHistorico(sublote, kg, contribuciones, gastos.maxOfOrNull { it.id } ?: 0L)
+        // kg ya vendidos de este sublote con costo histórico: para repartir el redondeo sin perder pesos.
+        val antes = base.ventaDao().listarDetalles().filter { it.subloteId == subloteId && it.costoKgRegistrado != null }.sumOf { it.pesoKg }
+        registroHistorico(sublote, kg, contribuciones, gastos.maxOfOrNull { it.id } ?: 0L, antes)
     }
 }

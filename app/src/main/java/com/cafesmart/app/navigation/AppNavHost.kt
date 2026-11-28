@@ -812,7 +812,7 @@ fun AppNavHost(
         // ── Ajustes ─────────────────────────────────────────
         composable(Routes.SETTINGS) { entrada ->
             val settingsViewModel: SettingsViewModel = viewModel {
-                SettingsViewModel(FirebaseSessionGateway, negocios, PreferenciaNotificacionesLocal(context))
+                SettingsViewModel(FirebaseSessionGateway, negocios, PreferenciaNotificacionesLocal(context, FirebaseSessionGateway.usuarioActual()?.uid))
             }
             val settingsState by settingsViewModel.uiState.collectAsState()
             // Avisos que dejan otras pantallas al volver a Ajustes (por ejemplo "Información de empresa"):

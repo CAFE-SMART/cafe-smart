@@ -149,7 +149,13 @@ Las pantallas de solo lectura se abren desde registros reales. Por ejemplo, el *
 ## Datos de cada cuenta
 Cada cuenta (uid de Firebase) tiene su propia base Room en el teléfono, `cafesmart-<uid>.db`, y sus propios límites de entrada. Una cuenta no puede ver las compras, ventas, gastos, inventario, contactos, secados ni el negocio de otra: la otra base ni siquiera se abre. Cerrar sesión no borra nada; al volver a entrar, la cuenta encuentra sus datos.
 
-La base compartida de versiones anteriores (`cafesmart.db`) no se asigna a ninguna cuenta, porque no se sabe de quién son sus registros. Queda intacta en el teléfono.
+También son de cada cuenta los límites de entrada, la preferencia de notificaciones, los borradores de compra y venta y la clave financiera. «Recordar mi cuenta» es del teléfono: decide si al abrir la app se conserva la sesión.
+
+Los repositorios se crean con la base de la cuenta que inició la operación: si la sesión cambia a mitad de una operación, esta termina en la base de su cuenta, nunca en la de otra. Al cerrar sesión se descartan las pantallas y sus ViewModels.
+
+La base compartida de versiones anteriores (`cafesmart.db`) no se asigna a ninguna cuenta, porque no se sabe de quién son sus registros. Queda intacta en el teléfono y la app no la abre. Asignarla a una cuenta es una decisión manual: copiar el archivo como `cafesmart-<uid>.db` con la app cerrada.
+
+Las ventas guardadas antes de la versión 6 de la base no tienen su costo guardado al vender. Se calculan con los datos actuales del sublote, y el Resumen financiero avisa cuántas son.
 
 ## Pruebas
 El proyecto usa **JUnit 4** para las pruebas unitarias. Están en `app/src/test/java/com/cafesmart/app/` y no necesitan emulador ni celular.

@@ -81,16 +81,20 @@ data class RegistroHistorico(val costoKg: Long, val gastosPesos: Long, val ultim
 /**
  * Costo histórico de vender [kg] del sublote [sublote] ahora: su costo por kg y los gastos que ya existen (hasta el
  * gasto de id más alto, [ultimoGastoId]) en proporción a los kg vendidos.
+ * Redondeo a pesos sin perder ni sumar pesos: se redondea lo acumulado ([kgVendidosAntes] + [kg]) y se resta lo
+ * acumulado antes. Así tres ventas de un tercio de $50.000 dan 16.667 + 16.666 + 16.667 = 50.000.
  */
 fun registroHistorico(
     sublote: SubloteEntity,
     kg: Double,
     contribuciones: Map<Long, Map<Long, Double>>,
     ultimoGastoId: Long,
+    kgVendidosAntes: Double = 0.0,
 ): RegistroHistorico {
-    val proporcion = if (sublote.pesoInicialKg > 0) kg / sublote.pesoInicialKg else 0.0
-    val gastos = contribuciones[sublote.id].orEmpty().filterKeys { it <= ultimoGastoId }.values.sum() * proporcion
-    return RegistroHistorico(sublote.costoKg, Math.round(gastos), ultimoGastoId)
+    val p = sublote.pesoInicialKg
+    val total = contribuciones[sublote.id].orEmpty().filterKeys { it <= ultimoGastoId }.values.sum()
+    val gastos = if (p > 0) Math.round(total * (kgVendidosAntes + kg) / p) - Math.round(total * kgVendidosAntes / p) else 0L
+    return RegistroHistorico(sublote.costoKg, gastos, ultimoGastoId)
 }
 
 /**
@@ -128,6 +132,7 @@ fun ventasRegistradas(
             cliente = venta.clienteId?.let { nombreCliente[it] ?: "Cliente no disponible" } ?: "Sin registrar",
             detalle = listOfNotNull(tipo?.let { "Café ${it.etiqueta.lowercase()}" }, kgTexto(d.pesoKg)).joinToString(" · "),
             instante = venta.fecha,
+            costoHistorico = d.costoKgRegistrado != null,
         )
     }
 }

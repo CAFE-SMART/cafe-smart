@@ -237,6 +237,12 @@ private fun Contenido(
             }
         }
         Text("Ganancia = ventas − costo del café − gastos", style = AppTypography.bodyMd.copy(color = TextSecondary))
+        // Ventas guardadas antes de que la app guardara el costo al vender: su costo se calcula con los datos de hoy.
+        if (disponible && resumen.ventasSinCostoHistorico > 0) Text(
+            if (resumen.ventasSinCostoHistorico == 1) "1 venta anterior usa el costo actual del sublote: no se guardó su costo al vender."
+            else "${resumen.ventasSinCostoHistorico} ventas anteriores usan el costo actual del sublote: no se guardó su costo al vender.",
+            style = AppTypography.helper.copy(color = TextMuted),
+        )
     }
 
     // Lo comprado y lo gastado en el periodo, se haya vendido o no (no entra en la ganancia de arriba).

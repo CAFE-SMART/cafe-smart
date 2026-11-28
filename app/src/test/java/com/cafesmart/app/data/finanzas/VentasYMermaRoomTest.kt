@@ -270,4 +270,24 @@ class VentasYMermaRoomTest {
         assertEquals(12_500.0, v.precioCompraKg, 0.0); assertEquals(50_000.0, v.gastos, 1e-6)
         assertTrue(ajustesDeGastos(listOf(antigua), listOf(verde100, seco80), repartos, listOf(secado100), gastos).isEmpty())
     }
+
+    @Test fun repartirUnGastoEntreTresVentasNoPierdeNiSumaPesos() {
+        val sub = SubloteEntity(id = 31, loteId = 2, pesoInicialKg = 30.0, pesoDisponibleKg = 30.0, costoKg = 10_000, fechaIngreso = milis)
+        val contrib = contribucionesDeGastos(listOf(sub), listOf(GastoSubloteEntity(1, 31, 50_000)), emptyList(), listOf(transporte))
+        var antes = 0.0
+        val gastos = (1..3).map { registroHistorico(sub, 10.0, contrib, 1, antes).gastosPesos.also { antes += 10.0 } }
+        assertEquals(listOf(16_667L, 16_666L, 16_667L), gastos)
+        assertEquals(50_000L, gastos.sum())
+    }
+
+    @Test fun lasVentasSinCostoHistoricoSeMarcanYSeCuentanEnElResumen() {
+        val antigua = VentaSubloteEntity(1, 22, 30.0, 20_000)
+        val nueva = conHistorico(listOf(50.0), listOf(transporte21), listOf(reparto21)).single().copy(ventaId = 2)
+        val v = ventasRegistradas(
+            listOf(VentaEntity(1, null, milis, 0), VentaEntity(2, null, milis, 0)), listOf(antigua, nueva),
+            listOf(verde100, seco80), lotes, emptyList(), listOf(reparto21), listOf(secado100), listOf(transporte21),
+        )
+        assertEquals(listOf(true, false), v.map { it.costoHistorico })   // la más nueva (id 2) primero
+        assertEquals(1, resumirVentas(v, PeriodoFinanciero.HOY, hoy).ventasSinCostoHistorico)
+    }
 }

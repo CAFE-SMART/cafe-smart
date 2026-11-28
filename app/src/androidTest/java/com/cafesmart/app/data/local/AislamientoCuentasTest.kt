@@ -51,6 +51,20 @@ class AislamientoCuentasTest {
         assertEquals("Productor de A", AppDatabase.obtener(contexto, a).productorDao().listar().single().nombre)
     }
 
+    @Test fun unaOperacionIniciadaPorUnaCuentaNoEscribeEnLaBaseDeOtra() = runBlocking {
+        val anterior = CuentaLocal.uidActual
+        try {
+            CuentaLocal.uidActual = { a }
+            val repoDeA = com.cafesmart.app.data.purchase.PurchaseRepository.de(contexto)   // ligado a la base de A
+            CuentaLocal.uidActual = { b }                                                   // cambia la sesión
+            repoDeA.guardarProductor(com.cafesmart.app.data.model.Productor(nombre = "Iniciado por A", documento = "3000003"))
+            assertEquals(listOf("Iniciado por A"), AppDatabase.obtener(contexto, a).productorDao().listar().map { it.nombre })
+            assertTrue(AppDatabase.obtener(contexto, b).productorDao().listar().isEmpty())
+            // Lo que se abra ahora (sesión de B) ya es de B.
+            assertTrue(com.cafesmart.app.data.purchase.PurchaseRepository.de(contexto).listarProductores().isEmpty())
+        } finally { CuentaLocal.uidActual = anterior }
+    }
+
     @Test fun sinSesionSeUsaUnaBaseVaciaPropia() {
         assertEquals("cafesmart-sin-sesion.db", CuentaLocal.nombreDeBase(null, demo = false))
         assertNotEquals(CuentaLocal.BASE_ANTERIOR_SIN_DUENO, CuentaLocal.nombreDeBase(null, demo = false))
