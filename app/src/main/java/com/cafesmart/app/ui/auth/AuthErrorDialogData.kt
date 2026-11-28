@@ -82,8 +82,8 @@ fun authErrorDialogData(error: AuthError, origin: AuthOrigin): AuthErrorDialogDa
             origin = origin
         )
 
-        // Fallo inesperado: puede ser pasajero, así que se deja reintentar.
-        error == AuthError.DESCONOCIDO -> AuthErrorDialogData(
+        // Fallo inesperado o servicio no disponible: puede ser pasajero, así que se deja reintentar.
+        error == AuthError.DESCONOCIDO || error == AuthError.SERVICIO_NO_DISPONIBLE -> AuthErrorDialogData(
             title = titulo,
             message = error.mensaje,
             sinConexion = false,

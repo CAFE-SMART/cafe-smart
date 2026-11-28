@@ -67,10 +67,24 @@ class FirebaseAuthRepository : AuthRepository {
         } catch (e: FirebaseAuthException) {
             AuthResult.Failure(traducir(e.errorCode))
         } catch (e: FirebaseNetworkException) {
+            registrarFallo(e)
             AuthResult.Failure(AuthError.SIN_CONEXION)
         } catch (e: Exception) {
-            AuthResult.Failure(AuthError.DESCONOCIDO)
+            registrarFallo(e)
+            AuthResult.Failure(authErrorDeExcepcion(e))
         }
+}
+
+/** Error para el usuario de una excepción que no es FirebaseAuthException ni FirebaseNetworkException. */
+internal fun authErrorDeExcepcion(e: Exception): AuthError =
+    authErrorDesdeFallo(e.message, generateSequence(e.cause) { it.cause }.any { it is java.io.IOException })
+
+/**
+ * Deja en Logcat (etiqueta CafeSmartAuth) la clase y el mensaje del fallo para diagnosticar en QA. Nunca el correo,
+ * la contraseña ni tokens: los mensajes de Firebase no los incluyen.
+ */
+internal fun registrarFallo(e: Exception) {
+    runCatching { android.util.Log.w("CafeSmartAuth", "Fallo de autenticación: ${e.javaClass.name}: ${e.message}") }
 }
 
 // Convierte un Task de Google en una función suspend, sin necesitar otra librería.
