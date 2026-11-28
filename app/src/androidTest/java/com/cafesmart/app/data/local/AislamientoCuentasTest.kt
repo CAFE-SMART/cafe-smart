@@ -76,9 +76,14 @@ class AislamientoCuentasTest {
         if (BuildConfig.DATOS_DEMO) {
             val real = baseReal(a)
             val demo = AppDatabase.obtener(contexto, a)   // en la variante demo, obtener() abre la base demo
+            // Semilla de compras + ampliación (ventas, gastos y secados): el inventario resulta de esas operaciones.
             assertTrue(demo.subloteDao().listar().isNotEmpty())
+            assertTrue(demo.ventaDao().listar().isNotEmpty())
+            val ventas = demo.ventaDao().listar().size
             val kg = demo.subloteDao().listar().sumOf { it.pesoDisponibleKg }
-            assertEquals(834.0, kg, 0.001)
+            cargarDemoSiCorresponde(contexto, a)          // otra apertura: no duplica nada
+            assertEquals(ventas, demo.ventaDao().listar().size)
+            assertEquals(kg, demo.subloteDao().listar().sumOf { it.pesoDisponibleKg }, 0.001)
             // La base real de la cuenta y la de otra cuenta quedan vacías.
             assertTrue(real.productorDao().listar().isEmpty())
             assertTrue(AppDatabase.obtener(contexto, b).subloteDao().listar().isEmpty())
