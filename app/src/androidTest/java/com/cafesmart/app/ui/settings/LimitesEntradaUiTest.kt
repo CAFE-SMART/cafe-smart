@@ -63,15 +63,18 @@ class LimitesEntradaUiTest {
 
     @Test fun preferenciasPersistenYSeRestablecen() {
         val contexto = ApplicationProvider.getApplicationContext<Context>()
-        val config = ConfiguracionLimites(AlmacenLimitesPreferencias(contexto))
+        // Cuentas sintéticas: los límites de A no se ven en B.
+        val config = ConfiguracionLimites(AlmacenLimitesPreferencias(contexto, "uid-prueba-limites-a"))
+        val otra = ConfiguracionLimites(AlmacenLimitesPreferencias(contexto, "uid-prueba-limites-b"))
         try {
-            config.restablecer()
+            config.restablecer(); otra.restablecer()
             config.guardar(BorradorLimites.de(LimitesDeEntrada.PREDETERMINADOS).copy(gastoMin = "5000"))
             LimitesVigentes.aplicar(LimitesDeEntrada.PREDETERMINADOS)
-            assertEquals(5000L, ConfiguracionLimites(AlmacenLimitesPreferencias(contexto)).cargar().gastoMinimoCop)
+            assertEquals(5000L, ConfiguracionLimites(AlmacenLimitesPreferencias(contexto, "uid-prueba-limites-a")).cargar().gastoMinimoCop)
+            assertEquals(LimitesDeEntrada.PREDETERMINADOS, otra.cargar())
             config.restablecer()
-            assertEquals(LimitesDeEntrada.PREDETERMINADOS, ConfiguracionLimites(AlmacenLimitesPreferencias(contexto)).cargar())
-        } finally { config.restablecer() }
+            assertEquals(LimitesDeEntrada.PREDETERMINADOS, ConfiguracionLimites(AlmacenLimitesPreferencias(contexto, "uid-prueba-limites-a")).cargar())
+        } finally { config.restablecer(); otra.restablecer(); LimitesVigentes.aplicar(LimitesDeEntrada.PREDETERMINADOS) }
     }
 
     @Test fun camposLargosSeEditanConFuenteAmpliada() {

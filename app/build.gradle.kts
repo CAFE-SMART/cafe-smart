@@ -5,6 +5,11 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// Modo demostración: datos ficticios SOLO si se pide al compilar (debug), por ejemplo
+//   ./gradlew :app:assembleDebug -PcafeSmartDemo=true
+// Sin la propiedad (o en release) la app nunca crea datos de ejemplo. Ver README, "Modo demostración".
+val cafeSmartDemo = (findProperty("cafeSmartDemo") as String?)?.trim().equals("true", ignoreCase = true)
+
 android {
     namespace = "com.cafesmart.app"
     compileSdk {
@@ -22,7 +27,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("boolean", "DATOS_DEMO", cafeSmartDemo.toString())
+        }
         release {
+            // En release el modo demostración no existe, aunque se pase la propiedad.
+            buildConfigField("boolean", "DATOS_DEMO", "false")
             optimization {
                 enable = false
             }
@@ -34,6 +44,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

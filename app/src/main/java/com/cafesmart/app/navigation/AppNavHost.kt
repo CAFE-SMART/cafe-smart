@@ -4,6 +4,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,6 +22,8 @@ import com.cafesmart.app.data.inventario.InventoryRepository
 import com.cafesmart.app.data.inventario.OrigenOcupacionRoom
 import com.cafesmart.app.data.sale.VentaRepository
 import com.cafesmart.app.data.local.AppDatabase
+import com.cafesmart.app.data.local.CuentaLocal
+import com.cafesmart.app.data.local.PorCuenta
 import com.cafesmart.app.data.purchase.PurchaseRepository
 import com.cafesmart.app.ui.finance.HistorialFinancieroScreen
 import com.cafesmart.app.ui.settings.CapacidadBodegaScreen
@@ -189,21 +192,41 @@ fun AppNavHost(
         }
     }
 
-    // Guarda el negocio del registro en Room (nombre, tipo y teléfono). Sin uid (modo demostración) no guarda.
-    val negocios = remember { NegocioRepository.de(context) }
+    // Cada cuenta tiene su propia base Room (CuentaLocal). PorCuenta entrega en cada lectura el repositorio de la
+    // cuenta con sesión, sin cambiar de objeto: la navegación no se rehace al iniciar o cerrar sesión.
+    // Negocio de la cuenta (nombre, tipo, teléfono, bodega y bulto).
+    val negocios: NegocioRepository by remember<PorCuenta<NegocioRepository>> { PorCuenta<NegocioRepository> { NegocioRepository.de(context) } }
     // Compras y bodega en Room: el repositorio guarda productores y compras; la ocupación suma los sublotes con existencia.
-    val compras = remember { PurchaseRepository.de(context) }
-    val ocupacion = remember { OrigenOcupacionRoom(AppDatabase.obtener(context).subloteDao()) }
+    val compras: PurchaseRepository by remember<PorCuenta<PurchaseRepository>> { PorCuenta<PurchaseRepository> { PurchaseRepository.de(context) } }
+    val ocupacion: OrigenOcupacionRoom by remember<PorCuenta<OrigenOcupacionRoom>> { PorCuenta<OrigenOcupacionRoom> { OrigenOcupacionRoom(AppDatabase.obtener(context).subloteDao()) } }
     // Ventas en Room: el repositorio guarda clientes y ventas; el inventario es el mismo que lee la pantalla Inventario.
-    val ventas = remember { VentaRepository.de(context) }
-    val inventario = remember { InventoryRepository.de(context) }
-    // Secado: por ahora el repositorio de ejemplo (en memoria); se cambia por Room cuando exista.
-    val secadoRepositorio = remember { SecadoRepository.de(context) }
+    val ventas: VentaRepository by remember<PorCuenta<VentaRepository>> { PorCuenta<VentaRepository> { VentaRepository.de(context) } }
+    val inventario: InventoryRepository by remember<PorCuenta<InventoryRepository>> { PorCuenta<InventoryRepository> { InventoryRepository.de(context) } }
+    // Secado en Room.
+    val secadoRepositorio: SecadoRepository by remember<PorCuenta<SecadoRepository>> { PorCuenta<SecadoRepository> { SecadoRepository.de(context) } }
     val scope = rememberCoroutineScope()
+
+    // Cuenta con sesión: al cambiar, se cargan sus límites y, solo en la variante de demostración, sus datos
+    // de ejemplo (en su base demo, nunca en la real).
+    var uidSesion by remember { mutableStateOf(FirebaseSessionGateway.usuarioActual()?.uid) }
+    DisposableEffect(Unit) {
+        val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
+        val oyente = com.google.firebase.auth.FirebaseAuth.AuthStateListener { uidSesion = it.currentUser?.uid }
+        auth.addAuthStateListener(oyente)
+        onDispose { auth.removeAuthStateListener(oyente) }
+    }
+    LaunchedEffect(uidSesion) {
+        com.cafesmart.app.data.limites.ConfiguracionLimites(
+            com.cafesmart.app.data.limites.AlmacenLimitesPreferencias(context, uidSesion)
+        ).cargar()
+        uidSesion?.let { com.cafesmart.app.data.seed.cargarDemoSiCorresponde(context, it) }
+    }
+
     val guardarNegocio: (RegistrationData) -> Unit = { data ->
         FirebaseSessionGateway.usuarioActual()?.uid?.let { uid ->
             scope.launch {
-                negocios.guardar(
+                // La base de la cuenta recién creada (no la que había antes de registrarse).
+                NegocioRepository.de(context).guardar(
                     negocioDesdeRegistro(
                         uid = uid,
                         nombre = data.businessName,
@@ -552,7 +575,9 @@ fun AppNavHost(
                 batchId = batchId,
                 onBack = { navController.popBackStack() },
                 onVerGastos = { navController.navigateTo(Routes.inventoryBatchExpenses(batchId)) },
-                onVender = { navController.navigateTo(Routes.saleBatchStep1(batchId)) },
+                // "Vender sublote" todavía abre pantallas de relleno (la venta desde el detalle no está desarrollada):
+                // solo se ofrece en la variante de demostración. En la app normal se vende desde Ventas.
+                onVender = if (CuentaLocal.demo) ({ navController.navigateTo(Routes.saleBatchStep1(batchId)) }) else null,
             )
         }
         composable(
@@ -844,7 +869,7 @@ fun AppNavHost(
         composable(Routes.SETTINGS_LIMITS) {
             val configuracion = remember {
                 com.cafesmart.app.data.limites.ConfiguracionLimites(
-                    com.cafesmart.app.data.limites.AlmacenLimitesPreferencias(context)
+                    com.cafesmart.app.data.limites.AlmacenLimitesPreferencias(context, FirebaseSessionGateway.usuarioActual()?.uid)
                 )
             }
             com.cafesmart.app.ui.settings.LimitesEntradaScreen(configuracion, onBack = { navController.popBackStack() })

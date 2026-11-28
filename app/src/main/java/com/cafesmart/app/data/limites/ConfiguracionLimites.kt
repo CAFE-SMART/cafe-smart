@@ -17,9 +17,14 @@ interface AlmacenLimites {
     fun borrar()
 }
 
-/** En el teléfono (SharedPreferences, archivo propio): sobrevive a cerrar y abrir la app. */
-class AlmacenLimitesPreferencias(context: Context) : AlmacenLimites {
-    private val prefs = context.applicationContext.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
+/**
+ * En el teléfono (SharedPreferences): sobrevive a cerrar y abrir la app. Un archivo por cuenta ([uid]): los límites
+ * son de cada negocio. El archivo anterior, compartido y sin dueño, no se asigna a ninguna cuenta.
+ */
+class AlmacenLimitesPreferencias(context: Context, uid: String?) : AlmacenLimites {
+    private val prefs = context.applicationContext.getSharedPreferences(
+        "${ARCHIVO}_${uid?.replace(Regex("[^A-Za-z0-9_-]"), "_") ?: "sin_sesion"}", Context.MODE_PRIVATE,
+    )
 
     override fun leer(): LimitesDeEntrada? {
         if (!prefs.contains(PESO_MIN)) return null

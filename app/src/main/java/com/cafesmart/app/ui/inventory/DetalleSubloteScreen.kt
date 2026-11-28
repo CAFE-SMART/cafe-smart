@@ -87,7 +87,7 @@ fun DetalleSubloteRoute(
     batchId: String,
     onBack: () -> Unit,
     onVerGastos: () -> Unit,
-    onVender: () -> Unit,
+    onVender: (() -> Unit)?,
     negocios: NegocioRepository? = null,
     uid: String? = null,
 ) {
@@ -103,7 +103,7 @@ fun DetalleSubloteScreen(
     estado: DetalleSubloteUiState,
     onBack: () -> Unit,
     onVerGastos: () -> Unit,
-    onVender: () -> Unit,
+    onVender: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize().background(SurfaceScreen).safeDrawingPadding()) {
@@ -128,7 +128,7 @@ fun DetalleSubloteScreen(
 private fun Contenido(
     d: DetalleSublote,
     onVerGastos: () -> Unit,
-    onVender: () -> Unit,
+    onVender: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -151,7 +151,8 @@ private fun Contenido(
                     Modifier.fillMaxWidth().padding(horizontal = Spacing.s20, vertical = Spacing.s16),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    ContinueButton(
+                    // null = la venta desde el detalle no está disponible (solo existe como relleno en la demostración).
+                    if (onVender != null) ContinueButton(
                         text = "Vender sublote",
                         onClick = onVender,
                         enabled = !d.agotado,
