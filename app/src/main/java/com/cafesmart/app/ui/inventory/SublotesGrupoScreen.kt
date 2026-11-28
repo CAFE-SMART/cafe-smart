@@ -15,6 +15,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -115,7 +118,9 @@ private fun ResumenGrupo(g: GrupoSublotes) {
                     Icon(iconoDelTipo(g.tipo), contentDescription = null, tint = colorDelTipo(g.tipo), modifier = Modifier.size(26.dp))
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.s6)) {
-                    Text("Café ${g.tipo.etiqueta.lowercase()}", style = AppTypography.titleModal.copy(fontSize = 20.sp))
+                    // Encabezado para TalkBack: permite saltar entre secciones.
+                    Text("Café ${g.tipo.etiqueta.lowercase()}", style = AppTypography.titleModal.copy(fontSize = 20.sp),
+                        modifier = Modifier.semantics { heading() })
                     EtiquetaCalidad(g.calidad, "Calidad ${g.calidad.etiqueta.lowercase()}")
                 }
             }
@@ -177,7 +182,8 @@ private fun ValorGrupo(texto: String, sinDato: Boolean = false) {
 @Composable
 private fun EncabezadoSublotes(cantidad: Int, orden: OrdenInventario, onOrdenChange: (OrdenInventario) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("Sublotes ($cantidad)", style = AppTypography.titleCard.copy(fontSize = 15.sp), modifier = Modifier.weight(1f))
+        Text("Sublotes ($cantidad)", style = AppTypography.titleCard.copy(fontSize = 15.sp),
+            modifier = Modifier.weight(1f).semantics { heading() })
         val otro = if (orden == OrdenInventario.MAS_RECIENTE) OrdenInventario.MAS_ANTIGUO else OrdenInventario.MAS_RECIENTE
         TextButton(onClick = { onOrdenChange(otro) }) {
             Text("${orden.etiqueta} primero", style = AppTypography.helper.copy(fontSize = 13.sp))
@@ -195,7 +201,8 @@ private fun TarjetaSublote(f: FilaSublote, colorCalidad: Color, onClick: () -> U
     ) {
         Column(
             Modifier
-                .clickable(onClick = onClick)
+                // TalkBack anuncia la tarjeta como botón y qué abre.
+                .clickable(role = Role.Button, onClickLabel = "Ver detalle del ${f.nombre}", onClick = onClick)
                 .drawBehind { drawRect(colorCalidad, size = Size(5.dp.toPx(), size.height)) }
                 .padding(start = 23.dp, end = 16.dp, top = 18.dp, bottom = 18.dp), // 5 dp de franja + 18
             verticalArrangement = Arrangement.spacedBy(Spacing.s16)
