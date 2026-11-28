@@ -62,6 +62,7 @@ import com.cafesmart.app.ui.components.CafeIcon
 
 // Tema de la aplicación
 import com.cafesmart.app.ui.theme.CafesmartTheme
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import com.cafesmart.app.data.model.Calidad
 import com.cafesmart.app.data.model.TipoCafe
@@ -1184,128 +1185,94 @@ private fun ResumenDelDia(
  */
 @Composable
 private fun TarjetaResumen(
-
     titulo: String,
-
     valor: String,
-
     icono: String,
-
     fondoIcono: Color,
-
     colorIcono: Color
 ) {
+    // Con letra grande (escala 1,3 o más) el ícono va encima del texto: así la etiqueta usa todo el ancho
+    // de la tarjeta y "Kg comprados" no se corta. Con la letra normal la tarjeta se ve igual que antes.
+    val letraGrande = LocalDensity.current.fontScale >= ESCALA_LETRA_GRANDE
 
-    Row(
+    val marco = Modifier
+        .fillMaxWidth()
+        // Altura mínima
+        .heightIn(min = 68.dp)
+        // Borde de la tarjeta
+        .border(
+            width = 1.dp,
+            color = Borde,
+            shape = RoundedCornerShape(12.dp)
+        )
+        // Espacio interno
+        .padding(10.dp)
 
-        modifier = Modifier
-
-            .fillMaxWidth()
-
-            // Altura mínima
-            .heightIn(min = 68.dp)
-
-            // Borde de la tarjeta
-            .border(
-
-                width = 1.dp,
-
-                color = Borde,
-
-                shape = RoundedCornerShape(12.dp)
-            )
-
-            // Espacio interno
-            .padding(10.dp),
-
-        verticalAlignment = Alignment.CenterVertically,
-
-        horizontalArrangement =
-            Arrangement.spacedBy(8.dp)
-    ) {
-
-
-        // ====================================================
-        // 29. ÍCONO DEL INDICADOR
-        // ====================================================
-
+    // ====================================================
+    // 29. ÍCONO DEL INDICADOR
+    // ====================================================
+    val iconoIndicador: @Composable () -> Unit = {
         Box(
-
             modifier = Modifier
-
                 .size(36.dp)
-
-                .clip(
-                    RoundedCornerShape(10.dp)
-                )
-
-                .background(
-                    fondoIcono
-                ),
-
+                .clip(RoundedCornerShape(10.dp))
+                .background(fondoIcono),
             contentAlignment = Alignment.Center
         ) {
-
             CafeIcon(
-
                 name = icono,
-
                 color = colorIcono,
-
                 modifier = Modifier.size(23.dp)
             )
         }
+    }
 
-
-        // ====================================================
-        // 30. INFORMACIÓN DEL INDICADOR
-        // ====================================================
-
-        Column(
-
-            modifier = Modifier.weight(1f)
-        ) {
-
-
-            // ================================================
-            // NOMBRE DEL INDICADOR
-            // ================================================
-
+    // ====================================================
+    // 30. INFORMACIÓN DEL INDICADOR
+    // ====================================================
+    val informacion: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier = modifier) {
+            // Nombre del indicador: máximo dos líneas; si aun así no cabe, puntos suspensivos.
             Text(
-
                 text = titulo,
-
                 color = Gris,
-
                 fontSize = 11.sp,
-
                 lineHeight = 13.sp,
-
-                // Máximo dos líneas
                 maxLines = 2,
-
-                // Agrega puntos suspensivos si no cabe
                 overflow = TextOverflow.Ellipsis
             )
-
-
-            // ================================================
-            // VALOR DEL INDICADOR
-            // ================================================
-
+            // Valor del indicador
             Text(
-
                 text = valor,
-
                 color = Texto,
-
                 fontSize = 18.sp,
-
                 fontWeight = FontWeight.Bold
             )
         }
     }
+
+    if (letraGrande) {
+        Column(
+            modifier = marco,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            iconoIndicador()
+            informacion(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(
+            modifier = marco,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            iconoIndicador()
+            informacion(Modifier.weight(1f))
+        }
+    }
 }
+
+// Escala de letra (Ajustes del teléfono) desde la que las tarjetas del resumen ponen el ícono arriba.
+internal const val ESCALA_LETRA_GRANDE = 1.3f
 
 
 // ============================================================

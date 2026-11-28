@@ -1,0 +1,50 @@
+package com.cafesmart.app.ui.home
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import com.cafesmart.app.data.model.Fecha
+import com.cafesmart.app.ui.theme.CafesmartTheme
+import com.cafesmart.app.viewmodel.home.HomeUiState
+import com.cafesmart.app.viewmodel.inventory.resumirInventario
+import org.junit.Assert.assertFalse
+import org.junit.Rule
+import org.junit.Test
+
+// Las etiquetas del resumen del día se leen completas con la letra del teléfono aumentada.
+// En un Xiaomi con letra 1,5, "Kg comprados" se cortaba como "Kg compra…".
+class HomeIndicadoresLetraGrandeTest {
+    @get:Rule val compose = createComposeRule()
+
+    // Las dos etiquetas largas de la segunda fila; "Compras" y "Ventas" caben de sobra.
+    private val etiquetas = listOf("Kg comprados", "Kg vendidos")
+
+    private fun comprobarSinCorte(escala: Float) {
+        compose.setContent {
+            val densidad = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(densidad.density, escala)) {
+                CafesmartTheme {
+                    HomeScreen(estado = HomeUiState(resumirInventario(emptyList(), 0.0), hoy = Fecha(28, 11, 2026)))
+                }
+            }
+        }
+        for (etiqueta in etiquetas) {
+            val resultados = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(etiqueta, useUnmergedTree = true)
+                .fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(resultados)
+            assertFalse("«$etiqueta» se corta con letra $escala", resultados.single().hasVisualOverflow)
+        }
+    }
+
+    @Test fun letraNormal() = comprobarSinCorte(1.0f)
+
+    @Test fun letraDelTelefonoDeLaUsuaria() = comprobarSinCorte(1.1f)
+
+    @Test fun letraGrande() = comprobarSinCorte(1.5f)
+
+    @Test fun letraMaxima() = comprobarSinCorte(2.0f)
+}
