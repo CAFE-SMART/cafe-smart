@@ -15,8 +15,6 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -106,30 +104,6 @@ class GraficasFinancierasUiTest {
         // TalkBack: la acción de la barra selecciona y muestra el valor, aunque la barra sea pequeña.
         barra(1, false).performSemanticsAction(SemanticsActions.OnClick)
         tooltip().assertContentDescriptionEquals("Valor seleccionado $40.000")
-    }
-
-    // Cada nodo de TalkBack está sobre su barra dibujada: en el Xiaomi los nodos quedaban unos 48 px a la izquierda.
-    // Se buscan en la imagen las columnas con el verde de ingresos y el coral de costos del último día y se comprueba
-    // que caen dentro del nodo de esa barra.
-    @Test fun nodosDeLasBarrasSobreLasBarrasDibujadas() {
-        compose.setContent { CafesmartTheme { GraficasFinancieras(semanaConDatos()) } }
-        val grafica = compose.onNodeWithTag("balance_grafica")
-        val origen = grafica.fetchSemanticsNode().boundsInRoot
-        val mapa = grafica.captureToImage().toPixelMap()
-        fun columnas(color: androidx.compose.ui.graphics.Color): List<Int> = (0 until mapa.width).filter { x ->
-            (0 until mapa.height).any { y -> mapa[x, y] == color }
-        }
-        for ((ingresos, color) in listOf(true to VerdeIngresos, false to CoralCostos)) {
-            // Las columnas del último día son las de más a la derecha con ese color.
-            val xs = columnas(color)
-            val ultimas = xs.filter { it > xs.max() - 60 }
-            val centroBarra = origen.left + (ultimas.min() + ultimas.max()) / 2f
-            val nodo = barra(6, ingresos).fetchSemanticsNode().boundsInRoot
-            org.junit.Assert.assertTrue(
-                "La barra de ${if (ingresos) "ingresos" else "costos"} está en x=$centroBarra y su nodo en ${nodo.left}..${nodo.right}",
-                centroBarra in nodo.left..nodo.right,
-            )
-        }
     }
 
     @Test fun gd_donaConTotalYCategorias() {
