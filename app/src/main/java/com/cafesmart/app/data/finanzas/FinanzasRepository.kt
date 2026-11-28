@@ -67,6 +67,8 @@ data class VentaRegistrada(
     // Solo para el Historial: a quién se vendió y qué café fue (por ejemplo "Café seco · 200 kg").
     val cliente: String = "Sin registrar",
     val detalle: String = "",
+    // Hora de la venta (milisegundos), para ordenar movimientos del mismo día. 0 = desconocida.
+    val instante: Long = 0L,
 )
 
 /**
@@ -78,6 +80,8 @@ data class CompraRegistrada(
     val totalPesos: Long,
     val productor: String = "Sin registrar",
     val detalle: String = "",
+    // Hora de la compra (milisegundos), para ordenar movimientos del mismo día. 0 = desconocida.
+    val instante: Long = 0L,
 )
 
 /**

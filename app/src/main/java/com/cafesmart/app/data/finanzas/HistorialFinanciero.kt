@@ -19,6 +19,8 @@ data class MovimientoFinanciero(
     val titulo: String,
     val detalle: String,
     val montoPesos: Long,
+    // Hora exacta (milisegundos) si se conoce; ordena los movimientos del mismo día. 0 = desconocida.
+    val instante: Long = 0L,
 )
 
 /** Las cuatro opciones del filtro: Todos, Compras, Ventas y Gastos. */
@@ -48,15 +50,19 @@ fun armarMovimientos(
             titulo = "Venta · ${it.cliente}",
             detalle = it.detalle,
             montoPesos = calcularUtilidad(it.kgVendidos, it.precioVentaKg, it.precioCompraKg, it.gastos).ingresosPesos,
+            instante = it.instante,
         )
     }
     val deCompras = compras.map {
-        MovimientoFinanciero(TipoMovimiento.COMPRA, it.fecha, "Compra · ${it.productor}", it.detalle, -it.totalPesos)
+        MovimientoFinanciero(TipoMovimiento.COMPRA, it.fecha, "Compra · ${it.productor}", it.detalle, -it.totalPesos, it.instante)
     }
     val deGastos = gastos.map {
         MovimientoFinanciero(TipoMovimiento.GASTO, it.fecha, "Gasto · ${it.concepto}", it.detalle, -it.montoPesos)
     }
-    return (deVentas + deCompras + deGastos).sortedByDescending { claveDeFecha(it.fecha) }
+    // Más reciente primero: por día y, dentro del día, por hora (si se conoce). Con la misma hora se conserva el
+    // orden de entrada (sort estable), así el resultado siempre es el mismo.
+    return (deVentas + deCompras + deGastos)
+        .sortedWith(compareByDescending<MovimientoFinanciero> { claveDeFecha(it.fecha) }.thenByDescending { it.instante })
 }
 
 /** Deja solo los movimientos del tipo elegido; con "Todos" devuelve la lista completa. */

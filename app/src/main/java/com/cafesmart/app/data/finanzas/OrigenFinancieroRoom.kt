@@ -17,16 +17,32 @@ import kotlinx.coroutines.flow.first
  * - COMPRAS (Compras en Room, ya en main): lo pagado en cada compra, con su productor y su café. Solo alimentan
  *   "Compras de café" y el Historial; no entran en la ganancia (la ganancia sale de lo VENDIDO).
  *
- * VENTAS (Katherine, PR #43) y merma de secado (Katherine, PR #44-#46) siguen sin conectar. Mientras no lo estén,
- * [ventasConectadas] es false: el Resumen muestra ingresos y ganancia como "No disponible", no como 0.
+ * - VENTAS (Katherine, PR #43) y MERMA de secado (Katherine, PR #46): cuando se pasa [base] se leen de Room
+ *   (ventasRegistradas y mermasRegistradas). Sin [base] (pruebas viejas), [ventasConectadas] es false y el Resumen
+ *   muestra ingresos y ganancia como "No disponible", no como 0.
  */
 class OrigenFinancieroRoom(
     private val gastosRoom: RoomGastosRepository,
     private val comprasDao: CompraDao? = null,
     private val productoresDao: ProductorDao? = null,
     private val inventario: InventoryRepository? = null,
+    private val base: AppDatabase? = null,
 ) : OrigenFinanciero {
-    override val ventasConectadas: Boolean get() = false
+    override val ventasConectadas: Boolean get() = base != null
+
+    override suspend fun ventas(): List<VentaRegistrada> {
+        val db = base ?: return emptyList()
+        return ventasRegistradas(
+            db.ventaDao().listar(), db.ventaDao().listarDetalles(), db.subloteDao().listar(),
+            db.loteDao().listar(), db.clienteDao().listar(), db.gastoDao().todosLosRepartos(),
+            db.secadoDao().listarFinalizados(), db.gastoDao().listarGastos(),
+        )
+    }
+
+    override suspend fun mermas(): List<MermaRegistrada> {
+        val db = base ?: return emptyList()
+        return mermasRegistradas(db.secadoDao().listarFinalizados(), db.subloteDao().listar())
+    }
 
     override suspend fun gastos(): List<GastoRegistrado> = gastosRoom.gastosRegistrados()
 
@@ -45,6 +61,7 @@ class OrigenFinancieroRoom(
                 base.compraDao(),
                 base.productorDao(),
                 RoomInventoryRepository(base.loteDao(), base.subloteDao()),
+                base,
             )
         }
     }

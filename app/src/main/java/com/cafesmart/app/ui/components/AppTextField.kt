@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -117,7 +118,9 @@ fun AppTextField(
                 errorBorderColor = ErrorDot,
                 errorContainerColor = SurfaceCard
             ),
-            modifier = Modifier.fillMaxWidth().then(if (compact && singleLine) Modifier.height(48.dp) else Modifier)
+            // Compacto: mínimo 48 dp, pero crece si el texto lo necesita (letra grande del sistema). Con un alto fijo
+            // de 48 dp el texto de 16 sp y su relleno no cabían y se recortaban el valor y el ejemplo.
+            modifier = Modifier.fillMaxWidth().then(if (compact && singleLine) Modifier.heightIn(min = 48.dp) else Modifier)
         )
         if (compact && (error != null || helper != null)) {
             Text(error ?: helper.orEmpty(), style = AppTypography.helper,

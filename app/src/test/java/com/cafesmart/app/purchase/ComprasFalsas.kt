@@ -53,6 +53,13 @@ class RepositorioDeComprasFalso(productores: List<Productor> = emptyList()) : Pu
         return ResultadoProductor.Guardado(guardado)
     }
 
+    override suspend fun eliminarProductor(id: Long): com.cafesmart.app.data.purchase.ResultadoEliminacion {
+        val n = compras.count { it.productorId == id }
+        if (n > 0) return com.cafesmart.app.data.purchase.ResultadoEliminacion.ConOperaciones(n)
+        productores.removeAll { it.id == id }
+        return com.cafesmart.app.data.purchase.ResultadoEliminacion.Eliminado
+    }
+
     override suspend fun actualizarProductor(productor: Productor): ResultadoProductor {
         if (fallarAlGuardarProductor) throw IllegalStateException("fallo simulado al modificar el productor")
         if (productores.any { it.documento == productor.documento && it.id != productor.id }) {

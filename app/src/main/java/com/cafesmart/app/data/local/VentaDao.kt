@@ -17,4 +17,12 @@ interface VentaDao {
     /** Todas las ventas, de la más antigua a la más nueva. */
     @Query("SELECT * FROM venta ORDER BY id")
     suspend fun listar(): List<VentaEntity>
+
+    /** Todos los renglones vendidos (sublote, kg y precio), para el Resumen financiero y el Inicio. */
+    @Query("SELECT * FROM venta_sublote ORDER BY venta_id")
+    suspend fun listarDetalles(): List<VentaSubloteEntity>
+
+    /** Cuántas ventas tiene registradas el cliente (para no borrar a quien tiene historial). */
+    @Query("SELECT COUNT(*) FROM venta WHERE cliente_id = :clienteId")
+    suspend fun contarDelCliente(clienteId: Long): Int
 }

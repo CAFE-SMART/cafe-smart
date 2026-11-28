@@ -205,7 +205,8 @@ internal fun ResumenBodega(resumen: ResumenInventario, onAjustarBodega: () -> Un
                 }
                 Text(text = detalle, style = AppTypography.bodyMd)
             }
-            AnilloCapacidad(porcentaje = resumen.ocupacion.porcentaje, color = colorEstado)
+            // Sin capacidad configurada no hay porcentaje real: se muestra "—" (igual que Inicio), no "0 %".
+            AnilloCapacidad(porcentaje = resumen.ocupacion.porcentaje, color = colorEstado, sinCapacidad = resumen.capacidadKg <= 0)
         }
 
         HorizontalDivider(color = BorderDefault)
@@ -250,13 +251,13 @@ private fun colorDelEstado(estado: EstadoBodega): Color = when (estado) {
 // Anillo de 84 dp: pista gris y arco de color que empieza arriba y avanza en sentido horario.
 // El arco se limita a 100 %, pero el número muestra el porcentaje real (puede pasar de 100).
 @Composable
-private fun AnilloCapacidad(porcentaje: Double, color: Color, modifier: Modifier = Modifier) {
-    val texto = formatoPorcentaje(porcentaje)
+private fun AnilloCapacidad(porcentaje: Double, color: Color, modifier: Modifier = Modifier, sinCapacidad: Boolean = false) {
+    val texto = if (sinCapacidad) "—" else formatoPorcentaje(porcentaje)
     Box(
         modifier = modifier
             .size(84.dp)
             // Lector de pantalla: una sola frase en vez del "28%" suelto.
-            .clearAndSetSemantics { contentDescription = "Bodega ocupada al $texto" },
+            .clearAndSetSemantics { contentDescription = if (sinCapacidad) "Capacidad de bodega sin configurar" else "Bodega ocupada al $texto" },
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {

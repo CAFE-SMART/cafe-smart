@@ -33,6 +33,16 @@ sealed interface ResultadoProductor {
     data object DocumentoRepetido : ResultadoProductor
 }
 
+/**
+ * Resultado de eliminar un contacto (productor o cliente).
+ * ConOperaciones: tiene compras o ventas registradas; no se borra para conservar su historial. La regla final
+ * (borrar, desactivar o impedir) es decisión del equipo; mientras tanto se impide.
+ */
+sealed interface ResultadoEliminacion {
+    data object Eliminado : ResultadoEliminacion
+    data class ConOperaciones(val cantidad: Int) : ResultadoEliminacion
+}
+
 interface PurchaseRepository {
     /** Todos los productores, del más antiguo al más nuevo (la pantalla muestra los recientes primero). */
     suspend fun listarProductores(): List<Productor>
@@ -42,6 +52,10 @@ interface PurchaseRepository {
 
     /** Modifica al productor con ese id. Su propio documento no cuenta como repetido; el de otro sí. */
     suspend fun actualizarProductor(productor: Productor): ResultadoProductor
+
+    /** Elimina al productor si no tiene compras; si tiene, no borra nada (ver [ResultadoEliminacion]). */
+    suspend fun eliminarProductor(id: Long): ResultadoEliminacion =
+        throw UnsupportedOperationException("eliminarProductor no está disponible en este repositorio")
 
     /**
      * Registra la compra completa en una sola transacción: la Compra, el Lote de cada café (se crea si no
@@ -85,6 +99,18 @@ class RoomPurchaseRepository(
         } catch (e: SQLiteConstraintException) {
             // Otro guardado del mismo documento se coló entre la consulta y el insert: lo frenó el índice único.
             ResultadoProductor.DocumentoRepetido
+        }
+    }
+
+    override suspend fun eliminarProductor(id: Long): ResultadoEliminacion {
+        val compras = compraDao.contarDelProductor(id)
+        if (compras > 0) return ResultadoEliminacion.ConOperaciones(compras)
+        return try {
+            productorDao.eliminar(id)
+            ResultadoEliminacion.Eliminado
+        } catch (e: SQLiteConstraintException) {
+            // Se registró una compra suya entre la consulta y el borrado: la llave foránea lo frenó.
+            ResultadoEliminacion.ConOperaciones(compraDao.contarDelProductor(id))
         }
     }
 

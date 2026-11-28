@@ -22,4 +22,8 @@ interface CompraDao {
     /** Todas las filas, y otra vez cada vez que cambia la tabla (Inicio cuenta las compras y productores del día). */
     @Query("SELECT * FROM compra ORDER BY id")
     fun observarTodas(): Flow<List<CompraEntity>>
+
+    /** Cuántas compras tiene registradas el productor (para no borrar a quien tiene historial). */
+    @Query("SELECT COUNT(*) FROM compra WHERE productor_id = :productorId")
+    suspend fun contarDelProductor(productorId: Long): Int
 }

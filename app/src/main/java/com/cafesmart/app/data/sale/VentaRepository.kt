@@ -46,6 +46,10 @@ interface VentaRepository {
     /** Modifica al cliente con ese id. Su propio documento no cuenta como repetido; el de otro sí. */
     suspend fun actualizarCliente(cliente: Cliente): ResultadoCliente
 
+    /** Elimina al cliente si no tiene ventas; si tiene, no borra nada (ver [ResultadoEliminacion]). */
+    suspend fun eliminarCliente(id: Long): com.cafesmart.app.data.purchase.ResultadoEliminacion =
+        throw UnsupportedOperationException("eliminarCliente no está disponible en este repositorio")
+
     /**
      * Registra la venta completa en una sola transacción: la Venta, el detalle de cada sublote y el descuento
      * de sus kg. [clienteId] null = venta "Sin registrar". Devuelve el id de la venta.
@@ -86,6 +90,18 @@ class RoomVentaRepository(
         } catch (e: SQLiteConstraintException) {
             // Otro guardado del mismo documento se coló entre la consulta y el insert: lo frenó el índice único.
             ResultadoCliente.DocumentoRepetido
+        }
+    }
+
+    override suspend fun eliminarCliente(id: Long): com.cafesmart.app.data.purchase.ResultadoEliminacion {
+        val ventas = ventaDao.contarDelCliente(id)
+        if (ventas > 0) return com.cafesmart.app.data.purchase.ResultadoEliminacion.ConOperaciones(ventas)
+        return try {
+            clienteDao.eliminar(id)
+            com.cafesmart.app.data.purchase.ResultadoEliminacion.Eliminado
+        } catch (e: SQLiteConstraintException) {
+            // Se registró una venta suya entre la consulta y el borrado: la llave foránea lo frenó.
+            com.cafesmart.app.data.purchase.ResultadoEliminacion.ConOperaciones(ventaDao.contarDelCliente(id))
         }
     }
 

@@ -1,5 +1,7 @@
 package com.cafesmart.app.ui.finance
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -319,13 +321,16 @@ fun BalanceSemanal(dias: List<DiaBalance>, modifier: Modifier = Modifier) {
                         drawText(texto, topLeft = Offset(x + relleno, y + relleno / 2))
                     }
                 }
-                // TalkBack: un nodo por barra (día, concepto e importe) sobre la misma zona que se toca.
-                Row(Modifier.fillMaxSize().padding(start = with(densidad) { g.izquierda.toDp() })) {
+                // TalkBack: un nodo por barra (día, concepto e importe) sobre la misma zona que se toca. Se ubica con la
+                // misma geometría del dibujo (mitad izquierda de la columna = ingresos, derecha = costos).
+                val mitad = with(densidad) { (g.anchoGrupo / 2f).toDp() }
+                Box(Modifier.fillMaxSize()) {
                     dias.forEachIndexed { d, dia ->
                         listOf(true, false).forEach { ingresos ->
                             val valor = if (ingresos) dia.ingresosPesos else dia.costosPesos
+                            val x = (if (ingresos) g.centro(d) - g.anchoGrupo / 2f else g.centro(d)).toInt()
                             Box(
-                                Modifier.weight(1f).fillMaxSize().semantics {
+                                Modifier.offset { IntOffset(x, 0) }.width(mitad).fillMaxHeight().semantics {
                                     contentDescription = "${fechaParaLeer(dia.fecha)}, ${if (ingresos) "ingresos" else "costos y gastos"} ${pesosExactos(valor)}"
                                     role = Role.Button
                                     selected = elegida == BarraElegida(d, ingresos)

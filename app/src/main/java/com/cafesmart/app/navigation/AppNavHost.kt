@@ -412,7 +412,8 @@ fun AppNavHost(
                     negocios = negocios,
                     uid = FirebaseSessionGateway.usuarioActual()?.uid,
                     nombresProductores = { AppDatabase.obtener(context).productorDao().listar().associate { it.id to it.nombre } },
-                    // ventas = null: Ventas en Room llega con el PR #43; hasta entonces Inicio no inventa ventas.
+                    // Ventas en Room (PR #43), con el costo y los gastos de cada sublote vendido (mismo cálculo del Resumen).
+                    ventas = { OrigenFinancieroRoom.de(context).ventas() },
                 )
             }
             val homeState by homeViewModel.uiState.collectAsState()
@@ -834,7 +835,7 @@ fun AppNavHost(
 
         composable(Routes.SETTINGS_CONTACTS) {
             val vm: com.cafesmart.app.viewmodel.contactos.ContactosViewModel = viewModel {
-                com.cafesmart.app.viewmodel.contactos.ContactosViewModel(compras)
+                com.cafesmart.app.viewmodel.contactos.ContactosViewModel(compras, ventas)
             }
             val estado by vm.estado.collectAsState()
             com.cafesmart.app.ui.settings.ContactosScreen(estado, vm, onBack = { navController.popBackStack() })
@@ -923,6 +924,12 @@ fun AppNavHost(
                 if (capacidadState.guardado) {
                     navController.previousBackStackEntry?.savedStateHandle?.set(CLAVE_AVISO_AJUSTES, AVISO_CAPACIDAD_GUARDADA)
                     navController.popBackStack()
+                }
+            }
+            LaunchedEffect(capacidadState.irAEmpresa) {
+                if (capacidadState.irAEmpresa) {
+                    capacidadViewModel.empresaAbierta()
+                    navController.navigateTo(Routes.SETTINGS_BUSINESS)
                 }
             }
             CapacidadBodegaScreen(

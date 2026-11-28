@@ -2,11 +2,15 @@ package com.cafesmart.app.viewmodel.contactos
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cafesmart.app.data.model.Cliente
 import com.cafesmart.app.data.model.Productor
 import com.cafesmart.app.data.model.TipoDocumento
 import com.cafesmart.app.data.purchase.NuevoProductor
 import com.cafesmart.app.data.purchase.PurchaseRepository
+import com.cafesmart.app.data.purchase.ResultadoEliminacion
 import com.cafesmart.app.data.purchase.ResultadoProductor
+import com.cafesmart.app.data.sale.ResultadoCliente
+import com.cafesmart.app.data.sale.VentaRepository
 import com.cafesmart.app.viewmodel.purchase.conDocumento
 import com.cafesmart.app.viewmodel.purchase.conNombre
 import com.cafesmart.app.viewmodel.purchase.conTelefono
@@ -23,9 +27,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.text.Normalizer
 
-// Contactos registrados (ciclo 3, Amelia, orden 16): ver, buscar y editar productores y clientes.
-// Lógica sin pantalla: la pantalla espera el diseño aprobado por Andrés (Figma nodo 4355-1081) y los clientes
-// esperan Ventas en Room (PR #43, Katherine). Mientras tanto los CLIENTES quedan marcados como no disponibles.
+// Contactos registrados (ciclo 3, Amelia, orden 16): ver, buscar, agregar y editar productores y clientes.
+// La pantalla espera el diseño aprobado por Andrés (Figma nodo 4355-1081).
+// CLIENTES: se leen y guardan con el VentaRepository de Ventas en Room (PR #43, Katherine): son los mismos que
+// elige y registra el paso 1 de Ventas. Sin ese repositorio quedan marcados como no disponibles.
 // Los productores usan el repositorio de Compras que ya existe (Room): no hay otra base ni otra entidad, y editar
 // conserva el id, así que las compras ya registradas siguen apuntando al mismo productor.
 // Reutiliza las reglas de Compras (limpiar, validar y "documento repetido"): mismos mensajes en las dos pantallas.
@@ -35,6 +40,17 @@ enum class TipoContacto(val etiqueta: String) { PRODUCTORES("Productores"), CLIE
 const val ERROR_CARGAR_CONTACTOS = "No se pudieron cargar los contactos. Inténtalo de nuevo."
 const val ERROR_GUARDAR_CONTACTO = "No se pudo guardar el contacto. Inténtalo de nuevo."
 const val MENSAJE_DOCUMENTO_REPETIDO = "Este documento ya está registrado. Verifica en tu lista."
+const val ERROR_ELIMINAR_CONTACTO = "No se pudo eliminar el contacto. Inténtalo de nuevo."
+
+/**
+ * Por qué no se elimina un contacto con historial. Las compras y ventas lo siguen mostrando; la regla final
+ * (desactivar, ocultar o impedir) es decisión del equipo.
+ */
+fun mensajeNoSeElimina(nombre: String, cantidad: Int, esCliente: Boolean): String {
+    val operacion = if (esCliente) (if (cantidad == 1) "venta registrada" else "ventas registradas")
+    else (if (cantidad == 1) "compra registrada" else "compras registradas")
+    return "No se puede eliminar a $nombre: tiene $cantidad $operacion. Se conserva para no perder su historial."
+}
 
 /** Sin tildes, en minúsculas y con un solo espacio: "  José   PÉREZ" → "jose perez". */
 fun normalizarBusqueda(texto: String): String =
@@ -72,6 +88,10 @@ data class ContactosUiState(
     val tipo: TipoContacto = TipoContacto.PRODUCTORES,
     val busqueda: String = "",
     val productores: List<Productor> = emptyList(),
+    // Clientes con la misma forma que un productor (nombre, documento, tipo y teléfono) para reutilizar la lista y
+    // el formulario; se guardan como Cliente en su propia tabla.
+    val clientes: List<Productor> = emptyList(),
+    val clientesDisponibles: Boolean = false,
     val cargando: Boolean = true,
     val error: String? = null,
     val enEdicion: Productor? = null,
@@ -79,16 +99,28 @@ data class ContactosUiState(
     val datos: NuevoProductor = NuevoProductor(),
     val errores: ErroresContacto = ErroresContacto(),
     val guardando: Boolean = false,
+    // Contacto que espera confirmación para eliminarse (diálogo Cancelar / Eliminar). null = sin diálogo.
+    val porEliminar: Productor? = null,
+    val eliminando: Boolean = false,
+    // Aviso cuando no se pudo eliminar (tiene operaciones o falló la base). null = sin aviso.
+    val avisoEliminar: String? = null,
 ) {
-    /** Clientes: llegan con Ventas en Room (PR #43). Hasta entonces la lista no existe (no se muestra vacía como real). */
-    val clientesDisponibles: Boolean get() = false
+    /** Contactos de la pestaña elegida (productores o clientes). */
+    val delTipo: List<Productor> get() = if (tipo == TipoContacto.PRODUCTORES) productores else clientes
 
     val visibles: List<Productor>
-        get() = if (tipo == TipoContacto.PRODUCTORES) buscarContactos(productores, busqueda) else emptyList()
+        get() = if (tipo == TipoContacto.CLIENTES && !clientesDisponibles) emptyList() else buscarContactos(delTipo, busqueda)
 }
 
-class ContactosViewModel(private val repositorio: PurchaseRepository) : ViewModel() {
-    private val _estado = MutableStateFlow(ContactosUiState())
+private fun Cliente.comoContacto() = Productor(id, nombre, documento, tipoDocumento, telefono)
+private fun Productor.comoCliente() = Cliente(id, nombre, documento, tipoDocumento, telefono)
+
+class ContactosViewModel(
+    private val repositorio: PurchaseRepository,
+    // Ventas en Room: clientes. null = todavía no conectado (la pestaña Clientes lo dice).
+    private val clientesRepo: VentaRepository? = null,
+) : ViewModel() {
+    private val _estado = MutableStateFlow(ContactosUiState(clientesDisponibles = clientesRepo != null))
     val estado: StateFlow<ContactosUiState> = _estado
 
     init { cargar() }
@@ -98,7 +130,9 @@ class ContactosViewModel(private val repositorio: PurchaseRepository) : ViewMode
         viewModelScope.launch {
             try {
                 val lista = repositorio.listarProductores()
-                _estado.update { it.copy(productores = lista, cargando = false) }
+                // Los más recientes primero, igual que el paso 1 de Ventas.
+                val clientes = clientesRepo?.listarClientes().orEmpty().reversed().map { it.comoContacto() }
+                _estado.update { it.copy(productores = lista, clientes = clientes, cargando = false) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -107,7 +141,12 @@ class ContactosViewModel(private val repositorio: PurchaseRepository) : ViewMode
         }
     }
 
-    fun elegirTipo(tipo: TipoContacto) = _estado.update { it.copy(tipo = tipo) }
+    // Al cambiar de pestaña se cierra cualquier edición y se recargan las listas (un cliente pudo registrarse en Ventas).
+    fun elegirTipo(tipo: TipoContacto) {
+        if (_estado.value.tipo == tipo) return
+        _estado.update { it.copy(tipo = tipo, enEdicion = null, creando = false, errores = ErroresContacto()) }
+        cargar()
+    }
     fun buscar(texto: String) = _estado.update { it.copy(busqueda = texto) }
 
     fun editar(productor: Productor) = _estado.update {
@@ -130,13 +169,52 @@ class ContactosViewModel(private val repositorio: PurchaseRepository) : ViewMode
     fun cambiarTelefono(texto: String) = _estado.update { it.copy(datos = it.datos.conTelefono(texto)) }
     fun cancelarEdicion() = _estado.update { it.copy(enEdicion = null, creando = false, errores = ErroresContacto()) }
 
+    /** Pide confirmar la eliminación del contacto que se está modificando. No borra nada todavía. */
+    fun pedirEliminar() = _estado.update { if (it.enEdicion == null || it.guardando) it else it.copy(porEliminar = it.enEdicion) }
+    fun cancelarEliminar() = _estado.update { if (it.eliminando) it else it.copy(porEliminar = null) }
+    fun ocultarAvisoEliminar() = _estado.update { it.copy(avisoEliminar = null) }
+
+    /** Elimina el contacto confirmado. Si tiene compras o ventas no se borra y se explica por qué. */
+    fun confirmarEliminar() {
+        val estado = _estado.value
+        val contacto = estado.porEliminar ?: return
+        if (estado.eliminando) return
+        val esCliente = estado.tipo == TipoContacto.CLIENTES
+        _estado.update { it.copy(eliminando = true) }
+        viewModelScope.launch {
+            try {
+                val r = if (esCliente) requireNotNull(clientesRepo).eliminarCliente(contacto.id)
+                else repositorio.eliminarProductor(contacto.id)
+                _estado.update { s ->
+                    when (r) {
+                        ResultadoEliminacion.Eliminado -> s.copy(
+                            productores = if (esCliente) s.productores else s.productores.filter { it.id != contacto.id },
+                            clientes = if (esCliente) s.clientes.filter { it.id != contacto.id } else s.clientes,
+                            porEliminar = null, eliminando = false, enEdicion = null, creando = false,
+                        )
+                        is ResultadoEliminacion.ConOperaciones -> s.copy(
+                            porEliminar = null, eliminando = false,
+                            avisoEliminar = mensajeNoSeElimina(contacto.nombre, r.cantidad, esCliente),
+                        )
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _estado.update { it.copy(porEliminar = null, eliminando = false, avisoEliminar = ERROR_ELIMINAR_CONTACTO) }
+            }
+        }
+    }
+
     /** Valida y guarda en Room. Con errores no guarda nada y los muestra por campo. */
     fun guardar() {
         val estado = _estado.value
         val original = estado.enEdicion
         if (original == null && !estado.creando) return
         if (estado.guardando) return
-        val errores = validarContacto(original?.id ?: -1L, estado.datos, estado.productores)
+        val esCliente = estado.tipo == TipoContacto.CLIENTES
+        if (esCliente && clientesRepo == null) return
+        val errores = validarContacto(original?.id ?: -1L, estado.datos, estado.delTipo)
         if (errores.hayErrores) { _estado.update { it.copy(errores = errores) }; return }
         val editado = original?.copy(
             nombre = normalizarEspacios(estado.datos.nombre),
@@ -147,16 +225,29 @@ class ContactosViewModel(private val repositorio: PurchaseRepository) : ViewMode
         _estado.update { it.copy(guardando = true, error = null) }
         viewModelScope.launch {
             try {
-                when (val r = if (original == null) repositorio.guardarProductor(editado) else repositorio.actualizarProductor(editado)) {
-                    is ResultadoProductor.Guardado -> _estado.update { s ->
-                        s.copy(
-                            productores = if (original == null) s.productores + r.productor else s.productores.map { if (it.id == r.productor.id) r.productor else it },
-                            enEdicion = null, creando = false, guardando = false, errores = ErroresContacto(),
-                        )
+                val guardado: Productor? = if (esCliente) {
+                    val repo = requireNotNull(clientesRepo)
+                    val c = editado.comoCliente()
+                    when (val r = if (original == null) repo.guardarCliente(c) else repo.actualizarCliente(c)) {
+                        is ResultadoCliente.Guardado -> r.cliente.comoContacto()
+                        ResultadoCliente.DocumentoRepetido -> null
                     }
-                    ResultadoProductor.DocumentoRepetido -> _estado.update {
-                        it.copy(guardando = false, errores = ErroresContacto(documento = MENSAJE_DOCUMENTO_REPETIDO))
+                } else {
+                    when (val r = if (original == null) repositorio.guardarProductor(editado) else repositorio.actualizarProductor(editado)) {
+                        is ResultadoProductor.Guardado -> r.productor
+                        ResultadoProductor.DocumentoRepetido -> null
                     }
+                }
+                if (guardado == null) {
+                    _estado.update { it.copy(guardando = false, errores = ErroresContacto(documento = MENSAJE_DOCUMENTO_REPETIDO)) }
+                } else _estado.update { s ->
+                    fun List<Productor>.conGuardado() =
+                        if (original == null) listOf(guardado) + this else map { if (it.id == guardado.id) guardado else it }
+                    s.copy(
+                        productores = if (esCliente) s.productores else if (original == null) s.productores + guardado else s.productores.conGuardado(),
+                        clientes = if (esCliente) s.clientes.conGuardado() else s.clientes,
+                        enEdicion = null, creando = false, guardando = false, errores = ErroresContacto(),
+                    )
                 }
             } catch (e: CancellationException) {
                 throw e

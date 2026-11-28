@@ -80,7 +80,7 @@ fun RegistrarGastoScreen(estado: GastosUiState, onEditar: ((GastoFormulario) -> 
             AppTextField("Concepto del gasto", form.concepto,
                 { texto -> onEditar { it.copy(concepto = GastosValidation.limitarConcepto(texto)) } },
                 modifier = Modifier.testTag("gastos_concepto"),
-                placeholder = "Ej: Pago de jornaleros - Cosecha oct", error = estado.errores.concepto, enabled = habilitado, compact = true,
+                placeholder = "Ej.: Pago de jornaleros", error = estado.errores.concepto, enabled = habilitado, compact = true,
                 helper = "${form.concepto.length}/${GastosValidation.CONCEPTO_MAX_CARACTERES}")
             GastoDescripcion(form.descripcion, estado.errores.descripcion, habilitado) { texto ->
                 onEditar { it.copy(descripcion = GastosValidation.limitarDescripcion(texto)) }

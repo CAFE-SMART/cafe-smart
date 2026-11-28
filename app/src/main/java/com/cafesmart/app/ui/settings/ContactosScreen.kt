@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.cafesmart.app.data.model.TipoDocumento
@@ -30,6 +31,9 @@ import com.cafesmart.app.viewmodel.contactos.TipoContacto
 // Propuesta basada en Figma; la edición y la sección de clientes requieren revisión del equipo.
 @Composable
 fun ContactosScreen(estado: ContactosUiState, vm: ContactosViewModel, onBack: () -> Unit) {
+    val esCliente = estado.tipo == TipoContacto.CLIENTES
+    val plural = if (esCliente) "clientes" else "productores"
+    val singular = if (esCliente) "cliente" else "productor"
     Column(Modifier.fillMaxSize().background(SurfaceScreen)) {
         EncabezadoPantalla(titulo = "Clientes y productores", onBack = onBack)
         Column(
@@ -47,19 +51,25 @@ fun ContactosScreen(estado: ContactosUiState, vm: ContactosViewModel, onBack: ()
                     ) { Text(tipo.etiqueta, style = AppTypography.labelField) }
                 }
             }
-            if (estado.tipo == TipoContacto.CLIENTES) {
+            if (esCliente && !estado.clientesDisponibles) {
                 Text("Los clientes aún no están disponibles.", style = AppTypography.bodyMd.copy(color = TextSecondary))
             } else {
                 AppTextField("Buscar un contacto", estado.busqueda, vm::buscar, placeholder = "Nombre o documento")
+                if (estado.busqueda.isNotEmpty()) {
+                    TextButton(onClick = { vm.buscar("") }) { Text("Limpiar búsqueda") }
+                }
                 when {
                     estado.cargando -> CircularProgressIndicator(color = Primary)
-                    estado.error != null && estado.productores.isEmpty() -> {
+                    estado.error != null && estado.delTipo.isEmpty() -> {
                         Text(estado.error, style = AppTypography.bodyMd.copy(color = ErrorText))
                         TextButton(onClick = vm::cargar) { Text("Reintentar") }
                     }
                     else -> {
-                        Text("${estado.visibles.size} productores", style = AppTypography.labelField.copy(color = TextMuted))
-                        if (estado.visibles.isEmpty()) Text("No se encontraron productores.", style = AppTypography.bodyMd)
+                        Text("${estado.visibles.size} ${if (estado.visibles.size == 1) singular else plural}", style = AppTypography.labelField.copy(color = TextMuted))
+                        if (estado.visibles.isEmpty()) Text(
+                            if (estado.delTipo.isEmpty()) "Aún no tienes $plural registrados." else "No se encontraron $plural.",
+                            style = AppTypography.bodyMd,
+                        )
                         estado.visibles.forEach { productor ->
                             Row(
                                 Modifier.fillMaxWidth().background(SurfaceCard, AppShapes.medium)
@@ -84,8 +94,8 @@ fun ContactosScreen(estado: ContactosUiState, vm: ContactosViewModel, onBack: ()
                 }
             }
         }
-        if (estado.tipo == TipoContacto.PRODUCTORES && !estado.cargando && estado.error == null) {
-            PieDeAccion("Agregar productor", botonActivo = true, onBoton = vm::agregarProductor)
+        if ((!esCliente || estado.clientesDisponibles) && !estado.cargando && estado.error == null) {
+            PieDeAccion("Agregar $singular", botonActivo = true, onBoton = vm::agregarProductor)
         }
     }
     if (estado.enEdicion != null || estado.creando) {
@@ -93,16 +103,50 @@ fun ContactosScreen(estado: ContactosUiState, vm: ContactosViewModel, onBack: ()
             Column {
                 estado.error?.let { Text(it, color = ErrorText, modifier = Modifier.padding(horizontal = Spacing.s20)) }
                 NewProducerForm(
-                    titulo = if (estado.creando) "Agregar productor" else "Modificar productor",
+                    titulo = if (estado.creando) "Agregar $singular" else "Modificar $singular",
                     esEmpresa = estado.datos.tipo == TipoDocumento.NIT,
                     documento = estado.datos.documento, nombre = estado.datos.nombre, telefono = estado.datos.telefono,
                     documentoError = estado.errores.documento, nombreError = estado.errores.nombre, telefonoError = estado.errores.telefono,
                     onTipoDocumentoChange = vm::cambiarTipoDocumento, onDocumentoChange = vm::cambiarDocumento,
                     onNombreChange = vm::cambiarNombre, onTelefonoChange = vm::cambiarTelefono,
-                    textoGuardar = "Guardar productor", guardarHabilitado = !estado.guardando,
+                    textoGuardar = "Guardar $singular", guardarHabilitado = !estado.guardando,
                     onGuardar = vm::guardar, onCancelar = { if (!estado.guardando) vm.cancelarEdicion() },
                 )
+                // Eliminar solo existe al modificar un contacto ya guardado; siempre pide confirmación.
+                if (estado.enEdicion != null) {
+                    TextButton(
+                        onClick = vm::pedirEliminar, enabled = !estado.guardando,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s20).padding(bottom = Spacing.s16)
+                            .testTag("contacto_eliminar"),
+                    ) { Text("Eliminar $singular", color = ErrorText, style = AppTypography.labelField) }
+                }
             }
         }
+    }
+    estado.porEliminar?.let { contacto ->
+        AlertDialog(
+            onDismissRequest = vm::cancelarEliminar,
+            title = { Text("¿Eliminar a ${contacto.nombre}?") },
+            text = {
+                Text(
+                    "Se quitará de tu lista de $plural y no podrás elegirlo en nuevas ${if (esCliente) "ventas" else "compras"}. " +
+                        "Esta acción no se puede deshacer. Si tiene ${if (esCliente) "ventas" else "compras"} registradas, no se eliminará."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = vm::confirmarEliminar, enabled = !estado.eliminando, modifier = Modifier.testTag("contacto_eliminar_confirmar")) {
+                    Text("Eliminar", color = ErrorText)
+                }
+            },
+            dismissButton = { TextButton(onClick = vm::cancelarEliminar, enabled = !estado.eliminando) { Text("Cancelar") } },
+        )
+    }
+    estado.avisoEliminar?.let { aviso ->
+        AlertDialog(
+            onDismissRequest = vm::ocultarAvisoEliminar,
+            title = { Text("No se eliminó el contacto") },
+            text = { Text(aviso) },
+            confirmButton = { TextButton(onClick = vm::ocultarAvisoEliminar) { Text("Entendido") } },
+        )
     }
 }

@@ -18,7 +18,7 @@ import com.cafesmart.app.viewmodel.purchase.milisAFecha
 // ventas quedan en null y la pantalla debe mostrar "—", nunca un 0 que parezca real.
 
 /** Cuántos movimientos muestra "Movimientos recientes". */
-const val MOVIMIENTOS_EN_INICIO = 5
+const val MOVIMIENTOS_EN_INICIO = 3
 
 /** Ventas de hoy. null en [IndicadoresDelDia.ventas] = la fuente de ventas todavía no está conectada. */
 data class VentasDelDia(val ventas: Int, val kgVendidos: Double, val ingresosPesos: Long)
@@ -79,6 +79,7 @@ fun comprasRegistradas(
             totalPesos = compra.totalPagado,
             productor = compra.productorId?.let { nombresProductores[it] ?: "Productor no disponible" } ?: "Sin registrar",
             detalle = detalle,
+            instante = compra.fecha,
         )
     }
 }

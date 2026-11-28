@@ -139,7 +139,14 @@ class HomeViewModel(
     private fun observar() {
         lecturas.forEach { it.cancel() }
         val l = viewModelScope.launch {
-            protegido { inventario.observarLotes().collect { lotes = it; recalcular(cargando = false) } }
+            protegido {
+                inventario.observarLotes().collect {
+                    lotes = it
+                    // Una venta o un secado cambian los sublotes: se vuelven a leer las ventas.
+                    listaVentas = ventas?.invoke()
+                    recalcular(cargando = false)
+                }
+            }
         }
         val c = viewModelScope.launch {
             protegido {
