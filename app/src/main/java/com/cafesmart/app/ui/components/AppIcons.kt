@@ -36,6 +36,7 @@ private fun lineIcon(name: String, vararg paths: String, strokeWidth: Float = 2f
 }
 
 object AppIcons {
+    val Close: ImageVector by lazy { lineIcon("Close", "M6 6l12 12", "M18 6L6 18") }
     // Lupa
     val Search: ImageVector by lazy {
         lineIcon("Search", "M19 11a8 8 0 1 1-16 0a8 8 0 1 1 16 0Z", "M21 21l-4.3-4.3")

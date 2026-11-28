@@ -11,12 +11,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.cafesmart.app.data.model.TipoDocumento
+import com.cafesmart.app.data.purchase.NuevoProductor
 import com.cafesmart.app.ui.components.AppBottomSheet
 import com.cafesmart.app.ui.components.AppIcons
 import com.cafesmart.app.ui.components.AppTextField
@@ -101,7 +107,28 @@ fun ContactosScreen(estado: ContactosUiState, vm: ContactosViewModel, onBack: ()
         }
     }
     if (estado.enEdicion != null || estado.creando) {
-        AppBottomSheet(onDismiss = { if (!estado.guardando) vm.cancelarEdicion() }, skipPartiallyExpanded = true) {
+        var confirmarDescarte by rememberSaveable { mutableStateOf(false) }
+        val original = estado.enEdicion?.let {
+            NuevoProductor(it.tipoDocumento, it.documento, it.nombre, it.telefono)
+        } ?: NuevoProductor()
+        val hayCambios = estado.datos != original
+        val cerrar = {
+            if (!estado.guardando && !estado.eliminando) {
+                if (hayCambios) confirmarDescarte = true else vm.cancelarEdicion()
+            }
+        }
+        val bloqueoCierre by rememberUpdatedState(hayCambios || estado.guardando || estado.eliminando)
+        val cerrarActual by rememberUpdatedState(cerrar)
+        AppBottomSheet(
+            onDismiss = cerrar,
+            skipPartiallyExpanded = true,
+            confirmarOcultacion = {
+                if (bloqueoCierre) {
+                    cerrarActual()
+                    false
+                } else true
+            },
+        ) {
             Column {
                 estado.error?.let { Text(it, color = ErrorText, modifier = Modifier.padding(horizontal = Spacing.s20)) }
                 NewProducerForm(
@@ -112,17 +139,26 @@ fun ContactosScreen(estado: ContactosUiState, vm: ContactosViewModel, onBack: ()
                     onTipoDocumentoChange = vm::cambiarTipoDocumento, onDocumentoChange = vm::cambiarDocumento,
                     onNombreChange = vm::cambiarNombre, onTelefonoChange = vm::cambiarTelefono,
                     textoGuardar = "Guardar $singular", guardarHabilitado = !estado.guardando,
-                    onGuardar = vm::guardar, onCancelar = { if (!estado.guardando) vm.cancelarEdicion() },
+                    onGuardar = vm::guardar, onCancelar = cerrar, cierreEnEncabezado = true,
+                    accionesAdicionales = {
+                        if (estado.enEdicion != null) {
+                            TextButton(
+                                onClick = vm::pedirEliminar, enabled = !estado.guardando,
+                                modifier = Modifier.fillMaxWidth().testTag("contacto_eliminar"),
+                            ) { Text("Eliminar $singular", color = ErrorText, style = AppTypography.labelField) }
+                        }
+                    },
                 )
-                // Eliminar solo existe al modificar un contacto ya guardado; siempre pide confirmación.
-                if (estado.enEdicion != null) {
-                    TextButton(
-                        onClick = vm::pedirEliminar, enabled = !estado.guardando,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s20).padding(bottom = Spacing.s16)
-                            .testTag("contacto_eliminar"),
-                    ) { Text("Eliminar $singular", color = ErrorText, style = AppTypography.labelField) }
-                }
             }
+        }
+        if (confirmarDescarte) {
+            AlertDialog(
+                onDismissRequest = { confirmarDescarte = false },
+                title = { Text("¿Descartar cambios?") },
+                text = { Text("Los cambios sin guardar se perderán.") },
+                confirmButton = { TextButton(onClick = { confirmarDescarte = false; vm.cancelarEdicion() }) { Text("Descartar") } },
+                dismissButton = { TextButton(onClick = { confirmarDescarte = false }) { Text("Seguir editando") } },
+            )
         }
     }
     estado.porEliminar?.let { contacto ->
