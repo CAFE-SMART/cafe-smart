@@ -440,6 +440,15 @@ fun AppNavHost(
                 )
             }
             val homeState by homeViewModel.uiState.collectAsState()
+            // Al volver a Inicio (desde otra app o pantalla), si ya es otro día se recalculan los indicadores de hoy.
+            val ciclo = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+            DisposableEffect(ciclo) {
+                val oyente = androidx.lifecycle.LifecycleEventObserver { _, evento ->
+                    if (evento == androidx.lifecycle.Lifecycle.Event.ON_RESUME) homeViewModel.revisarDia()
+                }
+                ciclo.addObserver(oyente)
+                onDispose { ciclo.removeObserver(oyente) }
+            }
 
             HomeScreen(
                 estado = homeState,

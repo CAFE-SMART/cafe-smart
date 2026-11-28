@@ -305,7 +305,9 @@ fun HomeScreen(
 
                     onSalir = onSalir,
 
-                    onActualizar = onActualizar
+                    onActualizar = onActualizar,
+
+                    actualizando = estado.actualizando
                 )
             }
 
@@ -320,6 +322,7 @@ fun HomeScreen(
 
                     delDia = estado.delDia,
                     ventasHoy = estado.indicadores.ventas?.ventas,
+                    kgVendidosHoy = estado.indicadores.ventas?.kgVendidos,
 
                     onRegistrarGasto = onRegistrarGasto,
                     onVerGastos = onVerGastos
@@ -394,7 +397,10 @@ private fun EncabezadoInicio(
 
     onSalir: () -> Unit,
 
-    onActualizar: () -> Unit
+    onActualizar: () -> Unit,
+
+    // true mientras se vuelve a leer Room: se ve un indicador y el botón no repite la lectura.
+    actualizando: Boolean = false
 ) {
 
     // Organiza verticalmente el encabezado
@@ -525,26 +531,35 @@ private fun EncabezadoInicio(
 
                     // Descripción para accesibilidad
                     .semantics {
-                        contentDescription = "Actualizar panel"
+                        contentDescription = if (actualizando) "Actualizando panel" else "Actualizar panel"
                     }
 
-                    // Ejecuta la acción al pulsar
+                    // Ejecuta la acción al pulsar (no mientras ya está actualizando)
                     .clickable(
+                        enabled = !actualizando,
                         onClick = onActualizar
-                    ),
+                    )
+                    .testTag("inicio_actualizar"),
 
                 contentAlignment = Alignment.Center
             ) {
 
-                // Ícono reutilizable del proyecto
-                CafeIcon(
+                if (actualizando) {
+                    CircularProgressIndicator(
+                        color = Color.White, strokeWidth = 2.dp,
+                        modifier = Modifier.size(22.dp).testTag("inicio_actualizando")
+                    )
+                } else {
+                    // Ícono reutilizable del proyecto
+                    CafeIcon(
 
-                    name = "actualizar",
+                        name = "actualizar",
 
-                    color = Color.White,
+                        color = Color.White,
 
-                    modifier = Modifier.size(23.dp)
-                )
+                        modifier = Modifier.size(23.dp)
+                    )
+                }
             }
 
 
@@ -897,6 +912,8 @@ private fun ResumenDelDia(
 
     delDia: ComprasDelDia,
     ventasHoy: Int?,
+    // null = las ventas no están conectadas: se muestra "—", nunca un 0 inventado.
+    kgVendidosHoy: Double?,
 
     onRegistrarGasto: () -> Unit,
     onVerGastos: () -> Unit
@@ -1063,7 +1080,7 @@ private fun ResumenDelDia(
 
 
                     // ========================================
-                    // PRODUCTORES
+                    // KILOGRAMOS VENDIDOS (decisión de Amelia: reemplaza "Productores" de RF-G-55)
                     // ========================================
 
                     Box(
@@ -1072,11 +1089,11 @@ private fun ResumenDelDia(
 
                         TarjetaResumen(
 
-                            titulo = "Productores",
+                            titulo = "Kg vendidos",
 
-                            valor = delDia.productores.toString(),
+                            valor = kgVendidosHoy?.let { formatoKg(it) } ?: "—",
 
-                            icono = "usuarios",
+                            icono = "balanza",
 
                             fondoIcono = Color(0xFFEEE7FF),
 

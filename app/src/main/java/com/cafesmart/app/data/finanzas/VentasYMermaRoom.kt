@@ -133,6 +133,7 @@ fun ventasRegistradas(
             detalle = listOfNotNull(tipo?.let { "Café ${it.etiqueta.lowercase()}" }, kgTexto(d.pesoKg)).joinToString(" · "),
             instante = venta.fecha,
             costoHistorico = d.costoKgRegistrado != null,
+            ventaId = venta.id,
         )
     }
 }

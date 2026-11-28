@@ -86,6 +86,8 @@ data class VentaRegistrada(
     // false = venta guardada antes de la versión 6: su costo y gastos se calculan con los datos actuales del
     // sublote (no se guardaron al vender). No es un costo histórico garantizado.
     val costoHistorico: Boolean = true,
+    // Venta a la que pertenece (una venta de varios sublotes da varias filas con el mismo id). 0 = desconocido.
+    val ventaId: Long = 0L,
 )
 
 /**

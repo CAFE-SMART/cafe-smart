@@ -64,6 +64,8 @@ data class HomeUiState(
     val error: String? = null,
     // Día con el que se calcularon los indicadores (para decir si hubo movimientos hoy). null = todavía no se calculó.
     val hoy: Fecha? = null,
+    // true mientras el botón "Actualizar" vuelve a leer Room (se muestra y no se lanza otra lectura).
+    val actualizando: Boolean = false,
 ) {
     /** Sublotes con café de toda la bodega. */
     val cantidadSublotes: Int get() = inventario.tipos.sumOf { it.cantidadSublotes }
@@ -130,10 +132,20 @@ class HomeViewModel(
         observar()
     }
 
-    /** Botón de actualizar de Inicio: vuelve a leer Room y los nombres, aunque no haya error. */
+    /**
+     * Botón de actualizar de Inicio (RF-G-57): vuelve a leer Room (compras, ventas, inventario, negocio y nombres),
+     * aunque no haya error. Mientras actualiza, otra pulsación no lanza otra lectura. Los datos anteriores se ven
+     * hasta que llegan los nuevos.
+     */
     fun actualizar() {
-        _uiState.update { it.copy(error = null) }
+        if (_uiState.value.actualizando) return
+        _uiState.update { it.copy(error = null, actualizando = true) }
         observar()
+    }
+
+    /** Al volver a Inicio: si cambió el día (pasó la medianoche), recalcula los indicadores de hoy. */
+    fun revisarDia() {
+        if (_uiState.value.hoy != null && _uiState.value.hoy != hoy()) recalcular()
     }
 
     private fun resumen() = resumirInventario(lotes, capacidad, OrdenInventario.MAS_RECIENTE, pesoBulto)
@@ -180,7 +192,7 @@ class HomeViewModel(
             throw e
         } catch (e: Exception) {
             lecturas.forEach { it.cancel() }
-            _uiState.update { it.copy(cargando = false, error = ERROR_INICIO) }
+            _uiState.update { it.copy(cargando = false, actualizando = false, error = ERROR_INICIO) }
         }
     }
 
@@ -193,6 +205,7 @@ class HomeViewModel(
             movimientos = movimientosRecientes(comprasRegistradas(listaCompras, lotes, nombres), listaVentas),
             sublotesAntiguos = sublotesMasAntiguos(lotes, fecha),
             hoy = fecha,
+            actualizando = false,
             cargando = cargando ?: it.cargando,
         )
     }

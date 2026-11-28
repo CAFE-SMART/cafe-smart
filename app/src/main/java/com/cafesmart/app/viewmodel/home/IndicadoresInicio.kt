@@ -47,7 +47,8 @@ fun indicadoresDelDia(
         pagadoComprasPesos = deHoy.sumOf { it.totalPagado },
         ventas = ventas?.filter { it.fecha == hoy }?.let { v ->
             VentasDelDia(
-                ventas = v.size,
+                // Una venta de varios sublotes cuenta una vez (las filas comparten ventaId).
+                ventas = v.map<VentaRegistrada, Any> { if (it.ventaId != 0L) it.ventaId else it }.toSet().size,
                 kgVendidos = redondearKg(v.sumOf { it.kgVendidos }),
                 ingresosPesos = v.sumOf { calcularUtilidad(it.kgVendidos, it.precioVentaKg, it.precioCompraKg, it.gastos).ingresosPesos },
             )
