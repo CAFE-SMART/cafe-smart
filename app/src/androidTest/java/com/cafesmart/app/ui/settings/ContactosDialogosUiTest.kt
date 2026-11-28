@@ -1,0 +1,255 @@
+package com.cafesmart.app.ui.settings
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.cafesmart.app.data.model.Cliente
+import com.cafesmart.app.data.model.Fecha
+import com.cafesmart.app.data.model.Productor
+import com.cafesmart.app.data.purchase.CafeValidado
+import com.cafesmart.app.data.purchase.PurchaseRepository
+import com.cafesmart.app.data.purchase.ResultadoEliminacion
+import com.cafesmart.app.data.purchase.ResultadoProductor
+import com.cafesmart.app.data.sale.ItemVenta
+import com.cafesmart.app.data.sale.ResultadoCliente
+import com.cafesmart.app.data.sale.VentaRepository
+import com.cafesmart.app.ui.theme.CafesmartTheme
+import com.cafesmart.app.viewmodel.contactos.ContactosViewModel
+import com.cafesmart.app.viewmodel.contactos.TipoContacto
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+// Diálogos de Contactos (eliminar, eliminación bloqueada y descartar): textos breves, colores de Café Smart y
+// acciones legibles. Además de buscar los nodos se mide el contraste en los píxeles del botón: que exista el
+// nodo no prueba que se lea (antes el fondo era el lila de Material y había botones claros sobre fondo claro).
+
+private class Productores(private val compras: Map<Long, Int>) : PurchaseRepository {
+    var datos = listOf(
+        Productor(id = 1, nombre = "Ana Pérez", documento = "1234567"),
+        Productor(id = 2, nombre = "Luis Rojas", documento = "9876543"),
+        Productor(id = 3, nombre = "Marta Gil", documento = "5554443"),
+    )
+    override suspend fun listarProductores() = datos
+    override suspend fun guardarProductor(productor: Productor): ResultadoProductor = ResultadoProductor.Guardado(productor)
+    override suspend fun actualizarProductor(productor: Productor): ResultadoProductor = ResultadoProductor.Guardado(productor)
+    override suspend fun registrarCompra(productorId: Long?, fecha: Fecha, cafes: List<CafeValidado>): Long = error("No se usa")
+    override suspend fun eliminarProductor(id: Long): ResultadoEliminacion {
+        val n = compras[id] ?: 0
+        if (n > 0) return ResultadoEliminacion.ConOperaciones(n)
+        datos = datos.filter { it.id != id }
+        return ResultadoEliminacion.Eliminado
+    }
+}
+
+private class Clientes(private val ventas: Map<Long, Int>) : VentaRepository {
+    var datos = listOf(Cliente(id = 1, nombre = "Lucía Rojas", documento = "7654321"), Cliente(id = 2, nombre = "Trilladora Sur", documento = "8765432"))
+    override suspend fun listarClientes() = datos
+    override suspend fun guardarCliente(cliente: Cliente): ResultadoCliente = ResultadoCliente.Guardado(cliente)
+    override suspend fun actualizarCliente(cliente: Cliente): ResultadoCliente = ResultadoCliente.Guardado(cliente)
+    override suspend fun registrarVenta(clienteId: Long?, fecha: Fecha, items: List<ItemVenta>): Long = error("No se usa")
+    override suspend fun eliminarCliente(id: Long): ResultadoEliminacion {
+        val n = ventas[id] ?: 0
+        if (n > 0) return ResultadoEliminacion.ConOperaciones(n)
+        datos = datos.filter { it.id != id }
+        return ResultadoEliminacion.Eliminado
+    }
+}
+
+class ContactosDialogosUiTest {
+    @get:Rule val compose = createComposeRule()
+
+    private fun abrir(vm: ContactosViewModel, escala: Float = 1f, ancho: Int? = null) {
+        compose.setContent {
+            val estado by vm.estado.collectAsState()
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, escala)) {
+                CafesmartTheme {
+                    Box(if (ancho != null) Modifier.width(ancho.dp) else Modifier) { ContactosScreen(estado, vm, {}) }
+                }
+            }
+        }
+        compose.waitUntil(5_000) { !vm.estado.value.cargando }
+    }
+
+    private fun editar(nombre: String) {
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(nombre).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(nombre).performScrollTo().performClick()
+    }
+
+    private fun pedirEliminar(singular: String) =
+        compose.onNodeWithText("Eliminar $singular").performScrollTo().performClick()
+
+    /** Relación de contraste WCAG entre el color más frecuente del botón (su fondo) y el más distinto (su texto). */
+    private fun contraste(tag: String): Double {
+        val mapa = compose.onNodeWithTag(tag).captureToImage().toPixelMap()
+        val cuenta = HashMap<Color, Int>()
+        for (x in 0 until mapa.width) for (y in 0 until mapa.height) cuenta.merge(mapa[x, y], 1, Int::plus)
+        val fondo = cuenta.maxByOrNull { it.value }!!.key
+        return cuenta.keys.maxOf { relacion(fondo, it) }
+    }
+
+    private fun relacion(a: Color, b: Color): Double {
+        val la = a.luminance() + 0.05
+        val lb = b.luminance() + 0.05
+        return (maxOf(la, lb) / minOf(la, lb)).toDouble()
+    }
+
+    /** El fondo del diálogo es blanco, no el lila por defecto de Material 3. */
+    private fun fondoDelDialogoBlanco() {
+        val mapa = compose.onNode(isDialog()).captureToImage().toPixelMap()
+        val cuenta = HashMap<Color, Int>()
+        for (x in 0 until mapa.width) for (y in 0 until mapa.height) cuenta.merge(mapa[x, y], 1, Int::plus)
+        val fondo = cuenta.maxByOrNull { it.value }!!.key
+        assertTrue("El fondo del diálogo es $fondo y no blanco", fondo.red > 0.98f && fondo.green > 0.98f && fondo.blue > 0.98f)
+    }
+
+    private fun accionesLegibles(vararg tags: String) = tags.forEach { tag ->
+        compose.onNodeWithTag(tag).assertIsDisplayed().assertHasClickAction()
+        val c = contraste(tag)
+        assertTrue("«$tag» tiene contraste $c (mínimo 4,5)", c >= 4.5)
+        assertTrue("«$tag» mide menos de 48 dp de alto", compose.onNodeWithTag(tag).fetchSemanticsNode().size.height >=
+            with(compose.density) { 48.dp.roundToPx() } - 1)
+    }
+
+    // CON-V01 y CON-V03
+    @Test fun eliminarProductorMuestraMensajeBreveYCancelarLoConserva() {
+        val repo = Productores(emptyMap())
+        val vm = ContactosViewModel(repo)
+        abrir(vm)
+        editar("Luis Rojas")
+        pedirEliminar("productor")
+        compose.onNodeWithText("¿Eliminar productor?").assertIsDisplayed()
+        compose.onNodeWithText("Se eliminará de tus contactos. Esta acción no se puede deshacer.").assertIsDisplayed()
+        compose.onNodeWithText("Luis Rojas", useUnmergedTree = true).assertExists()
+        fondoDelDialogoBlanco()
+        accionesLegibles("contacto_eliminar_cancelar", "contacto_eliminar_confirmar")
+        compose.onNodeWithTag("contacto_eliminar_cancelar").performClick()
+        compose.onNodeWithText("¿Eliminar productor?").assertDoesNotExist()
+        assertEquals(3, repo.datos.size)
+        // Sigue abierta la edición del mismo contacto.
+        compose.onNodeWithText("Eliminar productor").assertExists()
+    }
+
+    // CON-V02 y eliminación real sin historial
+    @Test fun eliminarClienteSinVentasLoQuita() {
+        val clientes = Clientes(emptyMap())
+        val vm = ContactosViewModel(Productores(emptyMap()), clientes)
+        abrir(vm)
+        compose.onNodeWithText("Clientes").performClick()
+        compose.waitUntil(5_000) { vm.estado.value.tipo == TipoContacto.CLIENTES && !vm.estado.value.cargando }
+        editar("Trilladora Sur")
+        pedirEliminar("cliente")
+        compose.onNodeWithText("¿Eliminar cliente?").assertIsDisplayed()
+        compose.onNodeWithText("Se eliminará de tus contactos. Esta acción no se puede deshacer.").assertIsDisplayed()
+        accionesLegibles("contacto_eliminar_cancelar", "contacto_eliminar_confirmar")
+        compose.onNodeWithTag("contacto_eliminar_confirmar").performClick()
+        compose.waitUntil(5_000) { clientes.datos.size == 1 }
+        compose.onNodeWithText("Trilladora Sur").assertDoesNotExist()
+    }
+
+    // CON-V04, CON-V06 y CON-V10 (plural)
+    @Test fun productorConHistorialNoSeEliminaYEntendidoCierra() {
+        val repo = Productores(mapOf(1L to 2))
+        val vm = ContactosViewModel(repo)
+        abrir(vm)
+        editar("Ana Pérez")
+        pedirEliminar("productor")
+        compose.onNodeWithTag("contacto_eliminar_confirmar").performClick()
+        compose.waitUntil(5_000) { vm.estado.value.avisoEliminar != null }
+        compose.onNodeWithText("No se puede eliminar").assertIsDisplayed()
+        compose.onNodeWithText("Este productor tiene 2 compras registradas. Su historial está protegido.").assertIsDisplayed()
+        fondoDelDialogoBlanco()
+        accionesLegibles("contacto_entendido")
+        compose.onNodeWithTag("contacto_entendido").performClick()
+        compose.onNodeWithText("No se puede eliminar").assertDoesNotExist()
+        assertEquals(3, repo.datos.size)
+    }
+
+    // CON-V05 y CON-V09 (singular)
+    @Test fun clienteConUnaVentaNoSeEliminaYDiceSingular() {
+        val clientes = Clientes(mapOf(1L to 1))
+        val vm = ContactosViewModel(Productores(emptyMap()), clientes)
+        abrir(vm)
+        compose.onNodeWithText("Clientes").performClick()
+        compose.waitUntil(5_000) { vm.estado.value.tipo == TipoContacto.CLIENTES && !vm.estado.value.cargando }
+        editar("Lucía Rojas")
+        pedirEliminar("cliente")
+        compose.onNodeWithTag("contacto_eliminar_confirmar").performClick()
+        compose.waitUntil(5_000) { vm.estado.value.avisoEliminar != null }
+        compose.onNodeWithText("Este cliente tiene 1 venta registrada. Su historial está protegido.").assertIsDisplayed()
+        compose.onNodeWithTag("contacto_entendido").performClick()
+        assertEquals(2, clientes.datos.size)
+    }
+
+    // CON-V07, CON-V08 y CON-V15
+    @Test fun descartarConLaXSeguirEditandoConservaYDescartarNoGuarda() {
+        val repo = Productores(emptyMap())
+        val vm = ContactosViewModel(repo)
+        abrir(vm)
+        editar("Ana Pérez")
+        compose.onNode(hasSetTextAction() and hasText("Ana Pérez")).performTextReplacement("Ana Cambiada")
+        compose.onNodeWithContentDescription("Cerrar").performScrollTo().performClick()
+        compose.onNodeWithText("¿Descartar cambios?").assertIsDisplayed()
+        compose.onNodeWithText("Perderás los cambios que no hayas guardado.").assertIsDisplayed()
+        fondoDelDialogoBlanco()
+        accionesLegibles("contacto_seguir_editando", "contacto_descartar")
+        compose.onNodeWithTag("contacto_seguir_editando").performClick()
+        compose.onNode(hasSetTextAction() and hasText("Ana Cambiada")).assertExists()
+        compose.onNodeWithContentDescription("Cerrar").performScrollTo().performClick()
+        compose.onNodeWithTag("contacto_descartar").performClick()
+        compose.onNodeWithContentDescription("Cerrar").assertDoesNotExist()
+        assertEquals("Ana Pérez", repo.datos.first().nombre)
+    }
+
+    // CON-V11: letra 2,0 — las dos acciones siguen completas y legibles (se apilan si no caben).
+    @Test fun letraGrandeMantieneLasAccionesLegibles() {
+        val vm = ContactosViewModel(Productores(emptyMap()))
+        abrir(vm, escala = 2f)
+        editar("Luis Rojas")
+        pedirEliminar("productor")
+        accionesLegibles("contacto_eliminar_cancelar", "contacto_eliminar_confirmar")
+        compose.onNodeWithText("Cancelar").assertIsDisplayed()
+        compose.onNodeWithText("Eliminar").assertIsDisplayed()
+    }
+
+    // CON-V12: pantalla de 320 dp con la letra del teléfono (1,1).
+    @Test fun pantallaPequenaMuestraElDialogoCompleto() {
+        val vm = ContactosViewModel(Productores(emptyMap()))
+        abrir(vm, escala = 1.1f, ancho = 320)
+        editar("Luis Rojas")
+        compose.onNode(hasSetTextAction() and hasText("Luis Rojas")).performTextReplacement("Luis Cambiado")
+        compose.onNodeWithContentDescription("Cerrar").performScrollTo().performClick()
+        accionesLegibles("contacto_seguir_editando", "contacto_descartar")
+        compose.onNodeWithText("Seguir editando").assertIsDisplayed()
+        compose.onNodeWithText("Descartar").assertIsDisplayed()
+    }
+
+    // CON-V13 y CON-V14: mensajes por campo que hablan del contacto.
+    @Test fun nombreInvalidoMuestraMensajeDelContacto() {
+        val vm = ContactosViewModel(Productores(emptyMap()), Clientes(emptyMap()))
+        abrir(vm)
+        compose.onNodeWithText("Agregar productor").performClick()
+        compose.onNodeWithText("Guardar productor").performScrollTo().performClick()
+        compose.onNodeWithText("Ingresa el nombre del productor.").assertExists()
+        compose.onNodeWithText("Escribe tu nombre y apellido.").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Cerrar").performScrollTo().performClick()
+        compose.onNodeWithText("Clientes").performClick()
+        compose.waitUntil(5_000) { vm.estado.value.tipo == TipoContacto.CLIENTES && !vm.estado.value.cargando }
+        compose.onNodeWithText("Agregar cliente").performClick()
+        compose.onNodeWithText("Guardar cliente").performScrollTo().performClick()
+        compose.onNodeWithText("Ingresa el nombre del cliente.").assertExists()
+    }
+}

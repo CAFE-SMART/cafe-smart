@@ -43,13 +43,13 @@ const val MENSAJE_DOCUMENTO_REPETIDO = "Este documento ya está registrado. Veri
 const val ERROR_ELIMINAR_CONTACTO = "No se pudo eliminar el contacto. Inténtalo de nuevo."
 
 /**
- * Por qué no se elimina un contacto con historial. Las compras y ventas lo siguen mostrando; la regla final
- * (desactivar, ocultar o impedir) es decisión del equipo.
+ * Por qué no se elimina un contacto con historial, con la cantidad real y en singular o plural. Las compras y ventas
+ * lo siguen mostrando; la regla final (desactivar, ocultar o impedir) es decisión del equipo.
  */
-fun mensajeNoSeElimina(nombre: String, cantidad: Int, esCliente: Boolean): String {
+fun mensajeNoSeElimina(cantidad: Int, esCliente: Boolean): String {
     val operacion = if (esCliente) (if (cantidad == 1) "venta registrada" else "ventas registradas")
     else (if (cantidad == 1) "compra registrada" else "compras registradas")
-    return "No se puede eliminar a $nombre: tiene $cantidad $operacion. Se conserva para no perder su historial."
+    return "Este ${if (esCliente) "cliente" else "productor"} tiene $cantidad $operacion. Su historial está protegido."
 }
 
 /** Sin tildes, en minúsculas y con un solo espacio: "  José   PÉREZ" → "jose perez". */
@@ -76,13 +76,28 @@ data class ErroresContacto(val nombre: String? = null, val documento: String? = 
     val hayErrores: Boolean get() = nombre != null || documento != null || telefono != null
 }
 
-/** Valida la edición de [id]: su propio documento actual NO cuenta como repetido; el de otro contacto sí. */
-fun validarContacto(id: Long, datos: NuevoProductor, todos: List<Productor>): ErroresContacto =
-    ErroresContacto(
-        nombre = validarNombre(datos.nombre, datos.tipo),
-        documento = validarDocumento(datos.documento, datos.tipo, todos.filter { it.id != id }.map { it.documento }),
-        telefono = validarTelefono(datos.telefono),
+/**
+ * Valida la edición de [id]: su propio documento actual NO cuenta como repetido; el de otro contacto sí.
+ * Las reglas son las de Compras; aquí solo cambian los textos, porque se registran los datos de otra persona
+ * ("Ingresa el nombre del productor") y no los propios ("Escribe tu nombre y apellido").
+ */
+fun validarContacto(id: Long, datos: NuevoProductor, todos: List<Productor>, esCliente: Boolean = false): ErroresContacto {
+    val quien = if (esCliente) "cliente" else "productor"
+    val persona = datos.tipo != TipoDocumento.NIT
+    return ErroresContacto(
+        nombre = validarNombre(datos.nombre, datos.tipo)?.let {
+            when {
+                !persona -> "Ingresa el nombre de la empresa."
+                normalizarEspacios(datos.nombre).isEmpty() -> "Ingresa el nombre del $quien."
+                else -> "Ingresa el nombre y el apellido del $quien."
+            }
+        },
+        documento = validarDocumento(datos.documento, datos.tipo, todos.filter { it.id != id }.map { it.documento })?.let {
+            if (datos.documento.isEmpty()) "Ingresa el documento del $quien, solo números." else it
+        },
+        telefono = validarTelefono(datos.telefono)?.let { "El celular debe tener 10 números y empezar por 3." },
     )
+}
 
 data class ContactosUiState(
     val tipo: TipoContacto = TipoContacto.PRODUCTORES,
@@ -194,7 +209,7 @@ class ContactosViewModel(
                         )
                         is ResultadoEliminacion.ConOperaciones -> s.copy(
                             porEliminar = null, eliminando = false,
-                            avisoEliminar = mensajeNoSeElimina(contacto.nombre, r.cantidad, esCliente),
+                            avisoEliminar = mensajeNoSeElimina(r.cantidad, esCliente),
                         )
                     }
                 }
@@ -214,7 +229,7 @@ class ContactosViewModel(
         if (estado.guardando) return
         val esCliente = estado.tipo == TipoContacto.CLIENTES
         if (esCliente && clientesRepo == null) return
-        val errores = validarContacto(original?.id ?: -1L, estado.datos, estado.delTipo)
+        val errores = validarContacto(original?.id ?: -1L, estado.datos, estado.delTipo, esCliente)
         if (errores.hayErrores) { _estado.update { it.copy(errores = errores) }; return }
         val editado = original?.copy(
             nombre = normalizarEspacios(estado.datos.nombre),

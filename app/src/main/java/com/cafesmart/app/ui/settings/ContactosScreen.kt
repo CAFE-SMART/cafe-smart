@@ -23,7 +23,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.cafesmart.app.data.model.TipoDocumento
 import com.cafesmart.app.data.purchase.NuevoProductor
+import com.cafesmart.app.ui.components.AccionDialogo
 import com.cafesmart.app.ui.components.AppBottomSheet
+import com.cafesmart.app.ui.components.DialogoCafeSmart
+import com.cafesmart.app.ui.components.EstiloAccion
 import com.cafesmart.app.ui.components.AppIcons
 import com.cafesmart.app.ui.components.AppTextField
 import com.cafesmart.app.ui.components.EncabezadoPantalla
@@ -31,6 +34,7 @@ import com.cafesmart.app.ui.components.PieDeAccion
 import com.cafesmart.app.ui.screens.purchase.NewProducerForm
 import com.cafesmart.app.ui.theme.*
 import com.cafesmart.app.viewmodel.contactos.ContactosUiState
+import com.cafesmart.app.viewmodel.contactos.ERROR_ELIMINAR_CONTACTO
 import com.cafesmart.app.viewmodel.contactos.ContactosViewModel
 import com.cafesmart.app.viewmodel.contactos.TipoContacto
 
@@ -64,13 +68,13 @@ fun ContactosScreen(estado: ContactosUiState, vm: ContactosViewModel, onBack: ()
             } else {
                 AppTextField("Buscar un contacto", estado.busqueda, vm::buscar, placeholder = "Nombre o documento")
                 if (estado.busqueda.isNotEmpty()) {
-                    TextButton(onClick = { vm.buscar("") }) { Text("Limpiar búsqueda") }
+                    TextButton(onClick = { vm.buscar("") }) { Text("Limpiar búsqueda", style = AppTypography.buttonLink) }
                 }
                 when {
                     estado.cargando -> CircularProgressIndicator(color = Primary)
                     estado.error != null && estado.delTipo.isEmpty() -> {
                         Text(estado.error, style = AppTypography.bodyMd.copy(color = ErrorText))
-                        TextButton(onClick = vm::cargar) { Text("Reintentar") }
+                        TextButton(onClick = vm::cargar) { Text("Reintentar", style = AppTypography.buttonLink) }
                     }
                     else -> {
                         Text("${estado.visibles.size} ${if (estado.visibles.size == 1) singular else plural}", style = AppTypography.labelField.copy(color = TextMuted))
@@ -152,39 +156,40 @@ fun ContactosScreen(estado: ContactosUiState, vm: ContactosViewModel, onBack: ()
             }
         }
         if (confirmarDescarte) {
-            AlertDialog(
-                onDismissRequest = { confirmarDescarte = false },
-                title = { Text("¿Descartar cambios?") },
-                text = { Text("Los cambios sin guardar se perderán.") },
-                confirmButton = { TextButton(onClick = { confirmarDescarte = false; vm.cancelarEdicion() }) { Text("Descartar") } },
-                dismissButton = { TextButton(onClick = { confirmarDescarte = false }) { Text("Seguir editando") } },
+            DialogoCafeSmart(
+                titulo = "¿Descartar cambios?",
+                mensaje = "Perderás los cambios que no hayas guardado.",
+                onDismiss = { confirmarDescarte = false },
+                confirmar = AccionDialogo("Seguir editando", EstiloAccion.PRINCIPAL, { confirmarDescarte = false }, tag = "contacto_seguir_editando"),
+                descartar = AccionDialogo(
+                    "Descartar", EstiloAccion.DESTRUCTIVA_TEXTO, { confirmarDescarte = false; vm.cancelarEdicion() },
+                    tag = "contacto_descartar",
+                ),
             )
         }
     }
     estado.porEliminar?.let { contacto ->
-        AlertDialog(
-            onDismissRequest = vm::cancelarEliminar,
-            title = { Text("¿Eliminar a ${contacto.nombre}?") },
-            text = {
-                Text(
-                    "Se quitará de tu lista de $plural y no podrás elegirlo en nuevas ${if (esCliente) "ventas" else "compras"}. " +
-                        "Esta acción no se puede deshacer. Si tiene ${if (esCliente) "ventas" else "compras"} registradas, no se eliminará."
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = vm::confirmarEliminar, enabled = !estado.eliminando, modifier = Modifier.testTag("contacto_eliminar_confirmar")) {
-                    Text("Eliminar", color = ErrorText)
-                }
-            },
-            dismissButton = { TextButton(onClick = vm::cancelarEliminar, enabled = !estado.eliminando) { Text("Cancelar") } },
+        DialogoCafeSmart(
+            titulo = "¿Eliminar $singular?",
+            detalle = contacto.nombre,
+            mensaje = "Se eliminará de tus contactos. Esta acción no se puede deshacer.",
+            onDismiss = vm::cancelarEliminar,
+            confirmar = AccionDialogo(
+                "Eliminar", EstiloAccion.DESTRUCTIVA, vm::confirmarEliminar,
+                habilitada = !estado.eliminando, tag = "contacto_eliminar_confirmar",
+            ),
+            descartar = AccionDialogo(
+                "Cancelar", EstiloAccion.SECUNDARIA, vm::cancelarEliminar,
+                habilitada = !estado.eliminando, tag = "contacto_eliminar_cancelar",
+            ),
         )
     }
     estado.avisoEliminar?.let { aviso ->
-        AlertDialog(
-            onDismissRequest = vm::ocultarAvisoEliminar,
-            title = { Text("No se eliminó el contacto") },
-            text = { Text(aviso) },
-            confirmButton = { TextButton(onClick = vm::ocultarAvisoEliminar) { Text("Entendido") } },
+        DialogoCafeSmart(
+            titulo = if (aviso == ERROR_ELIMINAR_CONTACTO) "No se pudo eliminar" else "No se puede eliminar",
+            mensaje = aviso,
+            onDismiss = vm::ocultarAvisoEliminar,
+            confirmar = AccionDialogo("Entendido", EstiloAccion.PRINCIPAL, vm::ocultarAvisoEliminar, tag = "contacto_entendido"),
         )
     }
 }
