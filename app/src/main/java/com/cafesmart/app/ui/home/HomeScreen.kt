@@ -1191,10 +1191,6 @@ private fun TarjetaResumen(
     fondoIcono: Color,
     colorIcono: Color
 ) {
-    // Con letra grande (escala 1,3 o más) el ícono va encima del texto: así la etiqueta usa todo el ancho
-    // de la tarjeta y "Kg comprados" no se corta. Con la letra normal la tarjeta se ve igual que antes.
-    val letraGrande = LocalDensity.current.fontScale >= ESCALA_LETRA_GRANDE
-
     val marco = Modifier
         .fillMaxWidth()
         // Altura mínima
@@ -1251,28 +1247,35 @@ private fun TarjetaResumen(
         }
     }
 
-    if (letraGrande) {
-        Column(
-            modifier = marco,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            iconoIndicador()
-            informacion(Modifier.fillMaxWidth())
-        }
-    } else {
-        Row(
-            modifier = marco,
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            iconoIndicador()
-            informacion(Modifier.weight(1f))
+    // Si la tarjeta queda angosta para su letra (pantalla pequeña o letra aumentada en Ajustes del teléfono),
+    // el ícono va encima del texto: así la etiqueta usa todo el ancho y "Kg comprados" no se corta.
+    // En un celular común con la letra normal la tarjeta se ve igual que antes.
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val angosta = maxWidth / LocalDensity.current.fontScale < ANCHO_MINIMO_EN_FILA
+        if (angosta) {
+            Column(
+                modifier = marco,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                iconoIndicador()
+                informacion(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(
+                modifier = marco,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                iconoIndicador()
+                informacion(Modifier.weight(1f))
+            }
         }
     }
 }
 
-// Escala de letra (Ajustes del teléfono) desde la que las tarjetas del resumen ponen el ícono arriba.
-internal const val ESCALA_LETRA_GRANDE = 1.3f
+// Ancho de tarjeta (medido sin la letra aumentada) por debajo del cual el ícono va arriba y no al lado.
+// Un celular común de 375 dp deja unos 144 dp por tarjeta; uno de 320 dp, unos 117 dp.
+internal val ANCHO_MINIMO_EN_FILA = 125.dp
 
 
 // ============================================================
