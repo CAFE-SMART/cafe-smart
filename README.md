@@ -198,6 +198,7 @@ En Ajustes › Usuarios › Clientes y productores hay dos pestañas: productore
 - **Buscar:** por nombre (sin importar mayúsculas ni tildes) o por documento.
 - **Editar:** nombre, documento y teléfono; el contacto conserva su id. Los errores se muestran por campo y no se aceptan documentos repetidos.
 - **En Ventas:** un cliente editado se ve con sus datos nuevos, también si ya estaba elegido o en un borrador.
+- **Cerrar:** la X junto al título cierra sin guardar. Si hay cambios sin guardar, pregunta antes («¿Descartar cambios?»); lo mismo con el gesto de bajar la hoja o Atrás.
 - **Eliminar:** pide confirmación. Un contacto con compras o ventas no se elimina.
 
 Las ventas guardadas antes de la versión 6 de la base no tienen su costo guardado al vender. Se calculan con los datos actuales del sublote, y el Resumen financiero avisa cuántas son.
@@ -244,6 +245,22 @@ Para una sola clase:
 ./gradlew :app:testDebugUnitTest --tests "*WarehouseCapacityTest"
 ```
 El reporte en HTML queda en `app/build/reports/tests/testDebugUnitTest/index.html` (ábrelo en el navegador) y los resultados en XML en `app/build/test-results/testDebugUnitTest/`.
+
+### Pruebas instrumentadas sin perder datos
+Las pruebas de `androidTest` necesitan un celular o emulador y no corren en el CI.
+
+**Cuidado:** `connectedAndroidTest`, y «Run» de Android Studio sobre la carpeta `androidTest`, **desinstalan la app y su APK de pruebas al terminar**, con todos sus datos. En un celular donde la app tiene datos que quieres conservar:
+
+1. **Respalda primero.** Detén la app con `am force-stop` (no borra nada). Copia cada `cafesmart-*.db` junto con su `-wal` y su `-shm`. Comprueba la copia con `pragma integrity_check`.
+2. **Instala conservando los datos:** `adb install -r app.apk` y `adb install -r app-androidTest.apk`. Si falla por firma distinta, detente: no desinstales.
+3. **Corre las pruebas sin desinstalar:**
+   ```
+   adb shell am instrument -w <paquete>.test/androidx.test.runner.AndroidJUnitRunner
+   ```
+   Para una clase, añade `-e class <clase>`.
+4. Si de todas formas usas `connectedAndroidTest`, añade en tu `~/.gradle/gradle.properties` (no en el repo) `android.injected.androidTest.leaveApksInstalledAfterRun=true`.
+
+Las pruebas usan bases y cuentas sintéticas: nunca la base de la cuenta con la sesión abierta.
 
 ### Reporte en GitHub Actions
 En cada pull request el workflow `CI` corre las pruebas y guarda el reporte:
