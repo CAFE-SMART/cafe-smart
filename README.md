@@ -192,7 +192,38 @@ Room versión 7. Las migraciones conservan los datos y nunca borran la base:
 | 5→6 | Costo histórico de cada venta |
 | 6→7 | Identificador de operación en compras y ventas |
 
+## Contactos registrados
+En Ajustes › Usuarios › Clientes y productores hay dos pestañas: productores (del repositorio de Compras) y clientes (del repositorio de Ventas, los mismos que se eligen en el paso 1 de una venta).
+
+- **Buscar:** por nombre (sin importar mayúsculas ni tildes) o por documento.
+- **Editar:** nombre, documento y teléfono; el contacto conserva su id. Los errores se muestran por campo y no se aceptan documentos repetidos.
+- **En Ventas:** un cliente editado se ve con sus datos nuevos, también si ya estaba elegido o en un borrador.
+- **Eliminar:** pide confirmación. Un contacto con compras o ventas no se elimina.
+
 Las ventas guardadas antes de la versión 6 de la base no tienen su costo guardado al vender. Se calculan con los datos actuales del sublote, y el Resumen financiero avisa cuántas son.
+
+## Inicio de sesión en pruebas locales (Firebase Auth Emulator)
+Las variantes de QA usan el **Firebase Auth Emulator** del computador, nunca Firebase real. El teléfono lo alcanza por `127.0.0.1:9099` gracias a `adb reverse`.
+
+**Ese reenvío se pierde** al reconectar el USB, al reiniciar `adb` o al reiniciar el teléfono. Si el emulador está apagado, el resultado es el mismo. En cualquiera de los dos casos la app muestra «El servicio de autenticación no está disponible en este momento» con el botón Reintentar. Antes salía «Algo salió mal».
+
+Para recuperar la conexión:
+1. Con el emulador iniciado, ejecuta `adb reverse tcp:9099 tcp:9099`.
+2. Pulsa Reintentar.
+
+En Logcat, la etiqueta `CafeSmartAuth` muestra la clase y el mensaje del fallo. Nunca guarda credenciales.
+
+**Para que las cuentas de prueba no se pierdan al reiniciar el emulador,** inícialo con un directorio de datos fuera del repositorio:
+```
+firebase emulators:start --only auth --project <proyecto-demo> --import <carpeta> --export-on-exit <carpeta>
+```
+
+`--export-on-exit` solo guarda si el emulador se cierra de forma ordenada (Ctrl+C). Ante un cierre abrupto, exporta antes en caliente:
+```
+firebase emulators:export <carpeta>
+```
+
+**Nunca subas al repositorio** las cuentas exportadas ni las contraseñas de prueba. Tampoco vuelvas a crear con el mismo correo una cuenta que ya tiene datos: tendría otro uid y no vería su base.
 
 ## Pruebas
 El proyecto usa **JUnit 4** para las pruebas unitarias. Están en `app/src/test/java/com/cafesmart/app/` y no necesitan emulador ni celular.
