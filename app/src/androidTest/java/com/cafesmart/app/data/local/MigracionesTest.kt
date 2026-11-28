@@ -21,6 +21,9 @@ class MigracionesTest {
     private val contexto = InstrumentationRegistry.getInstrumentation().targetContext
     private val nombre = "migraciones-prueba-${System.nanoTime()}.db"
 
+    // Cada prueba borra solo su propia base temporal (con su -wal/-shm/-journal), así no se acumulan en la app.
+    @After fun borrarBaseTemporal() { contexto.deleteDatabase(nombre) }
+
 
     private val esquemaV3 = listOf(
         "CREATE TABLE IF NOT EXISTS `negocio` (`uid` TEXT NOT NULL, `nombre` TEXT NOT NULL, `tipo` TEXT NOT NULL, `telefono` TEXT NOT NULL, `capacidad_bodega_kg` REAL NOT NULL, `peso_bulto_kg` REAL NOT NULL, `creado_en` INTEGER NOT NULL, PRIMARY KEY(`uid`))",
