@@ -278,7 +278,7 @@ data class SaleUiState(
         return SubloteEnPantalla(
             sublote = item,
             titulo = "Sublote $id",
-            detalle = "${formatoKg(disponible)} disponibles · ${textoComprado(diasDesde(item.sublote.fechaIngreso, hoy))}",
+            detalle = "${formatoKg(disponible)} disponibles · ${textoIngreso(diasDesde(item.sublote.fechaIngreso, hoy), item.sublote.secadoId != null)}",
             elegido = estaElegido(item),
             cantidadTexto = formatoKg(elegidos.firstOrNull { it.id == id }?.cantidadKg ?: 0.0),
             cantidadCampo = campoCantidad(id),

@@ -22,7 +22,7 @@ import com.cafesmart.app.viewmodel.sale.diasDesde
 import com.cafesmart.app.viewmodel.sale.errorCantidad
 import com.cafesmart.app.viewmodel.sale.mensajeCantidad
 import com.cafesmart.app.viewmodel.sale.resumenGrupo
-import com.cafesmart.app.viewmodel.sale.textoComprado
+import com.cafesmart.app.viewmodel.sale.textoIngreso
 import com.cafesmart.app.viewmodel.sale.textoSeleccionados
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -134,7 +134,7 @@ data class SecadoUiState(
             sublote = item,
             titulo = "Sublote $id",
             detalle = "${formatoKg(item.sublote.pesoDisponibleKg)} disponibles · " +
-                textoComprado(diasDesde(item.sublote.fechaIngreso, hoy)),
+                textoIngreso(diasDesde(item.sublote.fechaIngreso, hoy), item.sublote.secadoId != null),
             elegido = estaElegido(item),
             cantidadTexto = formatoKg(elegidos.firstOrNull { it.id == id }?.cantidadKg ?: 0.0)
         )

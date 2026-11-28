@@ -19,6 +19,7 @@ import com.cafesmart.app.viewmodel.sale.errorTotalKg
 import com.cafesmart.app.viewmodel.sale.resumenGrupo
 import com.cafesmart.app.viewmodel.sale.sublotesDelTipo
 import com.cafesmart.app.viewmodel.sale.textoComprado
+import com.cafesmart.app.viewmodel.sale.textoIngreso
 import com.cafesmart.app.viewmodel.sale.textoSeleccionados
 import com.cafesmart.app.viewmodel.sale.tiposParaVender
 import org.junit.Assert.assertEquals
@@ -169,6 +170,15 @@ class CafeRulesTest {
         assertEquals("Comprado hace 1 día", textoComprado(1))
         assertEquals("Comprado hace 2 días", textoComprado(2))
         assertEquals("Comprado hace 6 días", textoComprado(6))
+    }
+
+    // Un sublote que salió de un secado no dice "Comprado hoy".
+    @Test
+    fun textoIngreso_distingueSecadoDeCompra() {
+        assertEquals("Comprado hoy", textoIngreso(0, desdeSecado = false))
+        assertEquals("Secado hoy", textoIngreso(0, desdeSecado = true))
+        assertEquals("Secado hace 1 día", textoIngreso(1, desdeSecado = true))
+        assertEquals("Secado hace 4 días", textoIngreso(4, desdeSecado = true))
     }
 
     @Test
