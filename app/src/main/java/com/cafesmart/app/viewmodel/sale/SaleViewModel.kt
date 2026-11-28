@@ -505,7 +505,14 @@ class SaleViewModel(
 
     private suspend fun recargarClientes() {
         val clientes = repositorio.listarClientes()
-        _uiState.update { it.copy(clientes = clientes, errorCliente = null) }
+        // Un cliente editado en Contactos (mismo id) se ve con sus datos nuevos también si ya estaba elegido.
+        _uiState.update { actual ->
+            actual.copy(
+                clientes = clientes,
+                errorCliente = null,
+                cliente = actual.cliente?.let { elegido -> clientes.firstOrNull { it.id == elegido.id && it.id != 0L } ?: elegido },
+            )
+        }
         clientesListos = true
         intentarRecuperar()
     }
