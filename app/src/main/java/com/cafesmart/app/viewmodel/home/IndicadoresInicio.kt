@@ -97,3 +97,41 @@ fun movimientosRecientes(
     armarMovimientos(ventas.orEmpty(), compras, emptyList())
         .filter { it.tipo == TipoMovimiento.COMPRA || it.tipo == TipoMovimiento.VENTA }
         .take(cuantos)
+
+// ---------------- Estado de "Movimientos recientes" ----------------
+
+const val TITULO_SIN_MOVIMIENTOS = "No hay movimientos recientes"
+const val TEXTO_SIN_MOVIMIENTOS = "Aquí aparecerán tus compras y ventas cuando las registres."
+const val AVISO_SIN_MOVIMIENTOS_HOY = "No hay movimientos registrados hoy"
+
+/** Lo que muestra la sección "Movimientos recientes" de Inicio. Nunca se rellena con datos de ejemplo. */
+sealed interface EstadoMovimientosInicio {
+    data object Cargando : EstadoMovimientosInicio
+    data class Error(val mensaje: String) : EstadoMovimientosInicio
+    /** No hay ninguna compra ni venta registrada. */
+    data object Vacio : EstadoMovimientosInicio
+    /**
+     * Hasta [MOVIMIENTOS_EN_INICIO] movimientos, el más reciente primero. [ningunoHoy] = ninguno es de hoy: se avisa
+     * "No hay movimientos registrados hoy" sin ocultar los anteriores.
+     */
+    data class Lista(val movimientos: List<MovimientoFinanciero>, val ningunoHoy: Boolean) : EstadoMovimientosInicio
+}
+
+/**
+ * Estado de la sección a partir del estado de Inicio. El error y la carga van primero: mientras carga o si falló no
+ * se dice "no hay movimientos" (sería falso). [movimientos] ya viene ordenado (movimientosRecientes).
+ */
+fun estadoMovimientosInicio(
+    cargando: Boolean,
+    error: String?,
+    movimientos: List<MovimientoFinanciero>,
+    hoy: Fecha?,
+): EstadoMovimientosInicio = when {
+    error != null -> EstadoMovimientosInicio.Error(error)
+    cargando -> EstadoMovimientosInicio.Cargando
+    movimientos.isEmpty() -> EstadoMovimientosInicio.Vacio
+    else -> EstadoMovimientosInicio.Lista(
+        movimientos.take(MOVIMIENTOS_EN_INICIO),
+        ningunoHoy = hoy != null && movimientos.none { it.fecha == hoy },
+    )
+}

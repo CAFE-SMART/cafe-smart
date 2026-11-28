@@ -62,6 +62,8 @@ data class HomeUiState(
     val movimientos: List<com.cafesmart.app.data.finanzas.MovimientoFinanciero> = emptyList(),
     val cargando: Boolean = true,
     val error: String? = null,
+    // Día con el que se calcularon los indicadores (para decir si hubo movimientos hoy). null = todavía no se calculó.
+    val hoy: Fecha? = null,
 ) {
     /** Sublotes con café de toda la bodega. */
     val cantidadSublotes: Int get() = inventario.tipos.sumOf { it.cantidadSublotes }
@@ -190,6 +192,7 @@ class HomeViewModel(
             indicadores = indicadoresDelDia(lotes, listaCompras, listaVentas, fecha),
             movimientos = movimientosRecientes(comprasRegistradas(listaCompras, lotes, nombres), listaVentas),
             sublotesAntiguos = sublotesMasAntiguos(lotes, fecha),
+            hoy = fecha,
             cargando = cargando ?: it.cargando,
         )
     }

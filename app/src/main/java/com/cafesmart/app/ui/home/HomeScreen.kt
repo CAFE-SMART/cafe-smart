@@ -326,10 +326,14 @@ fun HomeScreen(
                 )
             }
 
-            if (!estado.cargando && estado.error == null) {
-                item(key = "movimientos_recientes") {
-                    MovimientosRecientesInicio(estado.movimientos, estado.indicadores.ventas != null)
-                }
+            item(key = "movimientos_recientes") {
+                MovimientosRecientesInicio(
+                    estado = com.cafesmart.app.viewmodel.home.estadoMovimientosInicio(
+                        estado.cargando, estado.error, estado.movimientos, estado.hoy,
+                    ),
+                    ventasConectadas = estado.indicadores.ventas != null,
+                    onReintentar = onReintentar,
+                )
             }
 
 
@@ -836,24 +840,53 @@ private fun TituloSeccion(
  * Actualmente utiliza datos de ejemplo.
  */
 @Composable
-private fun MovimientosRecientesInicio(movimientos: List<com.cafesmart.app.data.finanzas.MovimientoFinanciero>, ventasConectadas: Boolean) {
-    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp)) {
+private fun MovimientosRecientesInicio(
+    estado: com.cafesmart.app.viewmodel.home.EstadoMovimientosInicio,
+    ventasConectadas: Boolean,
+    onReintentar: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp).testTag("inicio_movimientos")) {
         Text("Movimientos recientes", fontWeight = FontWeight.SemiBold, color = Texto, fontSize = 18.sp)
         Spacer(Modifier.height(12.dp))
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (movimientos.isEmpty()) {
-                    Text("Aún no hay compras registradas.", color = Gris)
-                } else {
-                    movimientos.forEach { movimiento ->
-                        Column {
-                            Text(movimiento.titulo, color = Texto, fontWeight = FontWeight.SemiBold)
-                            Text("${movimiento.detalle} · ${movimiento.fecha.dia}/${movimiento.fecha.mes}/${movimiento.fecha.anio}", color = Gris)
+                // Cuatro estados distintos: cargando, error, vacío y lista. Nunca se rellena con datos de ejemplo.
+                when (estado) {
+                    com.cafesmart.app.viewmodel.home.EstadoMovimientosInicio.Cargando -> CircularProgressIndicator(
+                        Modifier.size(28.dp).testTag("movimientos_cargando"), color = Azul
+                    )
+                    is com.cafesmart.app.viewmodel.home.EstadoMovimientosInicio.Error -> {
+                        Text(estado.mensaje, color = Texto)
+                        TextButton(onClick = onReintentar, modifier = Modifier.testTag("movimientos_reintentar")) {
+                            Text("Reintentar", color = Azul)
+                        }
+                    }
+                    com.cafesmart.app.viewmodel.home.EstadoMovimientosInicio.Vacio -> {
+                        Text(
+                            com.cafesmart.app.viewmodel.home.TITULO_SIN_MOVIMIENTOS,
+                            color = Texto, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.testTag("movimientos_vacio"),
+                        )
+                        Text(com.cafesmart.app.viewmodel.home.TEXTO_SIN_MOVIMIENTOS, color = Gris)
+                    }
+                    is com.cafesmart.app.viewmodel.home.EstadoMovimientosInicio.Lista -> {
+                        // Sin movimientos de hoy se avisa, pero se siguen mostrando los anteriores.
+                        if (estado.ningunoHoy) Text(
+                            com.cafesmart.app.viewmodel.home.AVISO_SIN_MOVIMIENTOS_HOY,
+                            color = Gris, fontSize = 13.sp, modifier = Modifier.testTag("movimientos_ninguno_hoy"),
+                        )
+                        estado.movimientos.forEach { movimiento ->
+                            Column(Modifier.testTag("movimiento_inicio")) {
+                                Text(movimiento.titulo, color = Texto, fontWeight = FontWeight.SemiBold)
+                                Text("${movimiento.detalle} · ${movimiento.fecha.dia}/${movimiento.fecha.mes}/${movimiento.fecha.anio}", color = Gris)
+                            }
                         }
                     }
                 }
-                if (!ventasConectadas) Text("Las ventas aparecerán cuando estén conectadas.", color = Gris, fontSize = 12.sp)
+                if (!ventasConectadas && estado !is com.cafesmart.app.viewmodel.home.EstadoMovimientosInicio.Cargando) {
+                    Text("Las ventas aparecerán cuando estén conectadas.", color = Gris, fontSize = 12.sp)
+                }
             }
         }
     }
