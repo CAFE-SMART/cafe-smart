@@ -3,6 +3,11 @@ package com.cafesmart.app.ui.inventory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -35,7 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cafesmart.app.data.inventario.InventoryRepository
@@ -136,7 +140,7 @@ private fun Contenido(
             Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.s20, vertical = Spacing.s8),
+                .padding(start = Spacing.s20, end = Spacing.s20, top = Spacing.s8, bottom = Spacing.s20),
             verticalArrangement = Arrangement.spacedBy(Spacing.s28),
         ) {
             Resumen(d)
@@ -187,16 +191,56 @@ private fun Resumen(d: DetalleSublote) {
                 }
             }
             HorizontalDivider(color = DividerOnBlue)
+            Metricas(
+                listOf(
+                    Triple("Peso", d.pesoActual, d.pesoActualBultos),
+                    Triple("Precio por kg", d.precioPorKg, null),
+                    Triple("Valor total", d.valorEnBodega, "en bodega"),
+                ),
+            )
+        }
+    }
+}
+
+// Las tres métricas en columnas, como en el Figma, si cada texto cabe en una línea de su columna.
+// Si no (valores de millones, letra grande o pantalla angosta), van una debajo de otra; antes "$ 200.000" se
+// partía en "$" y "200.000" con la letra 1,1 del teléfono.
+@Composable
+private fun Metricas(metricas: List<Triple<String, String, String?>>) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val medidor = rememberTextMeasurer()
+        val densidad = LocalDensity.current
+        val separacion = Spacing.s8
+        val anchoColumna = with(densidad) {
+            ((maxWidth - (separacion * 2 + 1.dp) * (metricas.size - 1)) / metricas.size).roundToPx()
+        }
+        val caben = metricas.all { (titulo, valor, nota) ->
+            listOfNotNull(
+                medidor.measure(valor, AppTypography.valueStrongBold, softWrap = false),
+                medidor.measure(titulo, AppTypography.caption, softWrap = false),
+                nota?.let { medidor.measure(it, AppTypography.helper, softWrap = false) },
+            ).all { it.size.width <= anchoColumna }
+        }
+        if (caben) {
             Row(
                 Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+                horizontalArrangement = Arrangement.spacedBy(separacion),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Metrica("Peso", d.pesoActual, d.pesoActualBultos, Modifier.weight(1f))
-                DivisorVertical()
-                Metrica("Precio por kg", d.precioPorKg, null, Modifier.weight(1f))
-                DivisorVertical()
-                Metrica("Valor total", d.valorEnBodega, "en bodega", Modifier.weight(1f))
+                metricas.forEachIndexed { i, (titulo, valor, nota) ->
+                    if (i > 0) DivisorVertical()
+                    Metrica(titulo, valor, nota, Modifier.weight(1f))
+                }
+            }
+        } else {
+            Column(
+                Modifier.fillMaxWidth().testTag("detalle_sublote_metricas_apiladas"),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s12),
+            ) {
+                metricas.forEachIndexed { i, (titulo, valor, nota) ->
+                    if (i > 0) HorizontalDivider(color = DividerOnBlue)
+                    Metrica(titulo, valor, nota, Modifier.fillMaxWidth())
+                }
             }
         }
     }
@@ -326,8 +370,57 @@ internal fun FilaDato(icono: ImageVector, etiqueta: String, valor: @Composable (
         horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
     ) {
         IconoCircular(icono)
-        Text(etiqueta, style = AppTypography.bodyMd, modifier = Modifier.weight(1f))
-        valor()
+        EtiquetaYValor(
+            etiqueta = { Text(etiqueta, style = AppTypography.bodyMd) },
+            valor = valor,
+            etiquetaEnUnaLinea = true,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/**
+ * Etiqueta a la izquierda y valor a la derecha si caben; si no, el valor va debajo de la etiqueta.
+ * Antes el valor se medía primero con todo su ancho y la etiqueta recibía lo que sobraba: con
+ * "3 de noviembre de 2026" la etiqueta quedaba en "Fecha / de / comp / ra".
+ * [etiquetaEnUnaLinea]: la etiqueta debe caber en una línea; si no, basta con su palabra más larga y con la
+ * mitad del ancho (sirve para una etiqueta con subtítulo).
+ * [etiqueta] y [valor] deben dibujar un solo elemento cada uno.
+ */
+@Composable
+internal fun EtiquetaYValor(
+    etiqueta: @Composable () -> Unit,
+    valor: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    etiquetaEnUnaLinea: Boolean = true,
+) {
+    Layout(content = { etiqueta(); valor() }, modifier = modifier) { medibles, restricciones ->
+        val et = medibles[0]
+        val va = medibles[1]
+        val ancho = restricciones.maxWidth
+        val hueco = Spacing.s12.roundToPx()
+        val anchoValor = va.maxIntrinsicWidth(Constraints.Infinity)
+        val necesitaEtiqueta = if (etiquetaEnUnaLinea) et.maxIntrinsicWidth(Constraints.Infinity)
+        else maxOf(et.minIntrinsicWidth(Constraints.Infinity), ancho / 2)
+        val libre = Constraints(maxWidth = ancho)
+        if (necesitaEtiqueta + hueco + anchoValor <= ancho) {
+            val pv = va.measure(libre)
+            val pe = et.measure(Constraints(maxWidth = (ancho - hueco - pv.width).coerceAtLeast(0)))
+            val alto = maxOf(pe.height, pv.height, restricciones.minHeight)
+            layout(ancho, alto) {
+                pe.placeRelative(0, (alto - pe.height) / 2)
+                pv.placeRelative(ancho - pv.width, (alto - pv.height) / 2)
+            }
+        } else {
+            val pe = et.measure(libre)
+            val pv = va.measure(libre)
+            val separacion = Spacing.s4.roundToPx()
+            val alto = maxOf(pe.height + separacion + pv.height, restricciones.minHeight)
+            layout(ancho, alto) {
+                pe.placeRelative(0, 0)
+                pv.placeRelative(0, pe.height + separacion)
+            }
+        }
     }
 }
 
@@ -336,7 +429,6 @@ internal fun Valor(texto: String, tag: String? = null) {
     Text(
         texto,
         style = AppTypography.valueStrongBold,
-        textAlign = TextAlign.End,
         modifier = if (tag != null) Modifier.testTag(tag) else Modifier,
     )
 }
@@ -349,11 +441,17 @@ private fun FilaCalidad(icono: ImageVector, titulo: String, subtitulo: String, v
         horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
     ) {
         IconoCircular(icono)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(titulo, style = AppTypography.valueStrong)
-            Text(subtitulo, style = AppTypography.helper, modifier = Modifier.testTag("${tag}_ayuda"))
-        }
-        if (valor != null) Valor(valor, tag) else Box(Modifier.testTag(tag))
+        EtiquetaYValor(
+            etiqueta = {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(titulo, style = AppTypography.valueStrong)
+                    Text(subtitulo, style = AppTypography.helper, modifier = Modifier.testTag("${tag}_ayuda"))
+                }
+            },
+            valor = { if (valor != null) Valor(valor, tag) else Box(Modifier.testTag(tag)) },
+            etiquetaEnUnaLinea = false,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
