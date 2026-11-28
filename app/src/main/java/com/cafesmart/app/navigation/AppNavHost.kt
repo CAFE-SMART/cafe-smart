@@ -71,6 +71,10 @@ import com.cafesmart.app.ui.auth.authErrorDialogData
 import com.cafesmart.app.ui.auth.SIMULAR_ERROR_REGISTRO
 import com.cafesmart.app.ui.home.HomeScreen
 import com.cafesmart.app.ui.gastos.GastosRoute
+import com.cafesmart.app.ui.gastos.rememberGastosViewModelFactory
+import com.cafesmart.app.viewmodel.gastos.GastosViewModel
+import com.cafesmart.app.viewmodel.gastos.paraGasto
+import com.cafesmart.app.viewmodel.gastos.totalGastosDelSecado
 import com.cafesmart.app.ui.gastos.GastosSubloteRoute
 import com.cafesmart.app.ui.screens.PlaceholderAction
 import com.cafesmart.app.ui.screens.PlaceholderScreen
@@ -682,8 +686,17 @@ fun AppNavHost(
         composable(Routes.DRYING_STEP6) { entrada ->
             // "Atrás" del sistema lleva al inicio, no a los pasos anteriores del secado.
             BackHandler { navController.popBackStack(Routes.HOME, inclusive = false) }
+            val finalizar = rememberFinalizarSecadoViewModel(navController, entrada, secadoRepositorio)
+            // Los gastos que se guardaron para este secado (el ViewModel de Gastos es el de HOME, como en sus rutas).
+            val gastosVm: GastosViewModel = viewModel(
+                viewModelStoreOwner = remember(entrada) { navController.getBackStackEntry(Routes.HOME) },
+                factory = rememberGastosViewModelFactory()
+            )
+            val gastos by gastosVm.uiState.collectAsState()
+            val estadoFinalizar by finalizar.uiState.collectAsState()
             SecadoStep6Flow(
-                viewModel = rememberFinalizarSecadoViewModel(navController, entrada, secadoRepositorio),
+                viewModel = finalizar,
+                gastosDelSecado = totalGastosDelSecado(gastos.gastos, estadoFinalizar.resultado?.secado?.id),
                 onRegistrarNuevo = {
                     navController.navigate(Routes.DRYING_STEP1) {
                         popUpTo(Routes.HOME)
@@ -697,7 +710,18 @@ fun AppNavHost(
                 onSinResultado = { navController.popBackStack(Routes.HOME, inclusive = false) }
             )
         }
-        composable(Routes.DRYING_STEP7) { NavPlaceholder(navController, "Secado · Paso 7 · Gastos del secado", Routes.DRYING_STEP7, true, "Guardar gasto" to Routes.DRYING_STEP6) }
+        composable(Routes.DRYING_STEP7) { entrada ->
+            // El secado ya se finalizo en el paso 5 (su ViewModel sigue en la pila): de el salen la tarjeta y el id.
+            val finalizar = rememberFinalizarSecadoViewModel(navController, entrada, secadoRepositorio)
+            val estadoFinalizar by finalizar.uiState.collectAsState()
+            val resumen = estadoFinalizar.resultado?.paraGasto()
+            if (resumen != null) {
+                GastosRoute(navController, entrada, registro = true, secado = resumen)
+            } else {
+                // Sin resultado (por ejemplo, la app se recreo) no hay secado al que asociar el gasto: al inicio.
+                LaunchedEffect(Unit) { navController.popBackStack(Routes.HOME, inclusive = false) }
+            }
+        }
 
         // ── Gastos ──────────────────────────────────────────
         composable(Routes.EXPENSES) { backStackEntry ->
