@@ -85,7 +85,8 @@ fun authErrorDialogData(error: AuthError, origin: AuthOrigin): AuthErrorDialogDa
         // Fallo inesperado o servicio no disponible: puede ser pasajero, así que se deja reintentar.
         error == AuthError.DESCONOCIDO || error == AuthError.SERVICIO_NO_DISPONIBLE -> AuthErrorDialogData(
             title = titulo,
-            message = error.mensaje,
+            // Al iniciar sesión, el fallo inesperado se explica sin "Algo salió mal".
+            message = if (origin == AuthOrigin.LOGIN && error == AuthError.DESCONOCIDO) MENSAJE_LOGIN_FALLIDO else error.mensaje,
             sinConexion = false,
             primaryText = "Reintentar",
             primaryAction = AuthErrorAction.REINTENTAR,
@@ -106,3 +107,5 @@ fun authErrorDialogData(error: AuthError, origin: AuthOrigin): AuthErrorDialogDa
         )
     }
 }
+
+const val MENSAJE_LOGIN_FALLIDO = "No pudimos iniciar sesión. Inténtalo nuevamente."

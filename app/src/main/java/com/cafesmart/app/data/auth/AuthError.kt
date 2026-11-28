@@ -4,15 +4,15 @@ package com.cafesmart.app.data.auth
 // Se separan de Firebase para poder probarlos con JUnit sin el SDK.
 enum class AuthError(val mensaje: String) {
     CORREO_INVALIDO("El correo no es válido. Revísalo e inténtalo de nuevo."),
-    CREDENCIALES_INCORRECTAS("Correo o contraseña incorrectos. Revísalos e inténtalo de nuevo."),
+    CREDENCIALES_INCORRECTAS("El correo electrónico o la contraseña no son correctos."),
     CORREO_YA_REGISTRADO("Ya existe una cuenta con este correo. Inicia sesión o usa otro correo."),
     CONTRASENA_DEBIL("La contraseña es muy débil. Usa mínimo 8 caracteres con mayúscula, minúscula y número."),
     CUENTA_DESHABILITADA("Esta cuenta está deshabilitada. Comunícate con soporte."),
     DEMASIADOS_INTENTOS("Hiciste demasiados intentos. Espera unos minutos e inténtalo de nuevo."),
-    SIN_CONEXION("No hay conexión a Internet. Revisa tu red e inténtalo de nuevo."),
+    SIN_CONEXION("No pudimos conectarnos. Comprueba tu conexión e inténtalo nuevamente."),
     // El teléfono tiene red, pero no logra comunicarse con el servicio de autenticación (servidor caído, o en QA el
     // Auth Emulator apagado o sin el reenvío de adb). Antes salía como "Algo salió mal".
-    SERVICIO_NO_DISPONIBLE("El servicio de autenticación no está disponible en este momento. Inténtalo de nuevo en unos minutos."),
+    SERVICIO_NO_DISPONIBLE("El servicio de autenticación no está disponible en este momento."),
     CORREO_NO_REGISTRADO("No encontramos una cuenta con ese correo. Revísalo o crea una cuenta nueva."),
     GOOGLE_NO_DISPONIBLE("Confirmar con Google estará disponible pronto. Por ahora usa una cuenta de correo."),
     METODO_NO_HABILITADO("El ingreso con correo y contraseña no está habilitado en Firebase. Avisa al equipo."),

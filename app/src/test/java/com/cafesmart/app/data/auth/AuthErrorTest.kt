@@ -75,4 +75,18 @@ class AuthErrorTest {
         // El mensaje no muestra detalles técnicos ni la excepción.
         assertEquals(false, d.message.contains("127.0.0.1") || d.message.contains("Exception"))
     }
+
+    // Textos acordados para el inicio de sesión (AUTH-02, AUTH-05, AUTH-14).
+    @Test
+    fun losMensajesDeInicioDeSesionSonLosAcordados() {
+        val login = com.cafesmart.app.ui.auth.AuthOrigin.LOGIN
+        fun msg(e: AuthError) = com.cafesmart.app.ui.auth.authErrorDialogData(e, login).message
+        assertEquals("El correo electrónico o la contraseña no son correctos.", msg(AuthError.CREDENCIALES_INCORRECTAS))
+        assertEquals("No pudimos conectarnos. Comprueba tu conexión e inténtalo nuevamente.", msg(AuthError.SIN_CONEXION))
+        assertEquals("El servicio de autenticación no está disponible en este momento.", msg(AuthError.SERVICIO_NO_DISPONIBLE))
+        assertEquals("No pudimos iniciar sesión. Inténtalo nuevamente.", msg(AuthError.DESCONOCIDO))
+        // En el registro el fallo inesperado no dice "iniciar sesión".
+        assertEquals(AuthError.DESCONOCIDO.mensaje,
+            com.cafesmart.app.ui.auth.authErrorDialogData(AuthError.DESCONOCIDO, com.cafesmart.app.ui.auth.AuthOrigin.REGISTRO).message)
+    }
 }
