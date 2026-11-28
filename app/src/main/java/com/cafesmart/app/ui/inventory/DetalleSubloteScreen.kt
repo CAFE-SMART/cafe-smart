@@ -202,38 +202,39 @@ private fun Resumen(d: DetalleSublote) {
     }
 }
 
-// Las tres métricas en columnas, como en el Figma, si cada texto cabe en una línea de su columna.
-// Si no (valores de millones, letra grande o pantalla angosta), van una debajo de otra; antes "$ 200.000" se
-// partía en "$" y "200.000" con la letra 1,1 del teléfono.
+// Las tres métricas en columnas, como en el Figma, si cada texto cabe en una línea de su columna. Si no (importes de
+// millones, letra grande o pantalla angosta), Peso y Precio por kg quedan arriba y Valor total debajo con todo el
+// ancho; y si tampoco caben, van una debajo de otra. Antes "$ 200.000" se partía en "$" y "200.000" con la letra 1,1.
 @Composable
 private fun Metricas(metricas: List<Triple<String, String, String?>>) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val medidor = rememberTextMeasurer()
         val densidad = LocalDensity.current
         val separacion = Spacing.s8
-        val anchoColumna = with(densidad) {
-            ((maxWidth - (separacion * 2 + 1.dp) * (metricas.size - 1)) / metricas.size).roundToPx()
+        fun anchoColumna(columnas: Int) = with(densidad) {
+            ((maxWidth - (separacion * 2 + 1.dp) * (columnas - 1)) / columnas).roundToPx()
         }
-        val caben = metricas.all { (titulo, valor, nota) ->
-            listOfNotNull(
-                medidor.measure(valor, AppTypography.valueStrongBold, softWrap = false),
-                medidor.measure(titulo, AppTypography.caption, softWrap = false),
-                nota?.let { medidor.measure(it, AppTypography.helper, softWrap = false) },
-            ).all { it.size.width <= anchoColumna }
-        }
-        if (caben) {
-            Row(
-                Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(separacion),
-                verticalAlignment = Alignment.CenterVertically,
+        fun cabe(m: Triple<String, String, String?>, ancho: Int): Boolean = listOfNotNull(
+            medidor.measure(m.second, AppTypography.valueStrongBold, softWrap = false),
+            medidor.measure(m.first, AppTypography.caption, softWrap = false),
+            m.third?.let { medidor.measure(it, AppTypography.helper, softWrap = false) },
+        ).all { it.size.width <= ancho }
+        val enTres = metricas.all { cabe(it, anchoColumna(metricas.size)) }
+        val arriba = metricas.dropLast(1)
+        val enDosFilas = !enTres && arriba.all { cabe(it, anchoColumna(arriba.size)) } &&
+            cabe(metricas.last(), with(densidad) { maxWidth.roundToPx() })
+        when {
+            enTres -> FilaMetricas(metricas, separacion)
+            enDosFilas -> Column(
+                Modifier.fillMaxWidth().testTag("detalle_sublote_metricas_dos_filas"),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s12),
             ) {
-                metricas.forEachIndexed { i, (titulo, valor, nota) ->
-                    if (i > 0) DivisorVertical()
-                    Metrica(titulo, valor, nota, Modifier.weight(1f))
-                }
+                FilaMetricas(arriba, separacion)
+                HorizontalDivider(color = DividerOnBlue)
+                val (titulo, valor, nota) = metricas.last()
+                Metrica(titulo, valor, nota, Modifier.fillMaxWidth())
             }
-        } else {
-            Column(
+            else -> Column(
                 Modifier.fillMaxWidth().testTag("detalle_sublote_metricas_apiladas"),
                 verticalArrangement = Arrangement.spacedBy(Spacing.s12),
             ) {
@@ -242,6 +243,20 @@ private fun Metricas(metricas: List<Triple<String, String, String?>>) {
                     Metrica(titulo, valor, nota, Modifier.fillMaxWidth())
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FilaMetricas(metricas: List<Triple<String, String, String?>>, separacion: androidx.compose.ui.unit.Dp) {
+    Row(
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(separacion),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        metricas.forEachIndexed { i, (titulo, valor, nota) ->
+            if (i > 0) DivisorVertical()
+            Metrica(titulo, valor, nota, Modifier.weight(1f))
         }
     }
 }

@@ -42,13 +42,13 @@ class DetalleSubloteDisenoTest {
     )
     private val detalle = armarDetalle(sublote, hoy = Fecha(28, 11, 2026))
 
-    private fun abrir(escala: Float, ancho: Dp = 375.dp, alto: Dp = 780.dp) {
+    private fun abrir(escala: Float, ancho: Dp = 375.dp, alto: Dp = 780.dp, d: com.cafesmart.app.viewmodel.inventory.DetalleSublote = detalle) {
         compose.setContent {
-            val d = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(d.density, escala)) {
+            val densidad = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(densidad.density, escala)) {
                 CafesmartTheme {
                     Box(Modifier.width(ancho).height(alto)) {
-                        DetalleSubloteScreen(DetalleSubloteUiState(cargando = false, detalle = detalle), {}, {}, null)
+                        DetalleSubloteScreen(DetalleSubloteUiState(cargando = false, detalle = d), {}, {}, null)
                     }
                 }
             }
@@ -108,10 +108,25 @@ class DetalleSubloteDisenoTest {
     @Test fun letraMaxima() = comprobar(2.0f)                     // INV-V08
     @Test fun pantallaPequena() = comprobar(1.1f, ancho = 320.dp) // INV-V05
 
-    // En el ancho del Xiaomi con su letra, las métricas del resumen siguen en tres columnas si caben.
-    @Test fun resumenEnColumnasCuandoCabe() {
-        abrir(1.0f, ancho = 411.dp)
+    // En el Xiaomi (375 dp, letra 1,1) un valor de millones no cabe en tres columnas: Peso y Precio quedan arriba y
+    // Valor total debajo, sin apilar las tres y sin partir ningún importe.
+    @Test fun resumenEnDosFilasEnElAnchoDelTelefono() {
+        abrir(1.1f, ancho = 375.dp)
+        compose.onNodeWithTag("detalle_sublote_metricas_dos_filas").assertExists()
         compose.onNodeWithTag("detalle_sublote_metricas_apiladas").assertDoesNotExist()
-        enUnaLinea(detalle.valorEnBodega, "letra 1,0, 411 dp")
+        enUnaLinea(detalle.valorEnBodega, "letra 1,1, 375 dp")
+        enUnaLinea(detalle.precioPorKg, "letra 1,1, 375 dp")
+    }
+
+    // Con importes cortos, en el ancho del Xiaomi y letra 1,0, se conservan las tres columnas del Figma.
+    @Test fun resumenEnTresColumnasConImportesCortos() {
+        val corto = armarDetalle(
+            SubloteConLote(sublote.sublote.copy(pesoInicialKg = 50.0, pesoDisponibleKg = 50.0, costoKg = 1_000), sublote.lote),
+            hoy = Fecha(28, 11, 2026),
+        )
+        abrir(1.0f, ancho = 411.dp, d = corto)
+        compose.onNodeWithTag("detalle_sublote_metricas_dos_filas").assertDoesNotExist()
+        compose.onNodeWithTag("detalle_sublote_metricas_apiladas").assertDoesNotExist()
+        enUnaLinea(corto.valorEnBodega, "letra 1,0, 411 dp, importes cortos")
     }
 }
