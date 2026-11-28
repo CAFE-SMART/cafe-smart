@@ -43,7 +43,7 @@ fun authErrorDesdeFallo(mensaje: String?, causaDeRed: Boolean): AuthError {
     val texto = mensaje.orEmpty().lowercase()
     val sinServicio = causaDeRed || listOf(
         "failed to connect", "connection refused", "econnrefused", "unable to resolve host", "timeout", "timed out",
-        "unreachable", "connection reset",
+        "unreachable", "connection reset", "end of stream", "connection closed",
     ).any { it in texto }
     return if (sinServicio) AuthError.SERVICIO_NO_DISPONIBLE else AuthError.DESCONOCIDO
 }

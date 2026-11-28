@@ -61,6 +61,9 @@ class AuthErrorTest {
         assertEquals(AuthError.SERVICIO_NO_DISPONIBLE, authErrorDesdeFallo(real, causaDeRed = false))
         assertEquals(AuthError.SERVICIO_NO_DISPONIBLE, authErrorDesdeFallo("Unable to resolve host \"identitytoolkit.googleapis.com\"", false))
         assertEquals(AuthError.SERVICIO_NO_DISPONIBLE, authErrorDesdeFallo(null, causaDeRed = true))
+        // Emulador detenido con adb reverse activo: el reenvío acepta la conexión y la cierra (capturado en el Xiaomi).
+        assertEquals(AuthError.SERVICIO_NO_DISPONIBLE, authErrorDesdeFallo(
+            "An internal error has occurred. [ unexpected end of stream on com.android.okhttp.Address@c9dff718 ]", false))
         // Lo que de verdad no se reconoce sigue siendo un error inesperado (AUTH-14).
         assertEquals(AuthError.DESCONOCIDO, authErrorDesdeFallo("An internal error has occurred. [ algo raro ]", false))
         assertEquals(AuthError.DESCONOCIDO, authErrorDesdeFallo(null, false))
