@@ -29,6 +29,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -213,6 +216,9 @@ private fun TarjetaCafe(
     onPrecioChange: (String) -> Unit,
     onQuitar: () -> Unit
 ) {
+    // true cuando el precio perdió el foco: desde ahí "500" ya se marca en rojo como el peso. Al volver a
+    // escribir en el campo se apaga, para no marcar error a mitad de un número.
+    var precioTerminado by rememberSaveable(cafe.numero) { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -277,8 +283,11 @@ private fun TarjetaCafe(
                 leadingText = "$",
                 // Sale de los límites unificados: hoy "Entre $ 1.000 y $ 100.000.".
                 helper = ayudaPrecioKg(),
-                error = cafe.errorPrecio,
-                modifier = Modifier.weight(1f)
+                error = cafe.errorPrecio ?: if (precioTerminado) cafe.errorPrecioAlSalir else null,
+                modifier = Modifier
+                    .weight(1f)
+                    .onFocusChanged { foco -> precioTerminado = !foco.hasFocus && cafe.precio.isNotEmpty() }
+                    .testTag("compra_precio_${cafe.numero}")
             )
         }
     }

@@ -264,6 +264,13 @@ fun errorPrecio(texto: String): String? {
     return if (muyBajo || precio > limites.precioKgMaximoCop) MENSAJE_PRECIO else null
 }
 
+// Al salir del campo ya no se esta escribiendo: cualquier precio fuera de rango se marca, aunque tenga
+// menos de 4 digitos ("500"). Vacio no es error: lo avisa el mensaje sobre Continuar.
+fun errorPrecioAlSalir(texto: String): String? {
+    val precio = precioKg(texto) ?: return null
+    return if (LimitesVigentes.actuales.precioEnRango(precio)) null else MENSAJE_PRECIO
+}
+
 // Convierte la tarjeta en un sublote, o null si falta algun dato o esta fuera de rango
 fun crearSublote(cafe: CafeFormulario): CafeValidado? {
     val tipo = cafe.tipoCafe

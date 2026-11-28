@@ -39,6 +39,8 @@ data class CafeEnPantalla(
     val precio: String,
     val errorPeso: String?,
     val errorPrecio: String?,
+    // El mismo error, pero sin esperar a 4 digitos: se usa cuando el campo pierde el foco.
+    val errorPrecioAlSalir: String?,
     val puedeQuitar: Boolean,
     // true: se muestra el formulario completo; false: solo la tira con el resumen
     val abierto: Boolean,
@@ -214,6 +216,7 @@ data class PurchaseUiState(
                 precio = precioEnPantalla(cafe.precio),
                 errorPeso = errorPeso(cafe),
                 errorPrecio = errorPrecio(cafe.precio),
+                errorPrecioAlSalir = errorPrecioAlSalir(cafe.precio),
                 // Solo se puede quitar una tarjeta si queda al menos otra.
                 puedeQuitar = cafes.size > 1,
                 abierto = indice == cafeAbierto,
