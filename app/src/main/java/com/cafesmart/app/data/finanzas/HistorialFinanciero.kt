@@ -43,14 +43,19 @@ fun armarMovimientos(
     compras: List<CompraRegistrada>,
     gastos: List<GastoRegistrado>,
 ): List<MovimientoFinanciero> {
-    val deVentas = ventas.map {
+    // Una venta de varios sublotes llega como varias filas con el mismo ventaId: es UN movimiento (sus kg y su
+    // importe se suman). Las filas sin id (0) siguen siendo un movimiento cada una.
+    val grupos = ventas.withIndex().groupBy { (i, v) -> if (v.ventaId != 0L) "v${v.ventaId}" else "s$i" }.values.map { g -> g.map { it.value } }
+    val deVentas = grupos.map { filas ->
+        val primera = filas.first()
+        val kg = filas.sumOf { it.kgVendidos }
         MovimientoFinanciero(
             tipo = TipoMovimiento.VENTA,
-            fecha = it.fecha,
-            titulo = "Venta · ${it.cliente}",
-            detalle = it.detalle,
-            montoPesos = calcularUtilidad(it.kgVendidos, it.precioVentaKg, it.precioCompraKg, it.gastos).ingresosPesos,
-            instante = it.instante,
+            fecha = primera.fecha,
+            titulo = "Venta · ${primera.cliente}",
+            detalle = if (filas.size == 1) primera.detalle else "${filas.size} sublotes · ${kgTextoMovimiento(kg)}",
+            montoPesos = filas.sumOf { calcularUtilidad(it.kgVendidos, it.precioVentaKg, it.precioCompraKg, it.gastos).ingresosPesos },
+            instante = primera.instante,
         )
     }
     val deCompras = compras.map {
@@ -99,3 +104,9 @@ private val MESES = listOf(
     "enero", "febrero", "marzo", "abril", "mayo", "junio",
     "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
 )
+
+// 50.0 -> "50 kg", 12.5 -> "12,5 kg"
+private fun kgTextoMovimiento(kg: Double): String {
+    val r = Math.round(kg * 1000) / 1000.0
+    return (if (r % 1.0 == 0.0) r.toLong().toString() else r.toString().replace('.', ',')) + " kg"
+}

@@ -53,4 +53,16 @@ class MovimientosInicioEstadoTest {
         // Con uno de hoy, no hay aviso.
         assertFalse((estado(listOf(compra(1, ayer), compra(2, hoy))) as EstadoMovimientosInicio.Lista).ningunoHoy)
     }
+
+    @Test fun unaVentaDeVariosSublotesEsUnSoloMovimiento() {
+        val partes = listOf(
+            VentaRegistrada(hoy, 20.0, 15_000.0, 10_000.0, 0.0, "Trilladora", "Café seco · 20 kg", instante = 9, ventaId = 7),
+            VentaRegistrada(hoy, 30.0, 22_000.0, 10_000.0, 0.0, "Trilladora", "Café seco · 30 kg", instante = 9, ventaId = 7),
+        )
+        val e = estadoMovimientosInicio(false, null, movimientosRecientes(emptyList(), partes), hoy) as EstadoMovimientosInicio.Lista
+        val m = e.movimientos.single()
+        assertEquals("Venta · Trilladora", m.titulo)
+        assertEquals("2 sublotes · 50 kg", m.detalle)
+        assertEquals(300_000L + 660_000L, m.montoPesos)
+    }
 }
