@@ -104,7 +104,20 @@ Si agregas una pantalla, añade su constante en `Routes.kt`, su `composable` en 
 `google-services.json` no está en el repositorio. Las credenciales están en el Google Doc del equipo (pestaña "Móvil — Credenciales y Firebase"); descárgalo de ahí y colócalo en `app/`. Como referencia de su estructura está `app/google-services.json.example` (quítale el `.example` al nombre).
 
 ## Modo demostración (datos de ejemplo)
-El modo demostración llena la app con datos ficticios para probar pantallas y grabar demos: 4 productores, 9 compras, 7 lotes y 10 sublotes (834 kg en bodega, las cifras del Figma). No crea ventas, gastos, secados, clientes ni el Negocio.
+El modo demostración llena la app con datos ficticios para probar pantallas y grabar demos. Se carga en dos partes, cada una una sola vez:
+
+- **Compras (semilla de Carlos):** 4 productores, 9 compras, 7 lotes y 10 sublotes, con las cifras del Figma.
+- **Ampliación (versión 2):**
+  - 3 clientes.
+  - 4 compras con fechas relativas al día de carga; una de hoy tiene dos entradas.
+  - 7 gastos: generales, de un sublote, repartidos entre dos sublotes y de secado.
+  - Un secado terminado (parcial, con dos calidades) y otro en curso.
+  - 7 ventas: parciales, totales y de varios sublotes; con ganancia, en cero y con pérdida.
+  - Fechas de hoy, ayer, la semana, el mes y hasta casi 3 meses atrás.
+
+  Usa los mismos repositorios y reglas de la app (costo histórico incluido) y corre en una sola transacción.
+
+No crea el Negocio: se crea al registrarse.
 
 **Compilación normal (por defecto): sin datos de ejemplo.** Una cuenta nueva empieza vacía y los registros reales no se tocan.
 
@@ -154,6 +167,30 @@ También son de cada cuenta los límites de entrada, la preferencia de notificac
 Los repositorios se crean con la base de la cuenta que inició la operación: si la sesión cambia a mitad de una operación, esta termina en la base de su cuenta, nunca en la de otra. Al cerrar sesión se descartan las pantallas y sus ViewModels.
 
 La base compartida de versiones anteriores (`cafesmart.db`) no se asigna a ninguna cuenta, porque no se sabe de quién son sus registros. Queda intacta en el teléfono y la app no la abre. Asignarla a una cuenta es una decisión manual: copiar el archivo como `cafesmart-<uid>.db` con la app cerrada.
+
+## Compras y ventas interrumpidas
+Una compra o una venta a medio hacer se guarda como borrador de su cuenta: lo escrito y el paso en que iba. Se recupera al girar la pantalla, si Android cierra el proceso (SavedStateHandle) y si se cierra la app (preferencias del teléfono).
+
+- **Qué no hace:** el borrador no crea la operación ni cambia el inventario o Finanzas.
+- **Cuándo se borra:** al confirmar o con «Sí, cancelar». Un error al guardar lo conserva.
+- **Al recuperar una venta se revisa contra la base:**
+  - si el cliente ya no existe, vuelve al paso 1;
+  - si un sublote ya no está, vuelve al paso 2;
+  - si falta café, marca la cantidad para corregirla.
+
+  Nunca se confirma sola.
+- **Separación:** los borradores de la demostración van aparte de los reales.
+- **Sin duplicados:** cada compra y venta lleva un identificador único (RN-G-35). Si la app se interrumpe justo después de confirmar, confirmar otra vez no la guarda de nuevo.
+
+## Versiones de la base
+Room versión 7. Las migraciones conservan los datos y nunca borran la base:
+
+| Migración | Qué agrega |
+|---|---|
+| 3→4 | Ventas y clientes |
+| 4→5 | Secado, con respaldo de las referencias sin secado en `migracion_5_secado_huerfano` |
+| 5→6 | Costo histórico de cada venta |
+| 6→7 | Identificador de operación en compras y ventas |
 
 Las ventas guardadas antes de la versión 6 de la base no tienen su costo guardado al vender. Se calculan con los datos actuales del sublote, y el Resumen financiero avisa cuántas son.
 
