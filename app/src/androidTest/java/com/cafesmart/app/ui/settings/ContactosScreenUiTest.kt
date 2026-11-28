@@ -37,6 +37,10 @@ class ContactosScreenUiTest {
             val estado by vm.estado.collectAsState()
             CafesmartTheme { ContactosScreen(estado, vm, {}) }
         }
+        // El ViewModel carga la lista en una corrutina (Dispatchers.Main) que Compose no espera por sí solo:
+        // antes de mirar la pantalla se espera a que termine de cargar (condición observable, no un tiempo fijo).
+        compose.waitUntil(5_000) { !vm.estado.value.cargando }
+        compose.waitForIdle()
         compose.onNodeWithText("Ana Pérez").assertIsDisplayed()
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("1234567")
         compose.onNodeWithText("Ana Pérez").assertIsDisplayed()
