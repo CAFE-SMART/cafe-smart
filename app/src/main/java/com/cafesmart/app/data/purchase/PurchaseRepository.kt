@@ -64,6 +64,16 @@ interface PurchaseRepository {
      */
     suspend fun registrarCompra(productorId: Long?, fecha: Fecha, cafes: List<CafeValidado>): Long
 
+    /**
+     * Igual que [registrarCompra], con el identificador de la operación (RN-G-35): si ya hay una compra guardada con
+     * [operacionId] (se confirmó y la app se interrumpió antes de borrar el borrador), devuelve su id sin guardar otra.
+     */
+    suspend fun registrarCompra(productorId: Long?, fecha: Fecha, cafes: List<CafeValidado>, operacionId: String?): Long =
+        registrarCompra(productorId, fecha, cafes)
+
+    /** true si ya existe una compra guardada con [operacionId]. */
+    suspend fun operacionRegistrada(operacionId: String): Boolean = false
+
     companion object {
         /** Versión real, sobre Room. */
         fun de(context: Context): PurchaseRepository {
@@ -126,9 +136,17 @@ class RoomPurchaseRepository(
         }
     }
 
-    override suspend fun registrarCompra(productorId: Long?, fecha: Fecha, cafes: List<CafeValidado>): Long {
+    override suspend fun registrarCompra(productorId: Long?, fecha: Fecha, cafes: List<CafeValidado>): Long =
+        registrarCompra(productorId, fecha, cafes, null)
+
+    override suspend fun operacionRegistrada(operacionId: String): Boolean = compraDao.idPorOperacion(operacionId) != null
+
+    override suspend fun registrarCompra(productorId: Long?, fecha: Fecha, cafes: List<CafeValidado>, operacionId: String?): Long {
         require(cafes.isNotEmpty()) { "una compra necesita al menos un café" }
         return transaccion.ejecutar {
+            // Ya confirmada antes (misma operación): no se guarda otra vez.
+            val yaGuardada = operacionId?.let { compraDao.idPorOperacion(it) }
+            if (yaGuardada != null) return@ejecutar yaGuardada
             val fechaMilis = fechaAMilis(fecha)
             // totalPagado: la misma cuenta del paso 3 (peso x precio de cada café), en pesos enteros.
             val compraId = compraDao.insertar(
@@ -136,6 +154,7 @@ class RoomPurchaseRepository(
                     productorId = productorId,
                     fecha = fechaMilis,
                     totalPagado = cafes.sumOf { totalDe(it) }.aPesos(),
+                    operacionId = operacionId,
                 ),
             )
             for (cafe in cafes) {

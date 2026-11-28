@@ -26,4 +26,8 @@ interface CompraDao {
     /** Cuántas compras tiene registradas el productor (para no borrar a quien tiene historial). */
     @Query("SELECT COUNT(*) FROM compra WHERE productor_id = :productorId")
     suspend fun contarDelProductor(productorId: Long): Int
+
+    /** Id de la compra ya guardada con ese identificador de operación, o null si no existe. */
+    @Query("SELECT id FROM compra WHERE operacion_id = :operacionId LIMIT 1")
+    suspend fun idPorOperacion(operacionId: String): Long?
 }

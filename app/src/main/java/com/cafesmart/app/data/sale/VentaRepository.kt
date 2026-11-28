@@ -60,6 +60,16 @@ interface VentaRepository {
      */
     suspend fun registrarVenta(clienteId: Long?, fecha: Fecha, items: List<ItemVenta>): Long
 
+    /**
+     * Igual que [registrarVenta], con el identificador de la operación (RN-G-35): si ya hay una venta guardada con
+     * [operacionId], devuelve su id sin guardar otra ni descontar otra vez el inventario.
+     */
+    suspend fun registrarVenta(clienteId: Long?, fecha: Fecha, items: List<ItemVenta>, operacionId: String?): Long =
+        registrarVenta(clienteId, fecha, items)
+
+    /** true si ya existe una venta guardada con [operacionId]. */
+    suspend fun operacionRegistrada(operacionId: String): Boolean = false
+
     companion object {
         /** Versión real, sobre Room. */
         fun de(context: Context): VentaRepository {
@@ -124,13 +134,21 @@ class RoomVentaRepository(
         }
     }
 
-    override suspend fun registrarVenta(clienteId: Long?, fecha: Fecha, items: List<ItemVenta>): Long {
+    override suspend fun registrarVenta(clienteId: Long?, fecha: Fecha, items: List<ItemVenta>): Long =
+        registrarVenta(clienteId, fecha, items, null)
+
+    override suspend fun operacionRegistrada(operacionId: String): Boolean = ventaDao.idPorOperacion(operacionId) != null
+
+    override suspend fun registrarVenta(clienteId: Long?, fecha: Fecha, items: List<ItemVenta>, operacionId: String?): Long {
         require(items.isNotEmpty()) { "una venta necesita al menos un sublote" }
         items.forEach {
             require(it.pesoKg > 0) { "el peso a vender debe ser mayor a 0" }
             require(it.precioKg > 0) { "el precio por kg debe ser mayor a 0" }
         }
         return transaccion.ejecutar {
+            // Ya confirmada antes (misma operación): no se guarda otra vez ni se descuenta otra vez el inventario.
+            val yaGuardada = operacionId?.let { ventaDao.idPorOperacion(it) }
+            if (yaGuardada != null) return@ejecutar yaGuardada
             // totalRecibido: la misma cuenta del paso 3 (subtotal de SaleRules): cada item se redondea a pesos
             // enteros y luego se suman.
             val ventaId = ventaDao.insertar(
@@ -138,6 +156,7 @@ class RoomVentaRepository(
                     clienteId = clienteId,
                     fecha = fechaAMilis(fecha),
                     totalRecibido = items.sumOf { subtotal(it.pesoKg, it.precioKg.toDouble()) },
+                    operacionId = operacionId,
                 ),
             )
             for (item in items) {

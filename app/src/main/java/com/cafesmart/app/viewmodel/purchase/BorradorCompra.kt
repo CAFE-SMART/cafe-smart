@@ -22,6 +22,9 @@ data class BorradorCompra(
     val cafes: List<CafeFormulario>,
     val cafeAbierto: Int,
     val fecha: Fecha,
+    // Identificador de la operación (RN-G-35): si la compra ya se guardó con él, no se guarda otra vez.
+    // null en borradores de la versión anterior (v1).
+    val operacionId: String? = null,
 ) {
     /** Este borrador pide un productor registrado que todavía hay que buscar en la lista de Room. */
     val esperaProductor: Boolean get() = modo == ModoProductor.REGISTRADO && productorId != null
@@ -32,7 +35,7 @@ data class BorradorCompra(
          * registrada. Con null se borra el borrador guardado (así "Confirmar" y "Sí, cancelar" lo eliminan,
          * porque los dos terminan en un estado vacío o registrado).
          */
-        fun de(estado: PurchaseUiState): BorradorCompra? {
+        fun de(estado: PurchaseUiState, operacionId: String? = null): BorradorCompra? {
             if (estado.compraRegistrada) return null
             val sinTocar = estado.paso == 1 && estado.modo == null && estado.productorElegido == null &&
                 estado.nuevoProductor == NuevoProductor() && estado.cafes.all { it == CafeFormulario() }
@@ -45,6 +48,7 @@ data class BorradorCompra(
                 cafes = estado.cafes.ifEmpty { listOf(CafeFormulario()) },
                 cafeAbierto = estado.cafeAbierto,
                 fecha = estado.fecha,
+                operacionId = operacionId,
             )
         }
     }
@@ -75,16 +79,16 @@ data class BorradorCompra(
         )
     }
 
-    // ---------------- Texto para guardarlo (versión 1) ----------------
+    // ---------------- Texto para guardarlo (versión 2: v1 + identificador de operación) ----------------
 
     fun codificar(): String {
         fun c(cafe: CafeFormulario) = listOf(cafe.tipoCafe.orEmpty(), cafe.calidad?.name.orEmpty(), cafe.peso, cafe.precio)
             .joinToString(",") { escapar(it) }
         return listOf(
-            "v1", paso.toString(), modo?.name.orEmpty(), productorId?.toString().orEmpty(),
+            "v2", paso.toString(), modo?.name.orEmpty(), productorId?.toString().orEmpty(),
             escapar(nuevoProductor.tipo.name), escapar(nuevoProductor.documento), escapar(nuevoProductor.nombre),
             escapar(nuevoProductor.telefono), cafes.joinToString(";") { c(it) }, cafeAbierto.toString(),
-            "${fecha.dia}-${fecha.mes}-${fecha.anio}",
+            "${fecha.dia}-${fecha.mes}-${fecha.anio}", escapar(operacionId.orEmpty()),
         ).joinToString("|")
     }
 }
@@ -92,7 +96,8 @@ data class BorradorCompra(
 /** Lee un borrador guardado. Si el texto está dañado o es de otra versión devuelve null (no tumba la app). */
 fun decodificarBorradorCompra(texto: String?): BorradorCompra? = runCatching {
     val p = texto!!.split("|")
-    require(p.size == 11 && p[0] == "v1")
+    // v1 (sin identificador de operación) sigue leyéndose: un borrador guardado antes de actualizar no se pierde.
+    require((p.size == 11 && p[0] == "v1") || (p.size == 12 && p[0] == "v2"))
     val cafes = if (p[8].isEmpty()) emptyList() else p[8].split(";").map { t ->
         val c = t.split(",").map { desescapar(it) }
         require(c.size == 4)
@@ -109,6 +114,7 @@ fun decodificarBorradorCompra(texto: String?): BorradorCompra? = runCatching {
         cafes = cafes,
         cafeAbierto = p[9].toInt(),
         fecha = Fecha(dia, mes, anio),
+        operacionId = if (p.size == 12) desescapar(p[11]).ifEmpty { null } else null,
     )
 }.getOrNull()
 

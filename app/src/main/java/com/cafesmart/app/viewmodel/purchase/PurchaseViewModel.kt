@@ -301,17 +301,33 @@ class PurchaseViewModel(
     // Borrador recuperado que todavía espera la lista de productores para volver al paso 2 o 3.
     private var borradorPendiente: BorradorCompra? = null
 
+    // Identificador de esta compra (RN-G-35). Viaja en el borrador: si la app se interrumpe justo después de
+    // confirmar, al volver a confirmar el repositorio reconoce la compra ya guardada y no la duplica.
+    private var operacionId: String = java.util.UUID.randomUUID().toString()
+
     init {
         if (borrador != null) {
             decodificarBorradorCompra(borrador.leer())?.let { recuperado ->
+                recuperado.operacionId?.let { operacionId = it }
                 _uiState.value = recuperado.aplicar(_uiState.value)
                 if (recuperado.esperaProductor) borradorPendiente = recuperado
+                // Si esa compra ya se había guardado (se confirmó y la app se cerró antes de borrar el borrador),
+                // el borrador se descarta: no hay nada que recuperar.
+                recuperado.operacionId?.let { id ->
+                    viewModelScope.launch {
+                        val yaGuardada = try { repositorio.operacionRegistrada(id) } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+                        if (yaGuardada) {
+                            borradorPendiente = null
+                            reiniciarCompra()
+                        }
+                    }
+                }
             }
             // Cada cambio del formulario se recuerda; un formulario vacío o una compra registrada borran el borrador.
             // Mientras se espera la lista de productores no se guarda, para no perder el paso recuperado.
             viewModelScope.launch {
                 _uiState.collect { estado ->
-                    if (borradorPendiente == null) borrador.guardar(BorradorCompra.de(estado)?.codificar())
+                    if (borradorPendiente == null) borrador.guardar(BorradorCompra.de(estado, operacionId)?.codificar())
                 }
             }
         }
@@ -594,7 +610,7 @@ class PurchaseViewModel(
         _uiState.value = estado.copy(guardando = true, errorAlGuardar = null)
         viewModelScope.launch {
             try {
-                repositorio.registrarCompra(productorId, estado.fecha, estado.sublotes)
+                repositorio.registrarCompra(productorId, estado.fecha, estado.sublotes, operacionId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -637,6 +653,8 @@ class PurchaseViewModel(
 
     // Empieza una compra desde cero, conservando los productores registrados
     fun reiniciarCompra() {
+        // Una compra nueva es otra operación.
+        operacionId = java.util.UUID.randomUUID().toString()
         // Un estado nuevo vuelve todo a sus valores iniciales, menos la lista de productores.
         val actual = _uiState.value
         _uiState.value = PurchaseUiState(

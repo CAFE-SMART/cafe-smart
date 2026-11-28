@@ -79,5 +79,19 @@ val MIGRACION_5_6 = object : Migration(5, 6) {
     }
 }
 
-/** Todas las migraciones, en orden. 3 → 6 las encadena. */
-val MIGRACIONES: Array<Migration> = arrayOf(MIGRACION_3_4, MIGRACION_4_5, MIGRACION_5_6)
+/**
+ * 6 → 7: identificador único de operación (RN-G-35) en compra y venta, para no guardar dos veces una operación
+ * confirmada justo antes de que la app se interrumpiera. Columna opcional (NULL en lo anterior) e índice único
+ * (SQLite permite varios NULL). No toca ninguna otra tabla ni fila.
+ */
+val MIGRACION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `compra` ADD COLUMN `operacion_id` TEXT")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_compra_operacion_id` ON `compra` (`operacion_id`)")
+        db.execSQL("ALTER TABLE `venta` ADD COLUMN `operacion_id` TEXT")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_venta_operacion_id` ON `venta` (`operacion_id`)")
+    }
+}
+
+/** Todas las migraciones, en orden. 3 → 7 las encadena. */
+val MIGRACIONES: Array<Migration> = arrayOf(MIGRACION_3_4, MIGRACION_4_5, MIGRACION_5_6, MIGRACION_6_7)

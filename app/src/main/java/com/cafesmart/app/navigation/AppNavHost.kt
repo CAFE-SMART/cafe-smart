@@ -3,6 +3,8 @@ package com.cafesmart.app.navigation
 import androidx.compose.runtime.saveable.rememberSaveable
 import android.app.Activity
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -631,7 +633,7 @@ fun AppNavHost(
                     compras, ocupacion,
                     BorradorDeOperacion(
                         AlmacenBorradoresPreferencias(context),
-                        claveBorrador(TipoOperacion.COMPRA, FirebaseSessionGateway.usuarioActual()?.uid),
+                        claveBorrador(TipoOperacion.COMPRA, FirebaseSessionGateway.usuarioActual()?.uid, CuentaLocal.demo),
                         createSavedStateHandle(),
                     ),
                 )
@@ -675,36 +677,71 @@ fun AppNavHost(
         // ── Ventas ──────────────────────────────────────────
         composable(Routes.SALE_STEP1) {
             // viewModel() ligado a esta entrada: los pasos 2 y 3 y la pantalla final usan este mismo ViewModel.
-            val saleViewModel: SaleViewModel = viewModel { SaleViewModel(ventas, inventario) }
+            // El borrador recupera la venta a medio hacer (girar, proceso cerrado por Android o app cerrada).
+            // Clave por cuenta (y aparte en la demostración): otra cuenta no ve este borrador.
+            val saleViewModel: SaleViewModel = viewModel {
+                SaleViewModel(
+                    ventas, inventario,
+                    BorradorDeOperacion(
+                        AlmacenBorradoresPreferencias(context),
+                        claveBorrador(TipoOperacion.VENTA, FirebaseSessionGateway.usuarioActual()?.uid, CuentaLocal.demo),
+                        createSavedStateHandle(),
+                    ),
+                )
+            }
             // Una sola vez al entrar al flujo: los clientes de Room y el inventario (que se mantiene al dia solo).
             LaunchedEffect(saleViewModel) {
                 saleViewModel.cargarClientes()
                 saleViewModel.observarInventario()
             }
-            SaleStep1Flow(
-                viewModel = saleViewModel,
-                onContinuar = { navController.navigateTo(Routes.SALE_STEP2) },
-                onSalir = { navController.popBackStack() }
-            )
+            val estadoVenta by saleViewModel.uiState.collectAsState()
+            LaunchedEffect(Unit) { saleViewModel.estaEnPaso(1) }
+            // Borrador recuperado y revisado contra Room: se vuelve al paso en que quedó (nunca se confirma solo).
+            LaunchedEffect(estadoVenta.irAPaso) {
+                when (estadoVenta.irAPaso) {
+                    2 -> navController.navigateTo(Routes.SALE_STEP2)
+                    3 -> { navController.navigateTo(Routes.SALE_STEP2); navController.navigateTo(Routes.SALE_STEP3) }
+                }
+                if (estadoVenta.irAPaso != null) saleViewModel.pasoRecuperadoAbierto()
+            }
+            Box(Modifier.fillMaxSize()) {
+                SaleStep1Flow(
+                    viewModel = saleViewModel,
+                    onContinuar = { navController.navigateTo(Routes.SALE_STEP2) },
+                    onSalir = { navController.popBackStack() }
+                )
+                AvisoRecuperacionVenta(estadoVenta.avisoRecuperacion, saleViewModel::ocultarAvisoRecuperacion)
+            }
         }
         composable(Routes.SALE_STEP2) { entrada ->
-            SaleStep2Flow(
-                viewModel = rememberSaleViewModel(navController, entrada),
-                onContinuar = { navController.navigateTo(Routes.SALE_STEP3) },
-                onVolver = { navController.popBackStack() }
-            )
+            val vmPaso2 = rememberSaleViewModel(navController, entrada)
+            val estadoPaso2 by vmPaso2.uiState.collectAsState()
+            LaunchedEffect(Unit) { vmPaso2.estaEnPaso(2) }
+            Box(Modifier.fillMaxSize()) {
+                SaleStep2Flow(
+                    viewModel = vmPaso2,
+                    onContinuar = { navController.navigateTo(Routes.SALE_STEP3) },
+                    onVolver = { navController.popBackStack() }
+                )
+                AvisoRecuperacionVenta(estadoPaso2.avisoRecuperacion, vmPaso2::ocultarAvisoRecuperacion)
+            }
         }
         composable(Routes.SALE_STEP3) { entrada ->
+            val vmPaso3 = rememberSaleViewModel(navController, entrada)
+            LaunchedEffect(Unit) { vmPaso3.estaEnPaso(3) }
             SaleStep3Flow(
-                viewModel = rememberSaleViewModel(navController, entrada),
+                viewModel = vmPaso3,
                 onCambiarCliente = { navController.popBackStack(Routes.SALE_STEP1, inclusive = false) },
                 onEditarCafe = { navController.popBackStack(Routes.SALE_STEP2, inclusive = false) },
                 // El paso 3 se quita de la pila: "atras" desde la pantalla final no puede volver a confirmar.
                 onConfirmada = {
                     navController.navigate(Routes.SALE_DONE) { popUpTo(Routes.SALE_STEP3) { inclusive = true } }
                 },
-                // "Sí, cancelar" sale de todo el registro de venta.
-                onCancelada = { navController.popBackStack(Routes.SALE_STEP1, inclusive = true) },
+                // "Sí, cancelar" sale de todo el registro de venta y borra su borrador.
+                onCancelada = {
+                    vmPaso3.cancelarVenta()
+                    navController.popBackStack(Routes.SALE_STEP1, inclusive = true)
+                },
                 onVolver = { navController.popBackStack() }
             )
         }
@@ -1113,5 +1150,16 @@ private fun NavPlaceholder(
                 navController.navigate(target) { launchSingleTop = true }
             }
         }
+    )
+}
+
+/** Aviso al recuperar una venta interrumpida: verde si todo sigue igual, rojo si hay algo que corregir. */
+@Composable
+private fun AvisoRecuperacionVenta(mensaje: String?, onOculto: () -> Unit) {
+    com.cafesmart.app.ui.components.AvisoSuperior(
+        aviso = mensaje?.let {
+            AvisoUi(it, if (it == com.cafesmart.app.viewmodel.sale.AVISO_BORRADOR_RECUPERADO) com.cafesmart.app.ui.components.TipoAviso.EXITO else com.cafesmart.app.ui.components.TipoAviso.ERROR)
+        },
+        onOculto = onOculto,
     )
 }

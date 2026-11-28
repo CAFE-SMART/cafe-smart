@@ -133,7 +133,13 @@ data class SaleUiState(
     // Aviso cuando no se pudo leer o guardar un cliente (null si todo va bien).
     val errorCliente: String? = null,
     // true mientras se guarda o modifica un cliente en Room: un segundo toque se ignora
-    val guardandoCliente: Boolean = false
+    val guardandoCliente: Boolean = false,
+    // Paso en pantalla (1 cliente, 2 café, 3 confirmar): lo informa la vista y se guarda en el borrador.
+    val paso: Int = 1,
+    // Al recuperar un borrador: qué se recuperó o qué hay que corregir. null = sin aviso.
+    val avisoRecuperacion: String? = null,
+    // Paso al que la vista debe ir después de recuperar un borrador (una sola vez). null = ninguno.
+    val irAPaso: Int? = null
 ) {
     // ---------- Paso 1: cliente ----------
 
@@ -407,13 +413,78 @@ const val MENSAJE_ERROR_GUARDAR_VENTA = "Hubo un problema al guardar tu venta. I
 // El repositorio de ventas y el inventario (Room) llegan por el constructor: asi las pruebas usan versiones falsas.
 class SaleViewModel(
     private val repositorio: VentaRepository,
-    private val inventario: InventoryRepository
+    private val inventario: InventoryRepository,
+    // Recuperar una venta interrumpida (ver BorradorVenta). null = sin borrador (pruebas y vistas previas).
+    private val borrador: com.cafesmart.app.data.borradores.BorradorDeOperacion? = null,
 ) : ViewModel() {
 
     // _uiState es privado: solo el ViewModel puede cambiar el estado.
     private val _uiState = MutableStateFlow(SaleUiState())
     // uiState es de solo lectura: la vista lo observa y se redibuja cuando cambia.
     val uiState: StateFlow<SaleUiState> = _uiState
+
+    // Identificador de esta venta (RN-G-35): viaja en el borrador; si la app se interrumpe justo después de confirmar,
+    // al confirmar otra vez el repositorio reconoce la venta ya guardada y no la duplica ni descuenta otra vez.
+    private var operacionId: String = java.util.UUID.randomUUID().toString()
+
+    // Borrador recuperado que espera los clientes y el inventario de Room para revisarse (BorradorVenta.aplicar).
+    private var borradorPendiente: BorradorVenta? = null
+    private var clientesListos = false
+    private var inventarioListo = false
+
+    init {
+        if (borrador != null) {
+            decodificarBorradorVenta(borrador.leer())?.let { recuperado ->
+                recuperado.operacionId?.let { operacionId = it }
+                borradorPendiente = recuperado
+                // Si esa venta ya se había guardado (se confirmó y la app se cerró antes de borrar el borrador),
+                // el borrador se descarta: no hay nada que recuperar.
+                recuperado.operacionId?.let { id ->
+                    viewModelScope.launch {
+                        val yaGuardada = try { repositorio.operacionRegistrada(id) } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+                        if (yaGuardada) {
+                            borradorPendiente = null
+                            reiniciarVenta()
+                        }
+                    }
+                }
+            }
+            // Cada cambio se recuerda; un formulario vacío o una venta registrada borran el borrador. Mientras se
+            // espera Room para revisar el recuperado no se guarda, para no perderlo.
+            viewModelScope.launch {
+                _uiState.collect { estado ->
+                    if (borradorPendiente == null) borrador.guardar(BorradorVenta.de(estado, operacionId)?.codificar())
+                }
+            }
+        }
+    }
+
+    // Aplica el borrador recuperado cuando ya llegaron los clientes y el inventario (para revisarlo contra Room).
+    private fun intentarRecuperar() {
+        val pendiente = borradorPendiente ?: return
+        if (!clientesListos || !inventarioListo) return
+        borradorPendiente = null
+        _uiState.update { actual ->
+            val r = pendiente.aplicar(actual)
+            r.estado.copy(avisoRecuperacion = r.aviso, irAPaso = r.paso.takeIf { it > 1 })
+        }
+    }
+
+    /** La vista avisa en qué paso está (se guarda en el borrador). */
+    fun estaEnPaso(paso: Int) {
+        if (_uiState.value.paso != paso) _uiState.update { it.copy(paso = paso) }
+    }
+
+    /** La vista ya navegó al paso recuperado. */
+    fun pasoRecuperadoAbierto() = _uiState.update { it.copy(irAPaso = null) }
+
+    fun ocultarAvisoRecuperacion() = _uiState.update { it.copy(avisoRecuperacion = null) }
+
+    /** "Sí, cancelar": la venta se descarta y su borrador también. */
+    fun cancelarVenta() {
+        reiniciarVenta()
+        borrador?.guardar(null)
+    }
 
     // Lee los clientes guardados en Room. La vista lo pide al entrar al flujo de venta.
     fun cargarClientes() {
@@ -425,6 +496,9 @@ class SaleViewModel(
             } catch (e: Exception) {
                 // Se queda la lista que ya habia; la venta "Sin registrar" sigue funcionando.
                 _uiState.update { it.copy(errorCliente = MENSAJE_ERROR_CARGAR_CLIENTES) }
+                // Sin la lista, un cliente recuperado no se puede comprobar: el borrador vuelve al paso 1.
+                clientesListos = true
+                intentarRecuperar()
             }
         }
     }
@@ -432,6 +506,8 @@ class SaleViewModel(
     private suspend fun recargarClientes() {
         val clientes = repositorio.listarClientes()
         _uiState.update { it.copy(clientes = clientes, errorCliente = null) }
+        clientesListos = true
+        intentarRecuperar()
     }
 
     // Trabajo que lee el inventario; se guarda para no leerlo dos veces si la vista lo pide otra vez.
@@ -445,6 +521,8 @@ class SaleViewModel(
             inventario.observarLotes().collect { lotes ->
                 val sublotes = lotes.flatMap { grupo -> grupo.sublotes.map { SubloteConLote(it, grupo.lote) } }
                 _uiState.update { it.copy(inventario = sublotes) }
+                inventarioListo = true
+                intentarRecuperar()
             }
         }
     }
@@ -666,6 +744,8 @@ class SaleViewModel(
     // Conserva los clientes registrados.
     // Conserva tambien el inventario, que ya tiene descontado lo vendido.
     fun reiniciarVenta() {
+        // Una venta nueva es otra operación.
+        operacionId = java.util.UUID.randomUUID().toString()
         _uiState.value = SaleUiState(clientes = _uiState.value.clientes, inventario = _uiState.value.inventario)
     }
 
@@ -701,7 +781,7 @@ class SaleViewModel(
         _uiState.value = estado.copy(guardando = true, errorAlGuardar = null)
         viewModelScope.launch {
             try {
-                repositorio.registrarVenta(estado.clienteDeLaVenta?.id, estado.fecha, items)
+                repositorio.registrarVenta(estado.clienteDeLaVenta?.id, estado.fecha, items, operacionId)
                 _uiState.update { it.copy(ventaRegistrada = true) }
             } catch (e: CancellationException) {
                 throw e

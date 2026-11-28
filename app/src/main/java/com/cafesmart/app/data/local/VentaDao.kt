@@ -25,4 +25,8 @@ interface VentaDao {
     /** Cuántas ventas tiene registradas el cliente (para no borrar a quien tiene historial). */
     @Query("SELECT COUNT(*) FROM venta WHERE cliente_id = :clienteId")
     suspend fun contarDelCliente(clienteId: Long): Int
+
+    /** Id de la venta ya guardada con ese identificador de operación, o null si no existe. */
+    @Query("SELECT id FROM venta WHERE operacion_id = :operacionId LIMIT 1")
+    suspend fun idPorOperacion(operacionId: String): Long?
 }

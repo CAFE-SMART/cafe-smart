@@ -59,6 +59,7 @@ class ProductorDaoFalso : ProductorDao {
 
 class CompraDaoFalso : CompraDao {
     override suspend fun contarDelProductor(productorId: Long) = filas.count { it.productorId == productorId }
+    override suspend fun idPorOperacion(operacionId: String) = filas.firstOrNull { it.operacionId == operacionId }?.id
     private val flujo = MutableStateFlow(listOf<CompraEntity>())
     var filas: List<CompraEntity>
         get() = flujo.value
@@ -179,6 +180,7 @@ class ClienteDaoFalso : ClienteDao {
 
 class VentaDaoFalso : VentaDao {
     override suspend fun contarDelCliente(clienteId: Long) = filas.count { it.clienteId == clienteId }
+    override suspend fun idPorOperacion(operacionId: String) = filas.firstOrNull { it.operacionId == operacionId }?.id
     var filas = listOf<VentaEntity>()
     var detalles = listOf<VentaSubloteEntity>()
     private var siguienteId = 1L

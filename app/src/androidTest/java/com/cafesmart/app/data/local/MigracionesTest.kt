@@ -107,7 +107,7 @@ class MigracionesTest {
         crearBase(4, ::ventasV4)
         val db = abrirActual()
         try {
-            assertEquals(6, db.openHelper.readableDatabase.version)   // 4→5 y 5→6 (costo histórico)
+            assertEquals(7, db.openHelper.readableDatabase.version)   // 4→5, 5→6 (costo histórico) y 6→7 (operación)
             assertEquals(1, db.productorDao().listar().size)
             assertEquals(1, db.compraDao().listar().size)
             assertEquals(listOf(1L, 2L), db.subloteDao().listar().map { it.id })
@@ -121,6 +121,16 @@ class MigracionesTest {
             // 5 → 6: las ventas que ya existían quedan sin costo histórico (NULL): no se inventa.
             assertEquals(2, contar(db, "SELECT COUNT(*) FROM venta_sublote WHERE costo_kg_registrado IS NULL AND gastos_registrados IS NULL AND ultimo_gasto_id IS NULL"))
             assertEquals(30000, contar(db, "SELECT SUM(peso_kg * precio_kg) FROM venta_sublote") / 20)
+            // 6 → 7: compras y ventas anteriores sin identificador de operación (NULL); el índice único no los mezcla.
+            assertEquals(1, contar(db, "SELECT COUNT(*) FROM compra WHERE operacion_id IS NULL"))
+            assertEquals(1, contar(db, "SELECT COUNT(*) FROM venta WHERE operacion_id IS NULL"))
+            val w = db.openHelper.writableDatabase
+            w.execSQL("UPDATE venta SET operacion_id = 'op-unica' WHERE id = 1")
+            w.execSQL("INSERT INTO venta (id, cliente_id, fecha, total_recibido, operacion_id) VALUES (2, NULL, 1700000400000, 1, NULL)")
+            val repetida = runCatching {
+                w.execSQL("INSERT INTO venta (id, cliente_id, fecha, total_recibido, operacion_id) VALUES (3, NULL, 1700000400000, 1, 'op-unica')")
+            }.isFailure
+            assertTrue(repetida)
             db.openHelper.writableDatabase.query("PRAGMA foreign_key_check").use { assertEquals(0, it.count) }
             db.openHelper.writableDatabase.query("PRAGMA integrity_check").use { it.moveToFirst(); assertEquals("ok", it.getString(0)) }
             // La llave nueva funciona: un sublote seco que apunta a un secado real se guarda; uno a un secado
@@ -162,7 +172,7 @@ class MigracionesTest {
         val db = abrirActual()
         try {
             comprobarDatosV3(db)
-            assertEquals(6, db.openHelper.readableDatabase.version)   // 4→5 y 5→6 (costo histórico)
+            assertEquals(7, db.openHelper.readableDatabase.version)   // 4→5, 5→6 (costo histórico) y 6→7 (operación)
             val sql = db.openHelper.writableDatabase
             sql.execSQL("INSERT INTO cliente (id, nombre, documento, tipo_documento, telefono) VALUES (1, 'Cliente QA', '900000001', 'NIT', '')")
             sql.execSQL("INSERT INTO venta (id, cliente_id, fecha, total_recibido) VALUES (1, 1, 1700000100000, 300000)")
