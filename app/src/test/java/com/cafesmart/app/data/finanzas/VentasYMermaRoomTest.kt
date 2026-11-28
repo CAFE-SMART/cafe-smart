@@ -58,7 +58,8 @@ class VentasYMermaRoomTest {
             SubloteEntity(id = 9, loteId = 1, secadoId = 3, pesoInicialKg = 90.5, pesoDisponibleKg = 90.5, costoKg = 1, fechaIngreso = milis),
             SubloteEntity(id = 10, loteId = 2, secadoId = 3, pesoInicialKg = 10.0, pesoDisponibleKg = 10.0, costoKg = 1, fechaIngreso = milis),
         )
-        assertEquals(listOf(MermaRegistrada(hoy, 99.5)), mermasRegistradas(listOf(fin, curso), secos))
+        // 200 kg enviados, 100,5 kg secos: 99,5 kg (49,75 %). Los sublotes enviados no están en la lista: sin costo, $0.
+        assertEquals(listOf(MermaRegistrada(hoy, 99.5, pesos = 0.0, porcentaje = 49.75)), mermasRegistradas(listOf(fin, curso), secos))
     }
 
     // Recorrido del Xiaomi: 100 kg verdes a $10.000 con $50.000 de transporte → secado → 80 kg secos a $12.500,
@@ -143,14 +144,130 @@ class VentasYMermaRoomTest {
         assertEquals(90_000.0, v.sumOf { it.gastos }, 1e-9)
     }
 
-    @Test fun losGastosGeneralesQuedanEnGastosDelPeriodoYNoEnLaUtilidad() {
-        // Regla vigente mientras el equipo decide si RN-G-28 descuenta también los gastos generales del periodo.
+    @Test fun unGastoGeneralRestaEnSuPeriodoSinRepartirseYUnoDeSubloteSoloAlVender() {
+        // RN-G-28: los gastos operativos generales restan en el periodo de su fecha; no se reparten entre sublotes.
         val r = resumirPeriodo(
             PeriodoFinanciero.HOY, hoy, ventas = vender(Triple(11L, 40.0, 12_000L)),
-            gastos = listOf(GastoRegistrado(hoy, 50_000, "Transporte"), GastoRegistrado(hoy, 30_000, "Servicios")),
+            gastos = listOf(GastoRegistrado(hoy, 50_000, "Transporte"), GastoRegistrado(hoy, 30_000, "Servicios", general = true)),
         )
-        assertEquals(20_000L, r.gastos)          // solo la parte del transporte de los 40 kg vendidos
-        assertEquals(80_000L, r.gastosPeriodo)   // todos los gastos del día, cada uno una vez
-        assertEquals(480_000L - 400_000L - 20_000L, r.utilidad)
+        assertEquals(20_000L, r.gastos)          // la parte del transporte de los 40 kg vendidos
+        assertEquals(30_000L, r.gastosGenerales)
+        assertEquals(80_000L, r.gastosPeriodo)   // informativo: todos los gastos del día, cada uno una vez
+        assertEquals(480_000L - 400_000L - 20_000L - 30_000L, r.utilidad)
+        // La suma del detalle reproduce la ganancia (RF-G-59).
+        assertEquals(r.ingresos - r.costoVenta, r.utilidad)
+    }
+
+    // ── Casos integrales (fase final) ──────────────────────────────────────────────────────────────────────────
+    // 100 kg verdes a $10.000 + $50.000 de transporte → secado → 80 kg secos a $12.500 → venta a $20.000/kg.
+    private val verde100 = SubloteEntity(id = 21, loteId = 2, pesoInicialKg = 100.0, pesoDisponibleKg = 0.0, costoKg = 10_000, fechaIngreso = milis)
+    private val seco80 = SubloteEntity(id = 22, loteId = 1, secadoId = 9, pesoInicialKg = 80.0, pesoDisponibleKg = 80.0, costoKg = 12_500, fechaIngreso = milis)
+    private val secado100 = SecadoConEnviosFila(SecadoEntity(9, milis, milis, "FINALIZADO", 80), listOf(SecadoSubloteEntity(9, 21, 100.0)))
+    private val transporte21 = GastoEntity(1, "Transporte", "", "TRANSPORTE", 50_000, milis, "PAGADO", "SUBLOTES")
+    private val reparto21 = GastoSubloteEntity(1, 21, 50_000)
+    private val lotes = listOf(lote, LoteEntity(2, "VERDE", "BUENA"), LoteEntity(3, "SECO", "MALA"))
+
+    /** Guarda cada venta con su costo histórico, como hace RoomVentaRepository al vender. */
+    private fun conHistorico(kgs: List<Double>, gastos: List<GastoEntity>, repartos: List<GastoSubloteEntity>): List<VentaSubloteEntity> {
+        val contrib = contribucionesDeGastos(listOf(verde100, seco80), repartos, listOf(secado100), gastos)
+        val ultimo = gastos.maxOf { it.id }
+        return kgs.mapIndexed { i, kg ->
+            val h = registroHistorico(seco80, kg, contrib, ultimo)
+            VentaSubloteEntity(i + 1L, 22, kg, 20_000, h.costoKg, h.gastosPesos, h.ultimoGastoId)
+        }
+    }
+
+    private fun resumen(
+        detalles: List<VentaSubloteEntity>,
+        gastos: List<GastoEntity>,
+        repartos: List<GastoSubloteEntity>,
+        generales: List<GastoRegistrado> = emptyList(),
+    ): ResumenFinanciero {
+        val ventas = detalles.map { VentaEntity(it.ventaId, null, milis, 0) }.distinctBy { it.id }
+        val sublotes = listOf(verde100, seco80)
+        return resumirPeriodo(
+            PeriodoFinanciero.HOY, hoy,
+            ventas = ventasRegistradas(ventas, detalles, sublotes, lotes, emptyList(), repartos, listOf(secado100), gastos),
+            gastos = generales,
+            mermas = mermasRegistradas(listOf(secado100), sublotes),
+            ajustes = ajustesDeGastos(detalles, sublotes, repartos, listOf(secado100), gastos),
+        )
+    }
+
+    @Test fun caso1_flujoCompletoDa550MilYMermaDe20KgValorada() {
+        val r = resumen(conHistorico(listOf(80.0), listOf(transporte21), listOf(reparto21)), listOf(transporte21), listOf(reparto21))
+        assertEquals(1_600_000L, r.ingresos); assertEquals(1_000_000L, r.costoCafe)
+        assertEquals(50_000L, r.gastos); assertEquals(550_000L, r.utilidad)
+        assertEquals(20.0, r.mermaKg, 0.0)
+        assertEquals(200_000L, r.mermaPesos)                  // 20 kg × $10.000 (RN-G-26), informativo
+        assertEquals(r.ingresos - r.costoVenta, r.utilidad)   // la merma no se descuenta otra vez
+    }
+
+    @Test fun caso2_venderEn30Y50EsIgualQueVenderLos80DeUnaVez() {
+        val juntas = resumen(conHistorico(listOf(80.0), listOf(transporte21), listOf(reparto21)), listOf(transporte21), listOf(reparto21))
+        val partes = resumen(conHistorico(listOf(30.0, 50.0), listOf(transporte21), listOf(reparto21)), listOf(transporte21), listOf(reparto21))
+        assertEquals(juntas.ingresos, partes.ingresos); assertEquals(juntas.costoCafe, partes.costoCafe)
+        assertEquals(juntas.gastos, partes.gastos); assertEquals(juntas.utilidad, partes.utilidad)
+        assertEquals(550_000L, partes.utilidad)
+    }
+
+    @Test fun caso3_unGastoGeneralDe100MilDeja450Mil() {
+        val r = resumen(
+            conHistorico(listOf(80.0), listOf(transporte21), listOf(reparto21)), listOf(transporte21), listOf(reparto21),
+            generales = listOf(GastoRegistrado(hoy, 100_000, "Arriendo", general = true)),
+        )
+        assertEquals(450_000L, r.utilidad)
+        assertEquals(50_000L, r.gastos)                // el general no se reparte al café vendido
+        assertEquals(100_000L, r.gastosGenerales)
+    }
+
+    @Test fun caso4_unGastoPosteriorNoCambiaLaVentaYQuedaComoAjusteEnSuFecha() {
+        val detalles = conHistorico(listOf(80.0), listOf(transporte21), listOf(reparto21))   // venta del día 27
+        val manana = Fecha(28, 11, 2026)
+        val cargue = GastoEntity(2, "Cargue", "", "CARGUE", 20_000, fechaAMilis(manana), "PAGADO", "SUBLOTES")
+        val gastos = listOf(transporte21, cargue)
+        val repartos = listOf(reparto21, GastoSubloteEntity(2, 21, 20_000))
+        // La venta conserva lo que costaba al venderla.
+        val v = ventasRegistradas(
+            listOf(VentaEntity(1, null, milis, 0)), detalles, listOf(verde100, seco80), lotes, emptyList(), repartos, listOf(secado100), gastos,
+        ).single()
+        assertEquals(12_500.0, v.precioCompraKg, 0.0); assertEquals(50_000.0, v.gastos, 0.0)
+        // El cargue llegó después: es un ajuste del día 28, no del 27.
+        val ajustes = ajustesDeGastos(detalles, listOf(verde100, seco80), repartos, listOf(secado100), gastos)
+        assertEquals(listOf(AjusteGasto(manana, 20_000.0)), ajustes)
+        val dia27 = resumirPeriodo(PeriodoFinanciero.HOY, hoy, ventas = listOf(v), ajustes = ajustes)
+        val dia28 = resumirPeriodo(PeriodoFinanciero.HOY, manana, ventas = listOf(v), ajustes = ajustes)
+        assertEquals(550_000L, dia27.utilidad)
+        assertEquals(20_000L, dia28.ajustesGastos); assertEquals(-20_000L, dia28.utilidad)
+    }
+
+    @Test fun caso5_secadoParcialConVariasCalidadesConservaTodoElGasto() {
+        // 100 kg verdes con $50.000; se secan 60 kg → 30 kg buena + 10 kg mala; quedan 40 kg verdes.
+        val c = contribucionesDeGastos(
+            listOf(verde, secoBuena, secoMala), listOf(GastoSubloteEntity(1, 11, 50_000)), listOf(secadoParcial), listOf(transporte),
+        )
+        val total = c.getValue(11).values.sum() * 40 / 100 + c.getValue(12).values.sum() + c.getValue(13).values.sum()
+        assertEquals(50_000.0, total, 1e-6)   // 20.000 en el verde que quedó + 30.000 en los secos
+        val m = mermasRegistradas(listOf(secadoParcial), listOf(verde, secoBuena, secoMala)).single()
+        assertEquals(20.0, m.kg, 0.0); assertEquals(33.3, m.porcentaje, 0.1); assertEquals(200_000.0, m.pesos, 0.0)
+    }
+
+    @Test fun caso6_unSecadoCanceladoNoTieneMermaNiPasaGastos() {
+        val cancelado = SecadoConEnviosFila(SecadoEntity(5, milis, null, "CANCELADO"), listOf(SecadoSubloteEntity(5, 11, 60.0)))
+        assertTrue(mermasRegistradas(listOf(cancelado), listOf(verde)).isEmpty())
+        // Sin sublotes secos, el gasto sigue completo en el verde.
+        val c = contribucionesDeGastos(listOf(verde), listOf(GastoSubloteEntity(1, 11, 50_000)), listOf(cancelado), listOf(transporte))
+        assertEquals(50_000.0, c.getValue(11).values.sum(), 0.0)
+    }
+
+    @Test fun unaVentaAnteriorSinRegistroHistoricoSeCalculaComoAntesYNoGeneraAjustes() {
+        val antigua = VentaSubloteEntity(1, 22, 80.0, 20_000)   // guardada antes de la versión 6
+        val gastos = listOf(transporte21)
+        val repartos = listOf(reparto21)
+        val v = ventasRegistradas(
+            listOf(VentaEntity(1, null, milis, 0)), listOf(antigua), listOf(verde100, seco80), lotes, emptyList(), repartos, listOf(secado100), gastos,
+        ).single()
+        assertEquals(12_500.0, v.precioCompraKg, 0.0); assertEquals(50_000.0, v.gastos, 1e-6)
+        assertTrue(ajustesDeGastos(listOf(antigua), listOf(verde100, seco80), repartos, listOf(secado100), gastos).isEmpty())
     }
 }

@@ -107,7 +107,7 @@ class MigracionesTest {
         crearBase(4, ::ventasV4)
         val db = abrirActual()
         try {
-            assertEquals(5, db.openHelper.readableDatabase.version)
+            assertEquals(6, db.openHelper.readableDatabase.version)   // 4→5 y 5→6 (costo histórico)
             assertEquals(1, db.productorDao().listar().size)
             assertEquals(1, db.compraDao().listar().size)
             assertEquals(listOf(1L, 2L), db.subloteDao().listar().map { it.id })
@@ -118,6 +118,9 @@ class MigracionesTest {
             assertEquals(2, contar(db, "SELECT COUNT(*) FROM gasto_sublote"))
             assertEquals(120000, contar(db, "SELECT SUM(monto_asignado) FROM gasto_sublote"))
             assertEquals(0, contar(db, "SELECT COUNT(*) FROM migracion_5_secado_huerfano"))
+            // 5 → 6: las ventas que ya existían quedan sin costo histórico (NULL): no se inventa.
+            assertEquals(2, contar(db, "SELECT COUNT(*) FROM venta_sublote WHERE costo_kg_registrado IS NULL AND gastos_registrados IS NULL AND ultimo_gasto_id IS NULL"))
+            assertEquals(30000, contar(db, "SELECT SUM(peso_kg * precio_kg) FROM venta_sublote") / 20)
             db.openHelper.writableDatabase.query("PRAGMA foreign_key_check").use { assertEquals(0, it.count) }
             db.openHelper.writableDatabase.query("PRAGMA integrity_check").use { it.moveToFirst(); assertEquals("ok", it.getString(0)) }
             // La llave nueva funciona: un sublote seco que apunta a un secado real se guarda; uno a un secado
@@ -159,7 +162,7 @@ class MigracionesTest {
         val db = abrirActual()
         try {
             comprobarDatosV3(db)
-            assertEquals(5, db.openHelper.readableDatabase.version)
+            assertEquals(6, db.openHelper.readableDatabase.version)   // 4→5 y 5→6 (costo histórico)
             val sql = db.openHelper.writableDatabase
             sql.execSQL("INSERT INTO cliente (id, nombre, documento, tipo_documento, telefono) VALUES (1, 'Cliente QA', '900000001', 'NIT', '')")
             sql.execSQL("INSERT INTO venta (id, cliente_id, fecha, total_recibido) VALUES (1, 1, 1700000100000, 300000)")

@@ -39,6 +39,14 @@ class OrigenFinancieroRoom(
         )
     }
 
+    override suspend fun ajustes(): List<AjusteGasto> {
+        val db = base ?: return emptyList()
+        return ajustesDeGastos(
+            db.ventaDao().listarDetalles(), db.subloteDao().listar(), db.gastoDao().todosLosRepartos(),
+            db.secadoDao().listarFinalizados(), db.gastoDao().listarGastos(),
+        )
+    }
+
     override suspend fun mermas(): List<MermaRegistrada> {
         val db = base ?: return emptyList()
         return mermasRegistradas(db.secadoDao().listarFinalizados(), db.subloteDao().listar())

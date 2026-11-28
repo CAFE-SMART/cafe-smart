@@ -12,18 +12,92 @@ import com.cafesmart.app.data.model.TipoCafe
 import com.cafesmart.app.viewmodel.inventory.redondearKg
 import com.cafesmart.app.viewmodel.purchase.milisAFecha
 
-// Ventas y merma guardadas en Room, convertidas a lo que usa el Resumen financiero (funciones puras, se prueban
-// con JUnit). Integración QA: une Ventas en Room (PR #43) y Secado en Room (PR #46) con el Resumen (PR #48).
+// Ventas, gastos y merma guardados en Room, convertidos a lo que usa el Resumen financiero (funciones puras, se
+// prueban con JUnit). Une Ventas en Room (#43), Secado en Room (#46) y el Resumen (#48).
+//
+// Regla (RN-G-28 y RF-G-53): los gastos de un sublote son parte de su costo y se reconocen cuando se vende su café,
+// en proporción a los kg sobre su peso inicial. Si el sublote se secó, la parte de lo enviado pasa a los sublotes
+// secos (por kg). Cada peso de gasto queda en un solo lugar: nunca se cuenta dos veces.
+
+/**
+ * Gastos de cada sublote, separados por gasto: sublote → (gasto_id → pesos sobre su peso inicial completo).
+ * - Directos: su parte de cada gasto repartido (gasto_sublote).
+ * - Si el sublote salió de un secado: la parte de los gastos de cada sublote enviado (sus gastos × kg enviados ÷ su
+ *   peso inicial) más los gastos del secado sin reparto (gasto.secado_id), todo dividido entre los sublotes secos
+ *   según sus kg.
+ */
+fun contribucionesDeGastos(
+    sublotes: List<SubloteEntity>,
+    repartos: List<GastoSubloteEntity>,
+    secados: List<SecadoConEnviosFila>,
+    gastos: List<GastoEntity>,
+): Map<Long, Map<Long, Double>> {
+    val subPorId = sublotes.associateBy { it.id }
+    val directos = repartos.groupBy { it.subloteId }
+        .mapValues { (_, r) -> r.groupBy { it.gastoId }.mapValues { (_, f) -> f.sumOf { it.montoAsignado }.toDouble() } }
+    val conReparto = repartos.map { it.gastoId }.toSet()
+    val delSecado = gastos.filter { it.secadoId != null && it.id !in conReparto }
+        .groupBy { it.secadoId!! }.mapValues { (_, g) -> g.associate { it.id to it.monto.toDouble() } }
+    val enviosPorSecado = secados.associate { it.secado.id to it.envios }
+    val secosPorSecado = sublotes.filter { it.secadoId != null }.groupBy { it.secadoId!! }
+    val memo = HashMap<Long, Map<Long, Double>>()
+
+    fun total(id: Long, visitados: Set<Long>): Map<Long, Double> = memo[id] ?: run {
+        val sub = subPorId[id]
+        val acumulado = HashMap<Long, Double>(directos[id].orEmpty())
+        val secado = sub?.secadoId
+        if (sub != null && secado != null && id !in visitados) {
+            val kgSecos = secosPorSecado[secado].orEmpty().sumOf { it.pesoInicialKg }
+            if (kgSecos > 0) {
+                val parte = sub.pesoInicialKg / kgSecos
+                enviosPorSecado[secado].orEmpty().forEach { e ->
+                    val origen = subPorId[e.subloteId]
+                    if (origen != null && origen.pesoInicialKg > 0) {
+                        val fraccion = (e.pesoEnviadoKg / origen.pesoInicialKg).coerceAtMost(1.0)
+                        total(origen.id, visitados + id).forEach { (gasto, pesos) ->
+                            acumulado.merge(gasto, pesos * fraccion * parte, Double::plus)
+                        }
+                    }
+                }
+                delSecado[secado].orEmpty().forEach { (gasto, pesos) -> acumulado.merge(gasto, pesos * parte, Double::plus) }
+            }
+        }
+        acumulado.also { memo[id] = it }
+    }
+    return subPorId.keys.associateWith { total(it, emptySet()) }
+}
+
+/** Gastos de cada sublote en pesos (sobre su peso inicial completo), sumando todos sus gastos. */
+fun gastosAcumulados(
+    sublotes: List<SubloteEntity>,
+    repartos: List<GastoSubloteEntity>,
+    secados: List<SecadoConEnviosFila>,
+    gastos: List<GastoEntity>,
+): Map<Long, Double> = contribucionesDeGastos(sublotes, repartos, secados, gastos).mapValues { it.value.values.sum() }
+
+/** Lo que se guarda en venta_sublote al vender (costo histórico, RN-G-29). */
+data class RegistroHistorico(val costoKg: Long, val gastosPesos: Long, val ultimoGastoId: Long)
+
+/**
+ * Costo histórico de vender [kg] del sublote [sublote] ahora: su costo por kg y los gastos que ya existen (hasta el
+ * gasto de id más alto, [ultimoGastoId]) en proporción a los kg vendidos.
+ */
+fun registroHistorico(
+    sublote: SubloteEntity,
+    kg: Double,
+    contribuciones: Map<Long, Map<Long, Double>>,
+    ultimoGastoId: Long,
+): RegistroHistorico {
+    val proporcion = if (sublote.pesoInicialKg > 0) kg / sublote.pesoInicialKg else 0.0
+    val gastos = contribuciones[sublote.id].orEmpty().filterKeys { it <= ultimoGastoId }.values.sum() * proporcion
+    return RegistroHistorico(sublote.costoKg, Math.round(gastos), ultimoGastoId)
+}
 
 /**
  * Una [VentaRegistrada] por cada sublote vendido (una venta de dos sublotes da dos filas con la misma fecha).
- * - precioCompraKg: costo_kg del sublote vendido (para café seco ya trae el costo del verde que se secó).
- * - gastos: los gastos repartidos a ese sublote (gasto_sublote), en proporción a los kg vendidos sobre su peso
- *   inicial. Así, vender todo el sublote suma el gasto completo una sola vez y vender la mitad, la mitad.
- *   Si el sublote vendido salió de un secado, arrastra también (gastosAcumulados) los gastos de los sublotes verdes que
- *   se enviaron a ese secado, en proporción a los kg enviados, y los gastos registrados para el secado (gasto.secado_id
- *   sin reparto). Así el transporte del café verde resta en la utilidad del café seco, una sola vez (RN-G-28).
- *   Los gastos generales no se reparten a las ventas (falta la regla del equipo): siguen en "Gastos del período".
+ * - Ventas con costo histórico (versión 6): usan el costo y los gastos guardados al vender. No cambian después.
+ * - Ventas anteriores (sin registro): costo actual del sublote y sus gastos en proporción, como se calculaba antes.
+ * La venta más nueva (id mayor) va primero: Room guarda solo el día de la venta.
  */
 fun ventasRegistradas(
     ventas: List<VentaEntity>,
@@ -40,7 +114,6 @@ fun ventasRegistradas(
     val lotePorId = lotes.associateBy { it.id }
     val nombreCliente = clientes.associate { it.id to it.nombre }
     val gastoPorSublote = gastosAcumulados(sublotes, repartos, secados, gastos)
-    // Room guarda solo el día de la venta (medianoche): con el mismo día, la venta más nueva (id mayor) va primero.
     return detalles.sortedByDescending { it.ventaId }.mapNotNull { d ->
         val venta = ventaPorId[d.ventaId] ?: return@mapNotNull null
         val sub = subPorId[d.subloteId]
@@ -50,8 +123,8 @@ fun ventasRegistradas(
             fecha = milisAFecha(venta.fecha),
             kgVendidos = d.pesoKg,
             precioVentaKg = d.precioKg.toDouble(),
-            precioCompraKg = (sub?.costoKg ?: 0L).toDouble(),
-            gastos = (gastoPorSublote[d.subloteId] ?: 0.0) * proporcion,
+            precioCompraKg = (d.costoKgRegistrado ?: sub?.costoKg ?: 0L).toDouble(),
+            gastos = d.gastosRegistrados?.toDouble() ?: ((gastoPorSublote[d.subloteId] ?: 0.0) * proporcion),
             cliente = venta.clienteId?.let { nombreCliente[it] ?: "Cliente no disponible" } ?: "Sin registrar",
             detalle = listOfNotNull(tipo?.let { "Café ${it.etiqueta.lowercase()}" }, kgTexto(d.pesoKg)).joinToString(" · "),
             instante = venta.fecha,
@@ -60,57 +133,55 @@ fun ventasRegistradas(
 }
 
 /**
- * Gastos de cada sublote en pesos (sobre su peso inicial completo):
- * - directos: su parte de cada gasto repartido (gasto_sublote);
- * - si salió de un secado: la parte de los gastos de cada sublote enviado (sus gastos × kg enviados ÷ su peso inicial),
- *   más los gastos del secado sin reparto, todo dividido entre los sublotes secos según sus kg.
- * Cada peso de gasto queda en un solo lugar: lo que se envió a secar pasa al seco y lo que quedó, al verde.
+ * Ajustes (RN-G-30): por cada venta con costo histórico, los gastos de su sublote registrados DESPUÉS de venderla
+ * (id mayor que ultimoGastoId) en proporción a los kg vendidos. Se reconocen en la fecha de cada gasto: la venta no
+ * cambia y el gasto no se pierde ni se cuenta dos veces.
  */
-fun gastosAcumulados(
+fun ajustesDeGastos(
+    detalles: List<VentaSubloteEntity>,
     sublotes: List<SubloteEntity>,
     repartos: List<GastoSubloteEntity>,
     secados: List<SecadoConEnviosFila>,
     gastos: List<GastoEntity>,
-): Map<Long, Double> {
+): List<AjusteGasto> {
     val subPorId = sublotes.associateBy { it.id }
-    val directos = repartos.groupBy { it.subloteId }.mapValues { (_, r) -> r.sumOf { it.montoAsignado }.toDouble() }
-    val conReparto = repartos.map { it.gastoId }.toSet()
-    val delSecado = gastos.filter { it.secadoId != null && it.id !in conReparto }
-        .groupBy { it.secadoId!! }.mapValues { (_, g) -> g.sumOf { it.monto }.toDouble() }
-    val enviosPorSecado = secados.associate { it.secado.id to it.envios }
-    val secosPorSecado = sublotes.filter { it.secadoId != null }.groupBy { it.secadoId!! }
-    val memo = HashMap<Long, Double>()
-    fun total(id: Long, visitados: Set<Long>): Double = memo[id] ?: run {
-        val sub = subPorId[id]
-        var t = directos[id] ?: 0.0
-        val secado = sub?.secadoId
-        if (sub != null && secado != null && id !in visitados) {
-            val kgSecos = secosPorSecado[secado].orEmpty().sumOf { it.pesoInicialKg }
-            if (kgSecos > 0) {
-                val heredado = enviosPorSecado[secado].orEmpty().sumOf { e ->
-                    val origen = subPorId[e.subloteId]
-                    if (origen == null || origen.pesoInicialKg <= 0) 0.0
-                    else total(origen.id, visitados + id) * (e.pesoEnviadoKg / origen.pesoInicialKg).coerceAtMost(1.0)
-                } + (delSecado[secado] ?: 0.0)
-                t += heredado * sub.pesoInicialKg / kgSecos
-            }
+    val gastoPorId = gastos.associateBy { it.id }
+    val contribuciones = contribucionesDeGastos(sublotes, repartos, secados, gastos)
+    return detalles.flatMap { d ->
+        val ultimo = d.ultimoGastoId ?: return@flatMap emptyList()
+        val sub = subPorId[d.subloteId] ?: return@flatMap emptyList()
+        if (sub.pesoInicialKg <= 0) return@flatMap emptyList()
+        val proporcion = d.pesoKg / sub.pesoInicialKg
+        contribuciones[sub.id].orEmpty().filterKeys { it > ultimo }.mapNotNull { (gastoId, pesos) ->
+            val gasto = gastoPorId[gastoId] ?: return@mapNotNull null
+            AjusteGasto(milisAFecha(gasto.fecha), pesos * proporcion)
         }
-        t.also { memo[id] = it }
     }
-    return subPorId.keys.associateWith { total(it, emptySet()) }
 }
 
 /**
- * Merma de cada secado FINALIZADO, el día que terminó: kg enviados a secar − kg secos que resultaron
- * (los sublotes con ese secado_id). Nunca negativa. Los secados en curso o cancelados no tienen merma.
+ * Merma de cada secado FINALIZADO, el día que terminó: kg enviados a secar − kg secos que resultaron (los sublotes
+ * con ese secado_id). Nunca negativa. Los secados en curso o cancelados no tienen merma.
+ * - porcentaje = merma ÷ enviados × 100 (RN-G-25).
+ * - pesos = merma × costo por kg del café enviado (RN-G-26; con varios sublotes, su costo promedio por kg enviado).
+ *   Es un dato informativo: ese costo ya está en el costo del café seco y no se descuenta otra vez.
  */
 fun mermasRegistradas(finalizados: List<SecadoConEnviosFila>, sublotes: List<SubloteEntity>): List<MermaRegistrada> {
+    val subPorId = sublotes.associateBy { it.id }
     val secosPorSecado = sublotes.filter { it.secadoId != null }.groupBy { it.secadoId }
     return finalizados.mapNotNull { fila ->
         val fin = fila.secado.fechaFin ?: return@mapNotNull null
         val enviados = fila.envios.sumOf { it.pesoEnviadoKg }
         val secos = secosPorSecado[fila.secado.id].orEmpty().sumOf { it.pesoInicialKg }
-        MermaRegistrada(milisAFecha(fin), redondearKg((enviados - secos).coerceAtLeast(0.0)))
+        val merma = redondearKg((enviados - secos).coerceAtLeast(0.0))
+        val costoEnviado = fila.envios.sumOf { it.pesoEnviadoKg * (subPorId[it.subloteId]?.costoKg ?: 0L) }
+        val costoKg = if (enviados > 0) costoEnviado / enviados else 0.0
+        MermaRegistrada(
+            fecha = milisAFecha(fin),
+            kg = merma,
+            pesos = merma * costoKg,
+            porcentaje = if (enviados > 0) merma / enviados * 100 else 0.0,
+        )
     }
 }
 

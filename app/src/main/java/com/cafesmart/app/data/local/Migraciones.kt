@@ -67,5 +67,17 @@ val MIGRACION_4_5 = object : Migration(4, 5) {
     }
 }
 
-/** Todas las migraciones, en orden. 3 → 5 encadena las dos. */
-val MIGRACIONES: Array<Migration> = arrayOf(MIGRACION_3_4, MIGRACION_4_5)
+/**
+ * 5 → 6: costo histórico de cada venta (RN-G-29). Agrega tres columnas opcionales a venta_sublote; las ventas que ya
+ * existen quedan con NULL (no se inventa un costo que no se guardó). No toca ninguna otra tabla ni fila.
+ */
+val MIGRACION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `venta_sublote` ADD COLUMN `costo_kg_registrado` INTEGER")
+        db.execSQL("ALTER TABLE `venta_sublote` ADD COLUMN `gastos_registrados` INTEGER")
+        db.execSQL("ALTER TABLE `venta_sublote` ADD COLUMN `ultimo_gasto_id` INTEGER")
+    }
+}
+
+/** Todas las migraciones, en orden. 3 → 6 las encadena. */
+val MIGRACIONES: Array<Migration> = arrayOf(MIGRACION_3_4, MIGRACION_4_5, MIGRACION_5_6)

@@ -26,7 +26,7 @@ import androidx.room.RoomDatabase
         VentaEntity::class,
         VentaSubloteEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

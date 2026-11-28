@@ -16,10 +16,17 @@ enum class PeriodoFinanciero(val etiqueta: String) {
 }
 
 /**
- * Resumen de un periodo, en pesos enteros.
- * utilidad = ingresos - costo del café vendido - gastos asociados a lo vendido (RN-G-28; los gastos restan).
- * costoVenta = lo que costó el café vendido (su compra) más los gastos asociados (secado, transporte, generales).
- * comprasPesos y gastosPeriodo son aparte: todo lo comprado y todo lo gastado en el periodo, se haya vendido o no.
+ * Resumen de un periodo, en pesos enteros. RN-G-28: utilidad = ingresos − costo de compra del café vendido − gastos
+ * operativos. Cada gasto resta UNA sola vez, en uno de estos tres grupos:
+ * - [gastos]: los de los sublotes vendidos (RF-G-53: entran en el costo del sublote), los que les tocaron al vender.
+ *   Incluyen los del café verde que pasó por secado y los del propio secado.
+ * - [gastosGenerales]: los de la operación general del negocio (RF-G-53), en el periodo de su fecha. No se reparten
+ *   entre sublotes: los requerimientos no definen un método de reparto.
+ * - [ajustesGastos]: gastos de un sublote registrados DESPUÉS de vender parte de él: la parte de lo ya vendido se
+ *   reconoce en la fecha del gasto, sin cambiar la venta (RN-G-29 y RN-G-30).
+ * Los gastos de sublotes que todavía no se venden quedan en el costo del inventario hasta que se vendan.
+ * comprasPesos y gastosPeriodo son informativos (todo lo comprado y gastado en el periodo) y no restan otra vez.
+ * [mermaPesos] (RN-G-26) también es informativo: ese costo ya está dentro del costo del café seco vendido.
  */
 data class ResumenFinanciero(
     val ingresos: Long,
@@ -27,6 +34,11 @@ data class ResumenFinanciero(
     val gastos: Long,
     val utilidad: Long,
     val mermaKg: Double,
+    // Gastos generales del periodo y ajustes de gastos posteriores a una venta (ver arriba).
+    val gastosGenerales: Long = 0,
+    val ajustesGastos: Long = 0,
+    // Valor de la merma al costo de compra del café que se secó (RN-G-26). Informativo: no resta en la utilidad.
+    val mermaPesos: Long = 0,
     // Cuántas ventas hay en el periodo.
     val ventas: Int = 0,
     // Total pagado por las compras del periodo y cuántas fueron.
@@ -38,8 +50,8 @@ data class ResumenFinanciero(
     // desconocidos y se muestran "No disponible", nunca 0.
     val ventasDisponibles: Boolean = true,
 ) {
-    /** Costo de venta: el costo de comprar el café vendido más sus gastos asociados. */
-    val costoVenta: Long get() = costoCafe + gastos
+    /** Costo de venta: el costo de comprar el café vendido más todos los gastos que restan en la utilidad. */
+    val costoVenta: Long get() = costoCafe + gastos + gastosGenerales + ajustesGastos
 
     /** false cuando no hay ninguna venta, compra, gasto ni merma: todo vale 0 y se muestra el aviso vacío. */
     val hayDatos: Boolean get() = ventas > 0 || compras > 0 || gastosPeriodo > 0 || mermaKg > 0.0
@@ -95,10 +107,21 @@ data class GastoRegistrado(
     val detalle: String = "",
     // Categoría del gasto (Transporte, Cargue...): la usa la gráfica de distribución de gastos.
     val tipo: TipoGasto = TipoGasto.OTROS,
+    // true = gasto de la operación general del negocio (no de un sublote ni de un secado): resta en su periodo.
+    val general: Boolean = false,
 )
 
-/** Café perdido al secar: [kg] de merma de un secado terminado el día [fecha]. */
-data class MermaRegistrada(val fecha: Fecha, val kg: Double)
+/**
+ * Gasto de un sublote registrado después de vender parte de él: la parte que les toca a los kg ya vendidos
+ * ([montoPesos]) se reconoce el día del gasto ([fecha]), sin modificar la venta.
+ */
+data class AjusteGasto(val fecha: Fecha, val montoPesos: Double)
+
+/**
+ * Café perdido al secar: [kg] de merma de un secado terminado el día [fecha], [porcentaje] sobre lo enviado y su
+ * valor al costo de compra del café enviado ([pesos], RN-G-26).
+ */
+data class MermaRegistrada(val fecha: Fecha, val kg: Double, val pesos: Double = 0.0, val porcentaje: Double = 0.0)
 
 /** Resumen de las ventas dadas en el periodo. Cada venta se calcula con calcularUtilidad y se suman. */
 fun resumirVentas(ventas: List<VentaRegistrada>, periodo: PeriodoFinanciero, hoy: Fecha): ResumenFinanciero {
@@ -124,10 +147,19 @@ fun resumirPeriodo(
     compras: List<CompraRegistrada> = emptyList(),
     gastos: List<GastoRegistrado> = emptyList(),
     mermas: List<MermaRegistrada> = emptyList(),
+    ajustes: List<AjusteGasto> = emptyList(),
 ): ResumenFinanciero {
     val comprasEnPeriodo = compras.filter { enElPeriodo(it.fecha, periodo, hoy) }
-    return resumirVentas(ventas, periodo, hoy).copy(
-        mermaKg = mermas.filter { enElPeriodo(it.fecha, periodo, hoy) }.sumOf { it.kg },
+    val mermasEnPeriodo = mermas.filter { enElPeriodo(it.fecha, periodo, hoy) }
+    val generales = gastos.filter { it.general && enElPeriodo(it.fecha, periodo, hoy) }.sumOf { it.montoPesos }
+    val ajustesEnPeriodo = Math.round(ajustes.filter { enElPeriodo(it.fecha, periodo, hoy) }.sumOf { it.montoPesos })
+    val deVentas = resumirVentas(ventas, periodo, hoy)
+    return deVentas.copy(
+        utilidad = deVentas.utilidad - generales - ajustesEnPeriodo,
+        gastosGenerales = generales,
+        ajustesGastos = ajustesEnPeriodo,
+        mermaKg = mermasEnPeriodo.sumOf { it.kg },
+        mermaPesos = Math.round(mermasEnPeriodo.sumOf { it.pesos }),
         comprasPesos = comprasEnPeriodo.sumOf { it.totalPesos },
         compras = comprasEnPeriodo.size,
         gastosPeriodo = gastos.filter { enElPeriodo(it.fecha, periodo, hoy) }.sumOf { it.montoPesos },
@@ -172,6 +204,7 @@ interface OrigenFinanciero {
     suspend fun compras(): List<CompraRegistrada> = emptyList()
     suspend fun gastos(): List<GastoRegistrado> = emptyList()
     suspend fun mermas(): List<MermaRegistrada> = emptyList()
+    suspend fun ajustes(): List<AjusteGasto> = emptyList()
 }
 
 /** Todavía no hay nada guardado: no se inventa ningún dato. */
@@ -183,7 +216,7 @@ class FinanzasLocal(
     private val hoy: () -> Fecha,
 ) : FinanzasRepository {
     override suspend fun resumen(periodo: PeriodoFinanciero): ResumenFinanciero =
-        resumirPeriodo(periodo, hoy(), origen.ventas(), origen.compras(), origen.gastos(), origen.mermas())
+        resumirPeriodo(periodo, hoy(), origen.ventas(), origen.compras(), origen.gastos(), origen.mermas(), origen.ajustes())
             .copy(ventasDisponibles = origen.ventasConectadas)
 
     override suspend fun movimientos(): List<MovimientoFinanciero> =

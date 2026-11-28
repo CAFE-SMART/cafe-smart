@@ -1,6 +1,9 @@
 package com.cafesmart.app.data.sale
 
 import android.content.Context
+import com.cafesmart.app.data.finanzas.RegistroHistorico
+import com.cafesmart.app.data.finanzas.contribucionesDeGastos
+import com.cafesmart.app.data.finanzas.registroHistorico
 import android.database.sqlite.SQLiteConstraintException
 import com.cafesmart.app.data.local.AppDatabase
 import com.cafesmart.app.data.local.ClienteDao
@@ -66,6 +69,7 @@ interface VentaRepository {
                 ventaDao = base.ventaDao(),
                 subloteDao = base.subloteDao(),
                 transaccion = TransaccionRoom(base),
+                costoHistorico = costoHistoricoRoom(base),
             )
         }
     }
@@ -76,6 +80,9 @@ class RoomVentaRepository(
     private val ventaDao: VentaDao,
     private val subloteDao: SubloteDao,
     private val transaccion: Transaccion,
+    // Costo y gastos de vender kg de un sublote en este momento (RN-G-29). Sin él (pruebas con DAOs falsos) no se
+    // guarda registro histórico y la venta se calcula como en las versiones anteriores.
+    private val costoHistorico: suspend (subloteId: Long, kg: Double) -> RegistroHistorico? = { _, _ -> null },
 ) : VentaRepository {
 
     override suspend fun listarClientes(): List<Cliente> =
@@ -134,7 +141,16 @@ class RoomVentaRepository(
                 ),
             )
             for (item in items) {
-                ventaDao.insertarDetalle(VentaSubloteEntity(ventaId, item.subloteId, item.pesoKg, item.precioKg))
+                // Costo histórico (RN-G-29): costo y gastos de estos kg en este momento; null si no hay cómo calcularlo.
+                val historico = costoHistorico(item.subloteId, item.pesoKg)
+                ventaDao.insertarDetalle(
+                    VentaSubloteEntity(
+                        ventaId, item.subloteId, item.pesoKg, item.precioKg,
+                        costoKgRegistrado = historico?.costoKg,
+                        gastosRegistrados = historico?.gastosPesos,
+                        ultimoGastoId = historico?.ultimoGastoId,
+                    )
+                )
                 // 0 filas cambiadas = no alcanzaba el café: se lanza para que Room deshaga toda la venta.
                 if (subloteDao.descontar(item.subloteId, item.pesoKg) == 0) {
                     throw SinCafeSuficienteException(item.subloteId)
@@ -160,3 +176,19 @@ private fun Cliente.aEntidad() = ClienteEntity(
     tipoDocumento = tipoDocumento.name,
     telefono = telefono,
 )
+
+/**
+ * Costo histórico sobre Room: el costo por kg del sublote y sus gastos (directos, del verde que se secó y del secado)
+ * que ya están registrados, en proporción a los kg vendidos. Se llama dentro de la transacción de la venta.
+ */
+fun costoHistoricoRoom(base: AppDatabase): suspend (Long, Double) -> RegistroHistorico? = { subloteId, kg ->
+    val sublotes = base.subloteDao().listar()
+    val sublote = sublotes.firstOrNull { it.id == subloteId }
+    if (sublote == null) null else {
+        val gastos = base.gastoDao().listarGastos()
+        val contribuciones = contribucionesDeGastos(
+            sublotes, base.gastoDao().todosLosRepartos(), base.secadoDao().listarFinalizados(), gastos,
+        )
+        registroHistorico(sublote, kg, contribuciones, gastos.maxOfOrNull { it.id } ?: 0L)
+    }
+}
