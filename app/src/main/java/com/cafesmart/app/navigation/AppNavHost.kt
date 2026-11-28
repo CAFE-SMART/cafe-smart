@@ -1058,15 +1058,28 @@ private const val AVISO_CAPACIDAD_GUARDADA = "Capacidad de bodega guardada"
 private fun rememberSaleViewModel(navController: NavHostController, entrada: NavBackStackEntry): SaleViewModel {
     val entradaPaso1 = remember(entrada) { navController.getBackStackEntry(Routes.SALE_STEP1) }
     val contexto = LocalContext.current
-    // El ViewModel ya existe (lo creo el paso 1); la fabrica solo se usa si la entrada se restaura sin el.
-    val viewModel: SaleViewModel =
-        viewModel(entradaPaso1) { SaleViewModel(VentaRepository.de(contexto), InventoryRepository.de(contexto)) }
+    // El ViewModel ya existe (lo creo el paso 1); la fabrica solo se usa si Android cerro el proceso y la pila se
+    // restaura directamente en el paso 2 o 3. Lleva el MISMO borrador por cuenta que el paso 1: sin él, la venta
+    // quedaba vacía y el borrador viejo seguía guardado con otro identificador de operación.
+    val viewModel: SaleViewModel = viewModel(entradaPaso1) {
+        SaleViewModel(
+            VentaRepository.de(contexto), InventoryRepository.de(contexto),
+            BorradorDeOperacion(
+                AlmacenBorradoresPreferencias(contexto),
+                claveBorrador(TipoOperacion.VENTA, FirebaseSessionGateway.usuarioActual()?.uid, CuentaLocal.demo),
+                createSavedStateHandle(),
+            ),
+        )
+    }
     // Si el ViewModel se creo al restaurar el paso 2 o 3 (sin pasar por el paso 1) no tendria clientes ni inventario.
     // Las dos llamadas son seguras si ya estaban hechas: observarInventario no lee dos veces y cargarClientes solo recarga.
     LaunchedEffect(viewModel) {
         viewModel.cargarClientes()
         viewModel.observarInventario()
     }
+    // La pila restaurada ya está en el paso recuperado: el paso 1 no debe volver a abrirlo al regresar a él.
+    val irAPaso = viewModel.uiState.collectAsState().value.irAPaso
+    LaunchedEffect(irAPaso) { if (irAPaso != null) viewModel.pasoRecuperadoAbierto() }
     return viewModel
 }
 
