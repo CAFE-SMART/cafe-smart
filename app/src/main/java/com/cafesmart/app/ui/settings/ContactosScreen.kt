@@ -28,13 +28,13 @@ import com.cafesmart.app.ui.components.AppBottomSheet
 import com.cafesmart.app.ui.components.DialogoCafeSmart
 import com.cafesmart.app.ui.components.EstiloAccion
 import com.cafesmart.app.ui.components.AppIcons
+import com.cafesmart.app.ui.components.AvisoSuperior
 import com.cafesmart.app.ui.components.AppTextField
 import com.cafesmart.app.ui.components.EncabezadoPantalla
 import com.cafesmart.app.ui.components.PieDeAccion
 import com.cafesmart.app.ui.screens.purchase.NewProducerForm
 import com.cafesmart.app.ui.theme.*
 import com.cafesmart.app.viewmodel.contactos.ContactosUiState
-import com.cafesmart.app.viewmodel.contactos.ERROR_ELIMINAR_CONTACTO
 import com.cafesmart.app.viewmodel.contactos.ContactosViewModel
 import com.cafesmart.app.viewmodel.contactos.TipoContacto
 
@@ -46,6 +46,8 @@ fun ContactosScreen(estado: ContactosUiState, vm: ContactosViewModel, onBack: ()
     val singular = if (esCliente) "cliente" else "productor"
     // imePadding: con el teclado abierto (al buscar) la lista se acorta por encima de él y los resultados se pueden
     // ver y desplazar; sin esto quedaban tapados por el teclado.
+    val hojaAbierta = estado.enEdicion != null || estado.creando
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(SurfaceScreen).imePadding()) {
         EncabezadoPantalla(titulo = "Clientes y productores", onBack = onBack)
         Column(
@@ -110,6 +112,9 @@ fun ContactosScreen(estado: ContactosUiState, vm: ContactosViewModel, onBack: ()
             PieDeAccion("Agregar $singular", botonActivo = true, onBoton = vm::agregarProductor)
         }
     }
+    // Éxito: se ve aquí, en la lista, después de cerrar la hoja.
+    if (!hojaAbierta) AvisoSuperior(aviso = estado.aviso, onOculto = vm::ocultarAviso, modifier = Modifier.align(Alignment.TopCenter))
+    }
     if (estado.enEdicion != null || estado.creando) {
         var confirmarDescarte by rememberSaveable { mutableStateOf(false) }
         val original = estado.enEdicion?.let {
@@ -134,7 +139,11 @@ fun ContactosScreen(estado: ContactosUiState, vm: ContactosViewModel, onBack: ()
             },
         ) {
             Column {
-                estado.error?.let { Text(it, color = ErrorText, modifier = Modifier.padding(horizontal = Spacing.s20)) }
+                // Error al guardar o eliminar: dentro de la hoja, sin cerrarla, para reintentar con los datos escritos.
+                if (estado.aviso != null) AvisoSuperior(
+                    aviso = estado.aviso, onOculto = vm::ocultarAviso, bajoBarraDeEstado = false,
+                    modifier = Modifier.padding(horizontal = Spacing.s20),
+                )
                 NewProducerForm(
                     titulo = if (estado.creando) "Agregar $singular" else "Modificar $singular",
                     esEmpresa = estado.datos.tipo == TipoDocumento.NIT,
@@ -186,7 +195,7 @@ fun ContactosScreen(estado: ContactosUiState, vm: ContactosViewModel, onBack: ()
     }
     estado.avisoEliminar?.let { aviso ->
         DialogoCafeSmart(
-            titulo = if (aviso == ERROR_ELIMINAR_CONTACTO) "No se pudo eliminar" else "No se puede eliminar",
+            titulo = "No se puede eliminar",
             mensaje = aviso,
             onDismiss = vm::ocultarAvisoEliminar,
             confirmar = AccionDialogo("Entendido", EstiloAccion.PRINCIPAL, vm::ocultarAvisoEliminar, tag = "contacto_entendido"),

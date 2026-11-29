@@ -11,6 +11,8 @@ import com.cafesmart.app.data.purchase.ResultadoEliminacion
 import com.cafesmart.app.data.purchase.ResultadoProductor
 import com.cafesmart.app.data.sale.ResultadoCliente
 import com.cafesmart.app.data.sale.VentaRepository
+import com.cafesmart.app.ui.components.AvisoUi
+import com.cafesmart.app.ui.components.TipoAviso
 import com.cafesmart.app.viewmodel.purchase.conDocumento
 import com.cafesmart.app.viewmodel.purchase.conNombre
 import com.cafesmart.app.viewmodel.purchase.conTelefono
@@ -38,9 +40,36 @@ import java.text.Normalizer
 enum class TipoContacto(val etiqueta: String) { PRODUCTORES("Productores"), CLIENTES("Clientes") }
 
 const val ERROR_CARGAR_CONTACTOS = "No se pudieron cargar los contactos. Inténtalo de nuevo."
-const val ERROR_GUARDAR_CONTACTO = "No se pudo guardar el contacto. Inténtalo de nuevo."
+
+/** Qué se hizo con un contacto: decide el texto del aviso verde o rojo. */
+enum class OperacionContacto { CREAR, ACTUALIZAR, ELIMINAR }
+
+/**
+ * Aviso de Contactos: «Cliente creado correctamente», «No se pudo actualizar el productor. Inténtalo nuevamente»...
+ * El de éxito solo se arma cuando Room ya confirmó la operación.
+ */
+fun avisoContacto(operacion: OperacionContacto, esCliente: Boolean, exito: Boolean): AvisoUi {
+    val quien = if (esCliente) "cliente" else "productor"
+    val Quien = quien.replaceFirstChar { it.uppercase() }
+    return if (exito) {
+        val hecho = when (operacion) {
+            OperacionContacto.CREAR -> "creado"
+            OperacionContacto.ACTUALIZAR -> "actualizado"
+            OperacionContacto.ELIMINAR -> "eliminado"
+        }
+        AvisoUi("$Quien $hecho correctamente", TipoAviso.EXITO)
+    } else {
+        AvisoUi(
+            when (operacion) {
+                OperacionContacto.CREAR -> "No se pudo crear el $quien. Inténtalo nuevamente"
+                OperacionContacto.ACTUALIZAR -> "No se pudo actualizar el $quien. Inténtalo nuevamente"
+                OperacionContacto.ELIMINAR -> "No se pudo eliminar el $quien"
+            },
+            TipoAviso.ERROR,
+        )
+    }
+}
 const val MENSAJE_DOCUMENTO_REPETIDO = "Este documento ya está registrado. Verifica en tu lista."
-const val ERROR_ELIMINAR_CONTACTO = "No se pudo eliminar el contacto. Inténtalo de nuevo."
 
 /**
  * Por qué no se elimina un contacto con historial, con la cantidad real y en singular o plural. Las compras y ventas
@@ -117,8 +146,11 @@ data class ContactosUiState(
     // Contacto que espera confirmación para eliminarse (diálogo Cancelar / Eliminar). null = sin diálogo.
     val porEliminar: Productor? = null,
     val eliminando: Boolean = false,
-    // Aviso cuando no se pudo eliminar (tiene operaciones o falló la base). null = sin aviso.
+    // Diálogo cuando no se puede eliminar porque tiene compras o ventas. null = sin diálogo.
     val avisoEliminar: String? = null,
+    // Aviso verde o rojo arriba (creado, actualizado, eliminado o el error). Se borra al terminar de mostrarse,
+    // así no se repite al girar el teléfono ni al volver a la pantalla. null = sin aviso.
+    val aviso: AvisoUi? = null,
 ) {
     /** Contactos de la pestaña elegida (productores o clientes). */
     val delTipo: List<Productor> get() = if (tipo == TipoContacto.PRODUCTORES) productores else clientes
@@ -189,6 +221,9 @@ class ContactosViewModel(
     fun cancelarEliminar() = _estado.update { if (it.eliminando) it else it.copy(porEliminar = null) }
     fun ocultarAvisoEliminar() = _estado.update { it.copy(avisoEliminar = null) }
 
+    /** El aviso ya se mostró: se borra para que no vuelva a salir. */
+    fun ocultarAviso() = _estado.update { it.copy(aviso = null) }
+
     /** Elimina el contacto confirmado. Si tiene compras o ventas no se borra y se explica por qué. */
     fun confirmarEliminar() {
         val estado = _estado.value
@@ -206,6 +241,7 @@ class ContactosViewModel(
                             productores = if (esCliente) s.productores else s.productores.filter { it.id != contacto.id },
                             clientes = if (esCliente) s.clientes.filter { it.id != contacto.id } else s.clientes,
                             porEliminar = null, eliminando = false, enEdicion = null, creando = false,
+                            aviso = avisoContacto(OperacionContacto.ELIMINAR, esCliente, exito = true),
                         )
                         is ResultadoEliminacion.ConOperaciones -> s.copy(
                             porEliminar = null, eliminando = false,
@@ -216,7 +252,9 @@ class ContactosViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _estado.update { it.copy(porEliminar = null, eliminando = false, avisoEliminar = ERROR_ELIMINAR_CONTACTO) }
+                _estado.update {
+                    it.copy(porEliminar = null, eliminando = false, aviso = avisoContacto(OperacionContacto.ELIMINAR, esCliente, exito = false))
+                }
             }
         }
     }
@@ -237,7 +275,8 @@ class ContactosViewModel(
             tipoDocumento = estado.datos.tipo,
             telefono = estado.datos.telefono,
         ) ?: crearProductor(estado.datos)
-        _estado.update { it.copy(guardando = true, error = null) }
+        val operacion = if (original == null) OperacionContacto.CREAR else OperacionContacto.ACTUALIZAR
+        _estado.update { it.copy(guardando = true, error = null, aviso = null) }
         viewModelScope.launch {
             try {
                 val guardado: Productor? = if (esCliente) {
@@ -262,12 +301,14 @@ class ContactosViewModel(
                         productores = if (esCliente) s.productores else if (original == null) s.productores + guardado else s.productores.conGuardado(),
                         clientes = if (esCliente) s.clientes.conGuardado() else s.clientes,
                         enEdicion = null, creando = false, guardando = false, errores = ErroresContacto(),
+                        aviso = avisoContacto(operacion, esCliente, exito = true),
                     )
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _estado.update { it.copy(guardando = false, error = ERROR_GUARDAR_CONTACTO) }
+                // Los datos escritos se conservan y el formulario sigue abierto para reintentar.
+                _estado.update { it.copy(guardando = false, aviso = avisoContacto(operacion, esCliente, exito = false)) }
             }
         }
     }

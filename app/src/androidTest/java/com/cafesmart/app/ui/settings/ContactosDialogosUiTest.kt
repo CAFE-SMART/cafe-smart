@@ -37,6 +37,7 @@ import org.junit.Test
 // nodo no prueba que se lea (antes el fondo era el lila de Material y había botones claros sobre fondo claro).
 
 private class Productores(private val compras: Map<Long, Int>) : PurchaseRepository {
+    var fallarAlGuardar = false
     var datos = listOf(
         Productor(id = 1, nombre = "Ana Pérez", documento = "1234567"),
         Productor(id = 2, nombre = "Luis Rojas", documento = "9876543"),
@@ -44,7 +45,11 @@ private class Productores(private val compras: Map<Long, Int>) : PurchaseReposit
     )
     override suspend fun listarProductores() = datos
     override suspend fun guardarProductor(productor: Productor): ResultadoProductor = ResultadoProductor.Guardado(productor)
-    override suspend fun actualizarProductor(productor: Productor): ResultadoProductor = ResultadoProductor.Guardado(productor)
+    override suspend fun actualizarProductor(productor: Productor): ResultadoProductor {
+        if (fallarAlGuardar) throw IllegalStateException("fallo simulado")
+        datos = datos.map { if (it.id == productor.id) productor else it }
+        return ResultadoProductor.Guardado(productor)
+    }
     override suspend fun registrarCompra(productorId: Long?, fecha: Fecha, cafes: List<CafeValidado>): Long = error("No se usa")
     override suspend fun eliminarProductor(id: Long): ResultadoEliminacion {
         val n = compras[id] ?: 0
@@ -253,5 +258,35 @@ class ContactosDialogosUiTest {
         compose.onNodeWithText("Agregar cliente").performClick()
         compose.onNodeWithText("Guardar cliente").performScrollTo().performClick()
         compose.onNodeWithText("Ingresa el nombre del cliente.").assertExists()
+    }
+
+    // CON-M15: el aviso verde se ve en la lista después de cerrar la hoja, con el contacto ya actualizado.
+    @Test fun actualizarMuestraElAvisoEnLaListaTrasCerrarLaHoja() {
+        val repo = Productores(emptyMap())
+        val vm = ContactosViewModel(repo)
+        abrir(vm)
+        editar("Luis Rojas")
+        compose.onNode(hasSetTextAction() and hasText("Luis Rojas")).performTextReplacement("Luis Rojas Gil")
+        compose.onNodeWithText("Guardar productor").performScrollTo().performClick()
+        compose.waitUntil(5_000) { vm.estado.value.aviso != null }
+        compose.onNodeWithContentDescription("Cerrar").assertDoesNotExist()
+        compose.onNodeWithText("Productor actualizado correctamente").assertIsDisplayed()
+        compose.onNodeWithText("Luis Rojas Gil").assertIsDisplayed()
+        assertEquals("Luis Rojas Gil", repo.datos.first { it.id == 2L }.nombre)
+    }
+
+    // CON-M08 y CON-M14: el error sale dentro de la hoja (sin cerrarla) y se lee con letra 1,5.
+    @Test fun errorAlActualizarSeVeEnLaHojaYConservaLosDatos() {
+        val repo = Productores(emptyMap()).apply { fallarAlGuardar = true }
+        val vm = ContactosViewModel(repo)
+        abrir(vm, escala = 1.5f)
+        editar("Luis Rojas")
+        compose.onNode(hasSetTextAction() and hasText("Luis Rojas")).performTextReplacement("Luis Rojas Gil")
+        compose.onNodeWithText("Guardar productor").performScrollTo().performClick()
+        compose.waitUntil(5_000) { vm.estado.value.aviso != null }
+        compose.onNodeWithText("No se pudo actualizar el productor. Inténtalo nuevamente").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Cerrar").assertExists()
+        compose.onNode(hasSetTextAction() and hasText("Luis Rojas Gil")).assertExists()
+        assertEquals("Luis Rojas", repo.datos.first { it.id == 2L }.nombre)
     }
 }

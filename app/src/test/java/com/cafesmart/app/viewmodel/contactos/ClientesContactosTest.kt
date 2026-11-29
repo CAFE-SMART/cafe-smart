@@ -76,7 +76,8 @@ class ClientesContactosTest {
         vm.cambiarNombre("Trilladora del Norte")
         ventas.fallarAlGuardarCliente = true
         vm.guardar()
-        assertNotNull(vm.estado.value.error)
+        assertEquals("No se pudo actualizar el cliente. Inténtalo nuevamente", vm.estado.value.aviso?.mensaje)
+        assertEquals(com.cafesmart.app.ui.components.TipoAviso.ERROR, vm.estado.value.aviso?.tipo)
         assertEquals("Trilladora del Norte", vm.estado.value.datos.nombre)                   // CON-16: la edición sigue abierta
         assertNotNull(vm.estado.value.enEdicion)
         vm.cancelarEdicion()                                                                  // CON-17

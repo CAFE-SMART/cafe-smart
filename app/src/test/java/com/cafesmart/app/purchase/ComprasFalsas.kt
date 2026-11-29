@@ -36,6 +36,7 @@ class RepositorioDeComprasFalso(productores: List<Productor> = emptyList()) : Pu
     // true = leer, guardar o modificar productores falla.
     var fallarAlListar = false
     var fallarAlGuardarProductor = false
+    var fallarAlEliminar = false
 
     // Si se da, cada compra guardada suma sus kilos a la bodega, como pasaria con los sublotes en Room.
     var bodega: OcupacionFalsa? = null
@@ -54,6 +55,7 @@ class RepositorioDeComprasFalso(productores: List<Productor> = emptyList()) : Pu
     }
 
     override suspend fun eliminarProductor(id: Long): com.cafesmart.app.data.purchase.ResultadoEliminacion {
+        if (fallarAlEliminar) throw IllegalStateException("fallo simulado al eliminar el productor")
         val n = compras.count { it.productorId == id }
         if (n > 0) return com.cafesmart.app.data.purchase.ResultadoEliminacion.ConOperaciones(n)
         productores.removeAll { it.id == id }
