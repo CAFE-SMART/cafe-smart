@@ -152,7 +152,12 @@ data class ContactosUiState(
     // Aviso verde o rojo arriba (creado, actualizado, eliminado o el error). Se borra al terminar de mostrarse,
     // así no se repite al girar el teléfono ni al volver a la pantalla. null = sin aviso.
     val aviso: AvisoUi? = null,
+    // Pestaña pedida con el formulario abierto y cambios sin guardar: espera «¿Descartar cambios?». null = nada pendiente.
+    val cambioDeTipoPendiente: TipoContacto? = null,
 ) {
+    /** Formulario abierto con datos distintos de los originales (los que se perderían al cerrarlo). */
+    val hayCambiosSinGuardar: Boolean get() = BorradorContacto.de(this) != null
+
     /** Contactos de la pestaña elegida (productores o clientes). */
     val delTipo: List<Productor> get() = if (tipo == TipoContacto.PRODUCTORES) productores else clientes
 
@@ -192,19 +197,24 @@ class ContactosViewModel(
      */
     private fun recuperarBorrador() {
         if (!revisarBorrador) return
+        val b = decodificarBorradorContacto(borrador?.leer())
+        // Un borrador de cliente sin clientes disponibles se deja como está (no se borra en silencio).
+        if (b != null && b.tipo == TipoContacto.CLIENTES && !_estado.value.clientesDisponibles) return
         revisarBorrador = false
-        val b = decodificarBorradorContacto(borrador?.leer()) ?: return
+        if (b == null) return
         _estado.update { s ->
-            if (b.tipo == TipoContacto.CLIENTES && !s.clientesDisponibles) return@update s
             val lista = if (b.tipo == TipoContacto.CLIENTES) s.clientes else s.productores
             val original = b.id?.let { id -> lista.firstOrNull { it.id == id } }
             if (b.id != null && original == null) {
                 s.copy(aviso = AvisoUi(avisoContactoYaNoExiste(b.tipo), TipoAviso.ERROR))
             } else {
+                // Si el contacto cambió después de empezar a modificarlo, se recupera lo escrito pero se avisa en rojo.
+                val cambioAntes = original != null && b.base != null && original.datosDeContacto() != b.base
                 s.copy(
                     tipo = b.tipo, enEdicion = original, creando = original == null, datos = b.datos,
-                    errores = ErroresContacto(), error = null,
-                    aviso = AvisoUi(avisoContactoRecuperado(b.tipo), TipoAviso.EXITO),
+                    errores = ErroresContacto(), error = null, cambioDeTipoPendiente = null,
+                    aviso = if (cambioAntes) AvisoUi(avisoContactoCambioAntes(b.tipo), TipoAviso.ERROR)
+                    else AvisoUi(avisoContactoRecuperado(b.tipo), TipoAviso.EXITO),
                 )
             }
         }
@@ -227,11 +237,27 @@ class ContactosViewModel(
         }
     }
 
-    // Al cambiar de pestaña se cierra cualquier edición y se recargan las listas (un cliente pudo registrarse en Ventas).
+    // Al cambiar de pestaña se cierra la edición y se recargan las listas (un cliente pudo registrarse en Ventas).
+    // Con cambios sin guardar no se cierra nada: se pide «¿Descartar cambios?» y la pestaña espera la respuesta.
     fun elegirTipo(tipo: TipoContacto) {
-        if (_estado.value.tipo == tipo) return
-        _estado.update { it.copy(tipo = tipo, enEdicion = null, creando = false, errores = ErroresContacto()) }
+        val e = _estado.value
+        if (e.tipo == tipo || e.guardando || e.eliminando) return
+        if (e.hayCambiosSinGuardar) {
+            _estado.update { it.copy(cambioDeTipoPendiente = tipo) }
+            return
+        }
+        _estado.update { it.copy(tipo = tipo, enEdicion = null, creando = false, errores = ErroresContacto(), cambioDeTipoPendiente = null) }
         cargar()
+    }
+
+    /** «Seguir editando» tras pedir otra pestaña: todo queda igual (pestaña, formulario y borrador). */
+    fun seguirEditando() = _estado.update { it.copy(cambioDeTipoPendiente = null) }
+
+    /** «Descartar» tras pedir otra pestaña: cierra el formulario (borra su borrador) y cambia a la pestaña pedida. */
+    fun descartarYCambiarDeTipo() {
+        val destino = _estado.value.cambioDeTipoPendiente ?: return
+        cancelarEdicion()
+        elegirTipo(destino)
     }
     fun buscar(texto: String) = _estado.update { it.copy(busqueda = texto) }
 
@@ -253,7 +279,9 @@ class ContactosViewModel(
     fun cambiarDocumento(texto: String) = _estado.update { it.copy(datos = it.datos.conDocumento(texto)) }
     fun cambiarNombre(texto: String) = _estado.update { it.copy(datos = it.datos.conNombre(texto)) }
     fun cambiarTelefono(texto: String) = _estado.update { it.copy(datos = it.datos.conTelefono(texto)) }
-    fun cancelarEdicion() = _estado.update { it.copy(enEdicion = null, creando = false, errores = ErroresContacto()) }
+    fun cancelarEdicion() = _estado.update {
+        it.copy(enEdicion = null, creando = false, errores = ErroresContacto(), cambioDeTipoPendiente = null)
+    }
 
     /** Pide confirmar la eliminación del contacto que se está modificando. No borra nada todavía. */
     fun pedirEliminar() = _estado.update { if (it.enEdicion == null || it.guardando) it else it.copy(porEliminar = it.enEdicion) }
@@ -318,6 +346,21 @@ class ContactosViewModel(
         _estado.update { it.copy(guardando = true, error = null, aviso = null) }
         viewModelScope.launch {
             try {
+                // Una modificación se guarda solo si el contacto sigue como estaba al abrirlo: si cambió o se eliminó
+                // mientras tanto, no se pisa; se muestra el actual con lo escrito para revisarlo (el borrador sigue).
+                if (original != null) {
+                    val actual = (if (esCliente) requireNotNull(clientesRepo).listarClientes().map { it.comoContacto() }
+                    else repositorio.listarProductores()).firstOrNull { it.id == original.id }
+                    if (actual == null || actual.datosDeContacto() != original.datosDeContacto()) {
+                        _estado.update {
+                            it.copy(
+                                guardando = false, enEdicion = actual ?: original,
+                                aviso = AvisoUi(avisoContactoCambioAlGuardar(it.tipo, eliminado = actual == null), TipoAviso.ERROR),
+                            )
+                        }
+                        return@launch
+                    }
+                }
                 val guardado: Productor? = if (esCliente) {
                     val repo = requireNotNull(clientesRepo)
                     val c = editado.comoCliente()

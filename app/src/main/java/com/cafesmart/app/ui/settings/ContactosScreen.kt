@@ -166,14 +166,18 @@ fun ContactosScreen(estado: ContactosUiState, vm: ContactosViewModel, onBack: ()
                 )
             }
         }
-        if (confirmarDescarte) {
+        // El mismo diálogo al cerrar la hoja o al pedir la otra pestaña con cambios sin guardar.
+        val cambioDeTipo = estado.cambioDeTipoPendiente != null
+        if (confirmarDescarte || cambioDeTipo) {
+            val seguir = { confirmarDescarte = false; vm.seguirEditando() }
             DialogoCafeSmart(
                 titulo = "¿Descartar cambios?",
                 mensaje = "Perderás los cambios que no hayas guardado.",
-                onDismiss = { confirmarDescarte = false },
-                confirmar = AccionDialogo("Seguir editando", EstiloAccion.PRINCIPAL, { confirmarDescarte = false }, tag = "contacto_seguir_editando"),
+                onDismiss = seguir,
+                confirmar = AccionDialogo("Seguir editando", EstiloAccion.PRINCIPAL, seguir, tag = "contacto_seguir_editando"),
                 descartar = AccionDialogo(
-                    "Descartar", EstiloAccion.DESTRUCTIVA_TEXTO, { confirmarDescarte = false; vm.cancelarEdicion() },
+                    "Descartar", EstiloAccion.DESTRUCTIVA_TEXTO,
+                    { confirmarDescarte = false; if (cambioDeTipo) vm.descartarYCambiarDeTipo() else vm.cancelarEdicion() },
                     tag = "contacto_descartar",
                 ),
             )

@@ -303,4 +303,28 @@ class ContactosDialogosUiTest {
         org.junit.Assert.assertTrue("Descartar debe ir a la izquierda", d.right <= s.left)
         accionesLegibles("contacto_seguir_editando", "contacto_descartar")
     }
+
+    // Pedir la otra pestaña con cambios sin guardar muestra «¿Descartar cambios?»: Seguir editando conserva todo y
+    // Descartar cierra la hoja y cambia de pestaña. (Con la hoja abierta las pestañas quedan detrás del velo; la
+    // petición se hace al ViewModel, que es quien decide.)
+    @Test fun pedirOtraPestanaConCambiosPreguntaAntesDeDescartar() {
+        val vm = ContactosViewModel(Productores(emptyMap()), Clientes(emptyMap()))
+        abrir(vm, escala = 1.1f, ancho = 375)
+        editar("Luis Rojas")
+        compose.onNode(hasSetTextAction() and hasText("Luis Rojas")).performTextReplacement("Luis Cambiado")
+        compose.runOnIdle { vm.elegirTipo(TipoContacto.CLIENTES) }
+        compose.onNodeWithText("¿Descartar cambios?").assertIsDisplayed()
+        compose.onNodeWithTag("contacto_seguir_editando").performClick()
+        compose.onNode(hasSetTextAction() and hasText("Luis Cambiado")).assertExists()
+        compose.runOnIdle { assertEquals(TipoContacto.PRODUCTORES, vm.estado.value.tipo) }
+
+        compose.runOnIdle { vm.elegirTipo(TipoContacto.CLIENTES) }
+        compose.onNodeWithTag("contacto_descartar").performClick()
+        compose.waitForIdle()
+        compose.runOnIdle {
+            assertEquals(TipoContacto.CLIENTES, vm.estado.value.tipo)
+            assertTrue(vm.estado.value.enEdicion == null && !vm.estado.value.creando)
+        }
+        compose.onNodeWithText("¿Descartar cambios?").assertDoesNotExist()
+    }
 }
