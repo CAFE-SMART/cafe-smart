@@ -12,7 +12,12 @@
           "package_name": "com.cafesmart.app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "YOUR_WEB_CLIENT_ID",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "YOUR_API_KEY"

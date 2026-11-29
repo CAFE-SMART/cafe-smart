@@ -30,6 +30,7 @@ class LoginMainRegressionTest {
             return AuthResult.Success
         }
         override suspend fun register(email: String, password: String, displayName: String): AuthResult = error("Sin registro en esta prueba")
+        override suspend fun signInWithGoogle(idToken: String): AuthResult = error("Sin Google en esta prueba")
         override suspend fun sendPasswordReset(email: String): AuthResult = error("Sin envío en esta prueba")
         override fun signOut() = Unit
     }

@@ -2,6 +2,11 @@ package com.cafesmart.app.navigation
 
 import androidx.compose.runtime.saveable.rememberSaveable
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import com.cafesmart.app.R
+import com.cafesmart.app.data.auth.AuthError
+import com.cafesmart.app.data.auth.ProveedorTokenGoogleCredentialManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -133,6 +138,19 @@ fun AppNavHost(
     var registrationSuccess by remember { mutableStateOf<RegistrationData?>(null) }
     var pendingRegistration by remember { mutableStateOf<RegistrationData?>(null) }
     var simulateErrorNext by remember { mutableStateOf(SIMULAR_ERROR_REGISTRO) }
+
+    // "Continuar con Google" (login y registro): abre el selector de cuentas y entra con Firebase. El resultado llega
+    // por authViewModel.events, igual que el login con correo.
+    val iniciarConGoogle: () -> Unit = {
+        val actividad = context.actividad()
+        if (actividad == null) {
+            dialogs.authError = authErrorDialogData(AuthError.GOOGLE_ERROR, AuthOrigin.LOGIN)
+        } else {
+            authViewModel.loginConGoogle(
+                ProveedorTokenGoogleCredentialManager(actividad, context.getString(R.string.default_web_client_id))
+            )
+        }
+    }
 
     // Procesa el registro en modo demostración (sin backend).
     lateinit var processRegistration: (RegistrationData) -> Unit
@@ -303,9 +321,7 @@ fun AppNavHost(
                     authViewModel.goToRegister()
                     navController.navigate(Routes.REGISTER_STEP1) { launchSingleTop = true }
                 },
-                onGoogle = {
-                    dialogs.info = "El inicio de sesión con Google está pendiente de integración."
-                },
+                onGoogle = iniciarConGoogle,
                 onForgotPassword = { navController.navigateTo(Routes.FORGOT_PASSWORD) },
                 onHelp = { dialogs.help = AuthHelpContext.LOGIN },
                 onSupport = { dialogs.active = AuthAuxDialog.SUPPORT },
@@ -374,9 +390,7 @@ fun AppNavHost(
                     navController.popBackStack()
                 },
                 onCreateAccount = { authViewModel.submitRegistration(processRegistration) },
-                onGoogle = {
-                    dialogs.info = "El inicio de sesión con Google está pendiente de integración."
-                },
+                onGoogle = iniciarConGoogle,
                 onHelp = { dialogs.help = AuthHelpContext.REGISTER_STEP_2 },
                 onSupport = { dialogs.active = AuthAuxDialog.SUPPORT }
             )
@@ -1062,6 +1076,16 @@ private fun rememberFinalizarSecadoViewModel(
 ): FinalizarSecadoViewModel {
     val entradaPaso5 = remember(entrada) { navController.getBackStackEntry(Routes.DRYING_STEP5) }
     return viewModel(entradaPaso5) { FinalizarSecadoViewModel(repositorio, SIN_SECADO) }
+}
+
+/** La Activity que contiene este contexto (Credential Manager la necesita para abrir el selector de Google). */
+private fun Context.actividad(): Activity? {
+    var actual: Context? = this
+    while (actual is ContextWrapper) {
+        if (actual is Activity) return actual
+        actual = actual.baseContext
+    }
+    return null
 }
 
 /** Navega a una ruta sin duplicarla en la cima de la pila. */
