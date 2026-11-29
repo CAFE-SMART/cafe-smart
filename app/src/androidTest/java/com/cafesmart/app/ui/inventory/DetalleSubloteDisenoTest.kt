@@ -55,6 +55,13 @@ class DetalleSubloteDisenoTest {
         }
     }
 
+    /** Lleva el nodo a la vista si está en el contenido con scroll; el pie con las acciones está fuera de él. */
+    private fun SemanticsNodeInteraction.alaVista(): SemanticsNodeInteraction {
+        val enScroll = compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes().isNotEmpty() &&
+            runCatching { assert(hasAnyAncestor(hasScrollAction())) }.isSuccess
+        return if (enScroll) performScrollTo() else this
+    }
+
     /** Disposición de cada nodo con ese texto ("Precio por kg" está en el resumen y en la lista). */
     private fun disposiciones(texto: String): List<TextLayoutResult> {
         val nodos = compose.onAllNodesWithText(texto, useUnmergedTree = true)
@@ -62,7 +69,7 @@ class DetalleSubloteDisenoTest {
         assertTrue("No se encontró «$texto»", n > 0)
         return (0 until n).map { i ->
             val r = mutableListOf<TextLayoutResult>()
-            nodos[i].performScrollTo().fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(r)
+            nodos[i].alaVista().fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(r)
             r.single()
         }
     }
@@ -175,7 +182,7 @@ class DetalleSubloteDisenoTest {
             "detalle_sublote_ajustar_peso" to "El ajuste de peso del sublote estará disponible próximamente.",
         )
         for ((tag, mensaje) in casos) {
-            compose.onNodeWithTag(tag).performScrollTo().performClick()
+            compose.onNodeWithTag(tag).alaVista().performClick()
             compose.onNodeWithText("Próximamente").assertIsDisplayed()
             compose.onNodeWithText(mensaje).assertIsDisplayed()
             compose.onNodeWithTag("detalle_sublote_proximamente_ok").performClick()
