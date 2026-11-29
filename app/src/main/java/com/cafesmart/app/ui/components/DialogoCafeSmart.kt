@@ -2,7 +2,11 @@ package com.cafesmart.app.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -58,6 +62,10 @@ fun DialogoCafeSmart(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        // Ancho casi completo (24 dp de margen): con el ancho estándar "Descartar" y "Seguir editando" no cabían en
+        // una fila en un teléfono de 375 dp y quedaban una encima de la otra.
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
         containerColor = SurfaceCard,
         titleContentColor = TextPrimary,
         textContentColor = TextSecondary,
@@ -83,6 +91,7 @@ private fun BotonDialogo(accion: AccionDialogo) {
                 onClick = accion.onClick,
                 enabled = accion.habilitada,
                 shape = AppShapes.medium,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = fondo, contentColor = OnPrimary,
                     disabledContainerColor = ButtonDisabled, disabledContentColor = TextSecondary,
@@ -96,7 +105,10 @@ private fun BotonDialogo(accion: AccionDialogo) {
                 accion.estilo == EstiloAccion.SECUNDARIA -> PrimaryDark
                 else -> ErrorText
             }
-            TextButton(onClick = accion.onClick, enabled = accion.habilitada, modifier = modifier) {
+            TextButton(
+                onClick = accion.onClick, enabled = accion.habilitada, modifier = modifier,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            ) {
                 Text(accion.texto, style = AppTypography.buttonLink.copy(color = color))
             }
         }

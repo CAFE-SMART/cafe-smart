@@ -289,4 +289,18 @@ class ContactosDialogosUiTest {
         compose.onNode(hasSetTextAction() and hasText("Luis Rojas Gil")).assertExists()
         assertEquals("Luis Rojas", repo.datos.first { it.id == 2L }.nombre)
     }
+
+    // Descartar a la izquierda y Seguir editando a la derecha, en una sola fila, con la letra del Xiaomi (1,1, 375 dp).
+    @Test fun descartarYSeguirEditandoEnUnaFila() {
+        val vm = ContactosViewModel(Productores(emptyMap()))
+        abrir(vm, escala = 1.1f, ancho = 375)
+        editar("Luis Rojas")
+        compose.onNode(hasSetTextAction() and hasText("Luis Rojas")).performTextReplacement("Luis Cambiado")
+        compose.onNodeWithContentDescription("Cerrar").performScrollTo().performClick()
+        val d = compose.onNodeWithTag("contacto_descartar").fetchSemanticsNode().boundsInRoot
+        val s = compose.onNodeWithTag("contacto_seguir_editando").fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertEquals("Deben ir en la misma fila", d.center.y, s.center.y, 2f)
+        org.junit.Assert.assertTrue("Descartar debe ir a la izquierda", d.right <= s.left)
+        accionesLegibles("contacto_seguir_editando", "contacto_descartar")
+    }
 }
