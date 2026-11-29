@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.Column
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        // El manifiesto abre con Theme.Cafesmart.Arranque (ventana azul oscuro, sin blanco antes del Splash);
+        // antes de dibujar se vuelve al tema de siempre.
+        setTheme(R.style.Theme_Cafesmart)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Cada cuenta (uid de Firebase) tiene su propia base Room y sus propios límites: ver CuentaLocal.
