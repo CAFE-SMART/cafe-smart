@@ -1,6 +1,7 @@
 package com.cafesmart.app.data.session
 
 import android.content.Context
+import kotlin.coroutines.cancellation.CancellationException
 
 // "Recordar mi cuenta" (RF-G-04). Firebase guarda la sesión en el celular por sí solo; lo que hay que
 // recordar es si la persona quiso conservarla. Esa preferencia se guarda aparte y el Splash decide con ella.
@@ -23,6 +24,26 @@ fun decidirInicio(hayUsuario: Boolean, recordar: Boolean): DecisionInicial = whe
     hayUsuario && recordar -> DecisionInicial(DestinoInicial.INICIO, cerrarSesion = false)
     hayUsuario -> DecisionInicial(DestinoInicial.LOGIN, cerrarSesion = true)
     else -> DecisionInicial(DestinoInicial.LOGIN, cerrarSesion = false)
+}
+
+/** Aplica la decisión de arranque. Si falla la comprobación, permite volver a iniciar sesión. */
+internal fun resolverInicio(
+    hayUsuario: () -> Boolean,
+    preferencia: PreferenciaSesion,
+    cerrarSesion: () -> Unit,
+    informarError: (Exception) -> Unit,
+): DestinoInicial = try {
+    val decision = decidirInicio(hayUsuario(), preferencia.recordar())
+    if (decision.cerrarSesion) {
+        cerrarSesion()
+        preferencia.olvidar()
+    }
+    decision.destino
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    informarError(e)
+    DestinoInicial.LOGIN
 }
 
 /** Dónde se guarda si se pidió recordar la cuenta. Es una interfaz para probar la lógica sin Android. */

@@ -51,7 +51,7 @@ import com.cafesmart.app.data.session.DestinoInicial
 import com.cafesmart.app.data.session.PreferenciaNotificacionesLocal
 import com.cafesmart.app.data.session.PreferenciaSesionLocal
 import com.cafesmart.app.data.secado.SecadoRepository
-import com.cafesmart.app.data.session.decidirInicio
+import com.cafesmart.app.data.session.resolverInicio
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -92,7 +92,7 @@ import com.cafesmart.app.ui.gastos.GastosRoute
 import com.cafesmart.app.ui.gastos.GastosSubloteRoute
 import com.cafesmart.app.ui.screens.PlaceholderAction
 import com.cafesmart.app.ui.screens.PlaceholderScreen
-import com.cafesmart.app.ui.screens.SplashScreen
+import com.cafesmart.app.ui.screens.SplashRoute
 import com.cafesmart.app.ui.screens.purchase.PurchaseFlow
 import com.cafesmart.app.ui.screens.drying.SecadoStep1Flow
 import com.cafesmart.app.ui.screens.drying.SecadoStep2Flow
@@ -218,12 +218,17 @@ fun AppNavHost(
 
     // Cuenta con sesión: al cambiar, se cargan sus límites y, solo en la variante de demostración, sus datos
     // de ejemplo (en su base demo, nunca en la real).
-    var uidSesion by remember { mutableStateOf(FirebaseSessionGateway.usuarioActual()?.uid) }
+    val sesionInicial = remember { runCatching { FirebaseSessionGateway.usuarioActual() } }
+    var uidSesion by remember { mutableStateOf(sesionInicial.getOrNull()?.uid) }
     DisposableEffect(Unit) {
-        val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
-        val oyente = com.google.firebase.auth.FirebaseAuth.AuthStateListener { uidSesion = it.currentUser?.uid }
-        auth.addAuthStateListener(oyente)
-        onDispose { auth.removeAuthStateListener(oyente) }
+        if (sesionInicial.isSuccess) {
+            val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
+            val oyente = com.google.firebase.auth.FirebaseAuth.AuthStateListener { uidSesion = it.currentUser?.uid }
+            auth.addAuthStateListener(oyente)
+            onDispose { auth.removeAuthStateListener(oyente) }
+        } else {
+            onDispose { }
+        }
     }
     LaunchedEffect(uidSesion) {
         com.cafesmart.app.data.limites.ConfiguracionLimites(
@@ -300,24 +305,27 @@ fun AppNavHost(
         modifier = modifier
     ) {
         // ── Cuenta ──────────────────────────────────────────
-        composable(Routes.SPLASH) {
-            // Al terminar el splash decide según la sesión de Firebase y la casilla "Recordar mi cuenta":
-            // con sesión y "recordar" entra a Inicio; con sesión sin "recordar" la cierra y pide el login.
-            SplashScreen(
-                onSplashFinished = {
-                    val decision = decidirInicio(
-                        hayUsuario = FirebaseSessionGateway.usuarioActual() != null,
-                        recordar = preferenciaSesion.recordar()
+        composable(Routes.SPLASH) { entrada ->
+            SplashRoute(
+                resolverDestino = {
+                    resolverInicio(
+                        hayUsuario = { sesionInicial.getOrThrow() != null },
+                        preferencia = preferenciaSesion,
+                        cerrarSesion = FirebaseSessionGateway::cerrarSesion,
+                        informarError = {
+                            android.util.Log.w("CafeSmartStartup", "No se pudo comprobar la sesión al iniciar")
+                        },
                     )
-                    if (decision.cerrarSesion) {
-                        FirebaseSessionGateway.cerrarSesion()
-                        preferenciaSesion.olvidar()
+                },
+                onDestino = { destino ->
+                    if (navController.currentBackStackEntry == entrada) {
+                        val ruta = if (destino == DestinoInicial.INICIO) Routes.HOME else Routes.LOGIN
+                        navController.navigate(ruta) {
+                            popUpTo(Routes.SPLASH) { inclusive = true }
+                            launchSingleTop = true
+                        }
                     }
-                    val ruta = if (decision.destino == DestinoInicial.INICIO) Routes.HOME else Routes.LOGIN
-                    navController.navigate(ruta) {
-                        popUpTo(Routes.SPLASH) { inclusive = true }
-                    }
-                }
+                },
             )
         }
         composable(Routes.LOGIN) {

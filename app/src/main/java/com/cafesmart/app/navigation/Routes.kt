@@ -7,7 +7,7 @@ package com.cafesmart.app.navigation
 object Routes {
 
     // ── Cuenta (autenticación) ──────────────────────────────
-    const val SPLASH = "splash"                    // Cuenta · Pantalla de carga
+    const val SPLASH = "splash"
     const val LOGIN = "login"                      // Cuenta · Iniciar sesión
     const val REGISTER_STEP1 = "register_step1"    // Cuenta · Crear cuenta · Paso 1
     const val REGISTER_STEP2 = "register_step2"    // Cuenta · Crear cuenta · Paso 2
