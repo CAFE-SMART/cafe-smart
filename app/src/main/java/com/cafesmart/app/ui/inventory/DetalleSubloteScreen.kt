@@ -140,6 +140,9 @@ fun DetalleSubloteScreen(
     }
 }
 
+/** Desde este ancho (teléfono girado) los tres botones del pie caben en una fila. */
+internal val ANCHO_PIE_EN_UNA_FILA = 600.dp
+
 /** Funciones del Figma que todavía no tienen tarjeta desarrollada: muestran "Próximamente" y no cambian nada. */
 internal enum class FuncionPendiente(val mensaje: String) {
     ANALISIS("El análisis financiero del sublote estará disponible próximamente."),
@@ -185,28 +188,38 @@ private fun Contenido(
         Surface(color = SurfaceCard) {
             Column(Modifier.fillMaxWidth()) {
                 HorizontalDivider(color = BorderDefault)
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = Spacing.s20, vertical = Spacing.s16),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
+                val vender: @Composable (Modifier) -> Unit = { mod ->
                     ContinueButton(
                         text = "Vender sublote",
                         // null = la venta desde el detalle no está desarrollada (solo hay relleno en la demostración).
                         onClick = onVender ?: { pendiente = FuncionPendiente.VENDER },
                         enabled = !d.agotado,
-                        modifier = Modifier.fillMaxWidth().testTag("detalle_sublote_vender"),
+                        modifier = mod.testTag("detalle_sublote_vender"),
                         leadingIcon = {
                             Icon(IconoDinero, contentDescription = null, tint = OnPrimary, modifier = Modifier.size(20.dp))
                         },
                     )
-                    AccionesSecundarias(
-                        listOf(
-                            AccionSecundaria("Ajustar peso", IconoDetPeso, "detalle_sublote_ajustar_peso") {
-                                pendiente = FuncionPendiente.AJUSTAR_PESO
-                            },
-                            AccionSecundaria("Ver gastos", IconoDetRecibo, "detalle_sublote_ver_gastos", onVerGastos),
-                        )
-                    )
+                }
+                val secundarias = listOf(
+                    AccionSecundaria("Ajustar peso", IconoDetPeso, "detalle_sublote_ajustar_peso") {
+                        pendiente = FuncionPendiente.AJUSTAR_PESO
+                    },
+                    AccionSecundaria("Ver gastos", IconoDetRecibo, "detalle_sublote_ver_gastos", onVerGastos),
+                )
+                BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Spacing.s20, vertical = Spacing.s12)) {
+                    // En horizontal (ancho de tableta o teléfono girado) los tres botones van en una fila: antes el pie
+                    // ocupaba casi la mitad de la altura y dejaba poco espacio al contenido.
+                    if (maxWidth >= ANCHO_PIE_EN_UNA_FILA) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+                            vender(Modifier.weight(1f))
+                            secundarias.forEach { BotonSecundario(it, Modifier.weight(1f)) }
+                        }
+                    } else {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            vender(Modifier.fillMaxWidth())
+                            AccionesSecundarias(secundarias)
+                        }
+                    }
                 }
             }
         }

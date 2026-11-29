@@ -222,4 +222,19 @@ class DetalleSubloteDisenoTest {
         val b = compose.onNodeWithTag("detalle_sublote_ver_gastos").fetchSemanticsNode().boundsInRoot
         assertTrue("Con letra 2,0 en 320 dp deben apilarse", b.top >= a.bottom)
     }
+
+    // En horizontal (834 x 375 dp, como el Xiaomi girado) los tres botones van en una fila y dejan espacio al contenido.
+    @Test fun pieEnUnaFilaEnHorizontal() {
+        abrir(1.1f, ancho = 834.dp, alto = 375.dp)
+        val v = compose.onNodeWithTag("detalle_sublote_vender").fetchSemanticsNode().boundsInRoot
+        val a = compose.onNodeWithTag("detalle_sublote_ajustar_peso").fetchSemanticsNode().boundsInRoot
+        val g = compose.onNodeWithTag("detalle_sublote_ver_gastos").fetchSemanticsNode().boundsInRoot
+        assertEquals("Vender y Ajustar peso deben ir en la misma fila", v.center.y, a.center.y, 2f)
+        assertEquals("Ajustar peso y Ver gastos deben ir en la misma fila", a.center.y, g.center.y, 2f)
+        // El pie empieza por debajo del 60 % de la altura (antes, con dos filas, ocupaba casi la mitad).
+        val inicioPie = with(compose.density) { v.top.toDp() }
+        assertTrue("El pie ocupa demasiado en horizontal (empieza en $inicioPie)", inicioPie >= 375.dp * 0.6f)
+        sinPalabrasCortadas("Vender sublote", "horizontal")
+        compose.onNodeWithTag("detalle_sublote_codigo").assertIsDisplayed()
+    }
 }
