@@ -65,6 +65,8 @@ data class CafeEnResumen(
 // ya calculados aqui (true/false y textos), para que la vista no tenga logica.
 data class PurchaseUiState(
     val paso: Int = 1,
+    // Aviso verde al recuperar una compra sin terminar (como en Ventas). Se borra al mostrarse: no se repite al girar.
+    val avisoRecuperacion: String? = null,
     // true cuando se confirma la compra: se muestra la pantalla "Compra registrada"
     val compraRegistrada: Boolean = false,
     // Paso 1: productor
@@ -316,12 +318,18 @@ class PurchaseViewModel(
                 if (recuperado.esperaProductor) borradorPendiente = recuperado
                 // Si esa compra ya se había guardado (se confirmó y la app se cerró antes de borrar el borrador),
                 // el borrador se descarta: no hay nada que recuperar.
-                recuperado.operacionId?.let { id ->
+                val id = recuperado.operacionId
+                if (id == null) {
+                    _uiState.update { it.copy(avisoRecuperacion = AVISO_COMPRA_RECUPERADA) }
+                } else {
                     viewModelScope.launch {
                         val yaGuardada = try { repositorio.operacionRegistrada(id) } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
                         if (yaGuardada) {
                             borradorPendiente = null
                             reiniciarCompra()
+                        } else {
+                            // Solo se avisa si de verdad queda una compra pendiente (no una ya registrada).
+                            _uiState.update { it.copy(avisoRecuperacion = AVISO_COMPRA_RECUPERADA) }
                         }
                     }
                 }
@@ -655,6 +663,9 @@ class PurchaseViewModel(
     }
 
     // Empieza una compra desde cero, conservando los productores registrados
+    /** El aviso de compra recuperada ya se mostró. */
+    fun ocultarAvisoRecuperacion() = _uiState.update { it.copy(avisoRecuperacion = null) }
+
     fun reiniciarCompra() {
         // Una compra nueva es otra operación.
         operacionId = java.util.UUID.randomUUID().toString()

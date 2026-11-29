@@ -78,6 +78,18 @@ class RepositorioDeComprasFalso(productores: List<Productor> = emptyList()) : Pu
         bodega?.let { it.kg += cafes.sumOf { c -> c.pesoKg } }
         return compras.size.toLong()
     }
+
+    // Como Room (RN-G-35): recuerda el identificador de cada compra confirmada y no la guarda dos veces.
+    val operaciones = mutableSetOf<String>()
+
+    override suspend fun registrarCompra(productorId: Long?, fecha: Fecha, cafes: List<CafeValidado>, operacionId: String?): Long {
+        if (operacionId != null && operacionId in operaciones) return compras.size.toLong()
+        val id = registrarCompra(productorId, fecha, cafes)
+        operacionId?.let { operaciones += it }
+        return id
+    }
+
+    override suspend fun operacionRegistrada(operacionId: String): Boolean = operacionId in operaciones
 }
 
 /** ViewModel con los 3 productores de ejemplo ya cargados, como los dejaria Room. */

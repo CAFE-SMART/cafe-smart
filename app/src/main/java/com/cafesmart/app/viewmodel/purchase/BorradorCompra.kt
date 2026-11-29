@@ -121,3 +121,6 @@ fun decodificarBorradorCompra(texto: String?): BorradorCompra? = runCatching {
 // Los separadores del formato (| ; ,) y el % se escriben como %7C %3B %2C %25 dentro de cada campo.
 private fun escapar(t: String) = t.replace("%", "%25").replace("|", "%7C").replace(";", "%3B").replace(",", "%2C")
 private fun desescapar(t: String) = t.replace("%7C", "|").replace("%3B", ";").replace("%2C", ",").replace("%25", "%")
+
+/** Aviso verde al volver a una compra sin terminar (mismo texto y componente que Ventas). */
+const val AVISO_COMPRA_RECUPERADA = "Recuperamos tu compra sin terminar."

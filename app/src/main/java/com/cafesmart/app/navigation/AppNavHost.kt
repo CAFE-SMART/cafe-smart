@@ -690,16 +690,23 @@ fun AppNavHost(
                 navController.popBackStack(Routes.HOME, inclusive = false)
             }
 
-            PurchaseFlow(
-                viewModel = purchaseViewModel,
-                onConfigurarCapacidad = { navController.navigateTo(Routes.SETTINGS_WAREHOUSE) },
-                onSalir = { navController.popBackStack() },
-                onIrAInventario = {
-                    navController.navigate(Routes.INVENTORY) {
-                        popUpTo(Routes.HOME)
+            Box(Modifier.fillMaxSize()) {
+                PurchaseFlow(
+                    viewModel = purchaseViewModel,
+                    onConfigurarCapacidad = { navController.navigateTo(Routes.SETTINGS_WAREHOUSE) },
+                    onSalir = { navController.popBackStack() },
+                    onIrAInventario = {
+                        navController.navigate(Routes.INVENTORY) {
+                            popUpTo(Routes.HOME)
+                        }
                     }
-                }
-            )
+                )
+                // Mismo aviso verde y en el mismo lugar que al recuperar una venta.
+                com.cafesmart.app.ui.components.AvisoSuperior(
+                    aviso = estado.avisoRecuperacion?.let { AvisoUi(it, com.cafesmart.app.ui.components.TipoAviso.EXITO) },
+                    onOculto = purchaseViewModel::ocultarAvisoRecuperacion,
+                )
+            }
         }
 
         // ── Ventas ──────────────────────────────────────────
