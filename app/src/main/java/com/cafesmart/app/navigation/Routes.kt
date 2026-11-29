@@ -43,8 +43,7 @@ object Routes {
     const val SALE_DONE = "sale_done"              // Venta registrada
 
     // ── Venta desde un sublote (2 pasos, botón "Vender sublote") ──
-    const val SALE_BATCH_STEP1 = "sale_batch_step1/{$ARG_BATCH_ID}"  // Paso 1 · Cliente
-    const val SALE_BATCH_STEP2 = "sale_batch_step2/{$ARG_BATCH_ID}"  // Paso 2 · Confirmar venta
+    const val SALE_BATCH_STEP2 = "sale_batch_step2"  // Venta desde un sublote · Paso 2 de 2 · Resumen de venta (el paso 1 es SALE_STEP1)
 
     // ── Secado ──────────────────────────────────────────────
     const val DRYING_STEP1 = "drying_step1"        // Elegir café
@@ -72,6 +71,4 @@ object Routes {
     fun inventoryList(loteId: Long) = "inventory_list/$loteId"
     fun inventoryDetail(batchId: String) = "inventory_detail/$batchId"
     fun inventoryBatchExpenses(batchId: String) = "inventory_batch_expenses/$batchId"
-    fun saleBatchStep1(batchId: String) = "sale_batch_step1/$batchId"
-    fun saleBatchStep2(batchId: String) = "sale_batch_step2/$batchId"
 }
