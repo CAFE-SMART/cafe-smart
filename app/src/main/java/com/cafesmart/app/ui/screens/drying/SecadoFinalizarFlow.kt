@@ -20,7 +20,9 @@ fun SecadoStep4Flow(
     // Se cancelo el ultimo secado en curso: no queda nada que mostrar, se sale del flujo de secado.
     onSinSecados: () -> Unit,
     onVolver: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // Botón del estado vacío: "Iniciar secado".
+    onIniciarSecado: () -> Unit = {}
 ) {
     val estado by viewModel.uiState.collectAsState()
     // Al entrar (o al volver a esta pantalla) se lee otra vez la lista del repositorio.
@@ -37,7 +39,8 @@ fun SecadoStep4Flow(
         },
         onDescartarCancelar = { viewModel.descartarCancelar() },
         onBack = onVolver,
-        modifier = modifier
+        modifier = modifier,
+        onIniciarSecado = onIniciarSecado
     )
 }
 
