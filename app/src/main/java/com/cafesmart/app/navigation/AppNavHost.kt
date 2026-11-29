@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -557,9 +558,15 @@ fun AppNavHost(
                 )
             }
             val inventoryState by inventoryViewModel.uiState.collectAsState()
+            // Si no queda café disponible pero hay secados en curso, la fila "Café secando" sigue en el estado vacío.
+            // Se vuelve a leer cuando cambia el inventario (iniciar, cancelar o finalizar un secado lo cambian).
+            val haySecadosEnCurso by produceState(false, inventoryState.resumen) {
+                value = try { secadoRepositorio.secadosEnCurso().isNotEmpty() } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+            }
 
             InventoryScreen(
                 estado = inventoryState,
+                haySecadosEnCurso = haySecadosEnCurso,
                 // Figma: cada tipo abre su lista por calidad.
                 onTipoClick = { tipo -> navController.navigateTo(Routes.inventoryType(tipo.name)) },
                 onOrdenChange = inventoryViewModel::cambiarOrden,

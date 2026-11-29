@@ -97,4 +97,29 @@ class InventarioVacioBodegaTest {
         botonCompleto()
         compose.onNodeWithText("Aún no tienes café en inventario").performScrollTo().assertIsDisplayed()
     }
+
+    // PR #52 con el inventario vacío: si todo el café está secándose, «Café secando» sigue visible y lleva a
+    // Secados en curso; sin secados no aparece. «Registrar compra» y la ausencia de la tarjeta no cambian.
+    @Test fun todoSecandoConservaElAccesoASecados() {
+        var secando by mutableStateOf(true)
+        var aSecados = 0
+        compose.setContent {
+            CafesmartTheme {
+                InventoryScreen(
+                    estado = InventoryUiState(resumirInventario(vendidoTodo, 3_000.0)),
+                    onTipoClick = {}, onOrdenChange = {}, onAjustarBodega = {},
+                    onRegistrarCompra = {}, onNavegar = {},
+                    onSecadoClick = { aSecados++ }, haySecadosEnCurso = secando,
+                )
+            }
+        }
+        compose.onNodeWithText("Aún no tienes café en inventario").assertIsDisplayed()
+        compose.onNodeWithText("Total en bodega").assertDoesNotExist()
+        compose.onNodeWithText("Café secando").assertIsDisplayed().performClick()
+        assertEquals(1, aSecados)
+        botonCompleto()
+        secando = false
+        compose.onNodeWithText("Café secando").assertDoesNotExist()
+        botonCompleto()
+    }
 }

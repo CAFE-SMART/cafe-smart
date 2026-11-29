@@ -125,7 +125,9 @@ fun InventoryScreen(
     onNavegar: (String) -> Unit,
     modifier: Modifier = Modifier,
     // Fila "Café secando" del filtro: lleva a "Secados en curso".
-    onSecadoClick: (() -> Unit)? = null
+    onSecadoClick: (() -> Unit)? = null,
+    // Hay secados en curso: sin café disponible (todo se está secando) la fila sigue visible en el estado vacío.
+    haySecadosEnCurso: Boolean = false
 ) {
     Scaffold(
         modifier = modifier,
@@ -140,6 +142,7 @@ fun InventoryScreen(
         } else if (estado.resumen.estaVacio) {
             EstadoVacio(
                 onRegistrarCompra = onRegistrarCompra,
+                onSecadoClick = onSecadoClick.takeIf { haySecadosEnCurso },
                 modifier = Modifier.padding(innerPadding)
             )
         } else {
@@ -538,7 +541,7 @@ internal fun colorDelTipo(tipo: TipoCafe): Color = when (tipo) {
 
 // "Inventario · Vacío": título arriba y, en el centro del resto de la pantalla, ilustración, mensaje y botón.
 @Composable
-private fun EstadoVacio(onRegistrarCompra: () -> Unit, modifier: Modifier = Modifier) {
+private fun EstadoVacio(onRegistrarCompra: () -> Unit, onSecadoClick: (() -> Unit)? = null, modifier: Modifier = Modifier) {
     // Sin café no se muestra la tarjeta de la bodega (decisión de la usuaria); vuelve al haber sublotes.
     // El bloque se centra en el espacio libre, pero con letra grande o pantalla pequeña se desplaza: antes un
     // Box con weight(1f) recibía menos alto del que necesitaba y aplastaba "Registrar compra" sin texto.
@@ -552,11 +555,17 @@ private fun EstadoVacio(onRegistrarCompra: () -> Unit, modifier: Modifier = Modi
                 .padding(top = Spacing.s48, bottom = Spacing.s16)
         ) {
             Text(text = "Inventario", style = TituloPantalla)
+            // Todo el café está secándose: el acceso a "Secados en curso" no desaparece.
+            if (onSecadoClick != null) {
+                Spacer(Modifier.height(Spacing.s16))
+                FilaEnSecado(onClick = onSecadoClick)
+            }
+            val altoFila = if (onSecadoClick != null) 64.dp else 0.dp
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     // Ocupa al menos el alto que queda bajo el título (para centrar); si hace falta más, crece.
-                    .heightIn(min = (altoDisponible - Spacing.s48 - Spacing.s16 - 48.dp).coerceAtLeast(0.dp)),
+                    .heightIn(min = (altoDisponible - Spacing.s48 - Spacing.s16 - 48.dp - altoFila).coerceAtLeast(0.dp)),
                 contentAlignment = Alignment.Center
             ) {
             Column(
