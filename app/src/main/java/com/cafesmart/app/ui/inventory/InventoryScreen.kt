@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -131,6 +132,8 @@ fun InventoryScreen(
             Box(modifier = Modifier.fillMaxSize().padding(innerPadding))
         } else if (estado.resumen.estaVacio) {
             EstadoVacio(
+                resumen = estado.resumen,
+                onAjustarBodega = onAjustarBodega,
                 onRegistrarCompra = onRegistrarCompra,
                 modifier = Modifier.padding(innerPadding)
             )
@@ -501,7 +504,12 @@ internal fun colorDelTipo(tipo: TipoCafe): Color = when (tipo) {
 
 // "Inventario · Vacío": título arriba y, en el centro del resto de la pantalla, ilustración, mensaje y botón.
 @Composable
-private fun EstadoVacio(onRegistrarCompra: () -> Unit, modifier: Modifier = Modifier) {
+private fun EstadoVacio(
+    resumen: ResumenInventario,
+    onAjustarBodega: () -> Unit,
+    onRegistrarCompra: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -509,6 +517,10 @@ private fun EstadoVacio(onRegistrarCompra: () -> Unit, modifier: Modifier = Modi
             .padding(top = Spacing.s48, bottom = Spacing.s16)
     ) {
         Text(text = "Inventario", style = TituloPantalla)
+        // Sin café la bodega igual existe: se ve su capacidad (0 kg de 3.000 kg, 0 %), como en Inicio.
+        // "Kg en 0 con capacidad = bodega vacía (normal)" (CLAUDE.md). Reutiliza la tarjeta de la lista.
+        Spacer(Modifier.height(Spacing.s16))
+        ResumenBodega(resumen = resumen, onAjustarBodega = onAjustarBodega)
         Box(
             modifier = Modifier
                 .weight(1f)
