@@ -93,6 +93,9 @@ import com.cafesmart.app.ui.gastos.GastosSubloteRoute
 import com.cafesmart.app.ui.screens.PlaceholderAction
 import com.cafesmart.app.ui.screens.PlaceholderScreen
 import com.cafesmart.app.ui.screens.SplashRoute
+import com.cafesmart.app.ui.screens.LoadingScreen
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import com.cafesmart.app.ui.screens.purchase.PurchaseFlow
 import com.cafesmart.app.ui.screens.drying.SecadoStep1Flow
 import com.cafesmart.app.ui.screens.drying.SecadoStep2Flow
@@ -138,6 +141,10 @@ fun AppNavHost(
 
     var registrationSuccess by remember { mutableStateOf<RegistrationData?>(null) }
     var pendingRegistration by remember { mutableStateOf<RegistrationData?>(null) }
+    // LoadingScreen mientras Firebase inicia sesión o crea la cuenta, y mientras se guarda el negocio del registro.
+    // Se apaga al llegar a Inicio o a "Registro exitoso", o con cualquier error (que se muestra encima).
+    var cargandoCuenta by remember { mutableStateOf(false) }
+    LaunchedEffect(authState.isSubmitting) { if (authState.isSubmitting) cargandoCuenta = true }
     // Cuenta creada en Firebase cuyo negocio no se pudo guardar en Room: se muestra el error con "Reintentar".
     var negocioSinGuardar by remember { mutableStateOf<RegistrationData?>(null) }
     val negociosPendientes = remember { AlmacenNegocioPendiente.de(context) }
@@ -244,7 +251,10 @@ fun AppNavHost(
     // Guarda en Room el negocio del registro (en la base de la cuenta recién creada) y solo entonces muestra
     // "Registro exitoso". Antes se lanzaba sin esperar ni revisar errores y se navegaba de inmediato.
     val guardarNegocio: (RegistrationData) -> Unit = { data ->
-        FirebaseSessionGateway.usuarioActual()?.uid?.let { uid ->
+        val uidNuevo = FirebaseSessionGateway.usuarioActual()?.uid
+        if (uidNuevo == null) cargandoCuenta = false
+        uidNuevo?.let { uid ->
+            cargandoCuenta = true
             scope.launch {
                 try {
                     registrarNegocio(
@@ -257,10 +267,12 @@ fun AppNavHost(
                     negocioSinGuardar = null
                     registrationSuccess = data
                     navController.navigate(Routes.REGISTER_SUCCESS) { launchSingleTop = true }
+                    cargandoCuenta = false
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     // La cuenta sigue creada y con su uid; los datos quedan pendientes para reintentar.
+                    cargandoCuenta = false
                     negocioSinGuardar = data
                 }
             }
@@ -278,6 +290,7 @@ fun AppNavHost(
                     navController.navigate(Routes.HOME) {
                         popUpTo(Routes.LOGIN) { inclusive = true }
                     }
+                    cargandoCuenta = false
                 }
 
                 is AuthEvent.Registered -> {
@@ -290,19 +303,24 @@ fun AppNavHost(
                     guardarNegocio(evento.data)
                 }
 
-                is AuthEvent.LoginFailed ->
+                is AuthEvent.LoginFailed -> {
+                    cargandoCuenta = false
                     dialogs.authError = authErrorDialogData(evento.error, AuthOrigin.LOGIN)
+                }
 
-                is AuthEvent.RegistrationFailed ->
+                is AuthEvent.RegistrationFailed -> {
+                    cargandoCuenta = false
                     dialogs.authError = authErrorDialogData(evento.error, AuthOrigin.REGISTRO)
+                }
             }
         }
     }
 
+    Box(modifier) {
     NavHost(
         navController = navController,
         startDestination = Routes.SPLASH,
-        modifier = modifier
+        modifier = Modifier.fillMaxSize()
     ) {
         // ── Cuenta ──────────────────────────────────────────
         composable(Routes.SPLASH) { entrada ->
@@ -1069,6 +1087,19 @@ fun AppNavHost(
                 onAvisoOculto = negocioViewModel::ocultarAviso
             )
         }
+    }
+
+    if (cargandoCuenta) {
+        // Bloquea toques y "Atrás" mientras se inicia sesión o se crea la cuenta: no se envía dos veces ni se sale
+        // a mitad. Sin esperas artificiales: dura lo que tarden Firebase y Room.
+        BackHandler {}
+        Box(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }
+                .testTag("carga_cuenta")
+        ) { LoadingScreen() }
+    }
     }
 
     negocioSinGuardar?.let { data ->
