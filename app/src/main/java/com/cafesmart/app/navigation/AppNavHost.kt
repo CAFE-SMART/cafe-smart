@@ -35,7 +35,12 @@ import com.cafesmart.app.viewmodel.finance.AccesoFinancieroViewModel
 import com.cafesmart.app.viewmodel.finance.HistorialFinancieroViewModel
 import com.cafesmart.app.viewmodel.finance.ResumenFinancieroViewModel
 import com.cafesmart.app.data.negocio.NegocioRepository
-import com.cafesmart.app.data.negocio.negocioDesdeRegistro
+import com.cafesmart.app.data.negocio.AlmacenNegocioPendiente
+import com.cafesmart.app.data.negocio.NegocioPendiente
+import com.cafesmart.app.data.negocio.asegurarNegocio
+import com.cafesmart.app.data.negocio.registrarNegocio
+import com.cafesmart.app.ui.components.AppErrorDialog
+import kotlinx.coroutines.CancellationException
 import com.cafesmart.app.data.session.FirebaseSessionGateway
 import com.cafesmart.app.data.borradores.AlmacenBorradoresPreferencias
 import com.cafesmart.app.data.borradores.BorradorDeOperacion
@@ -133,6 +138,9 @@ fun AppNavHost(
 
     var registrationSuccess by remember { mutableStateOf<RegistrationData?>(null) }
     var pendingRegistration by remember { mutableStateOf<RegistrationData?>(null) }
+    // Cuenta creada en Firebase cuyo negocio no se pudo guardar en Room: se muestra el error con "Reintentar".
+    var negocioSinGuardar by remember { mutableStateOf<RegistrationData?>(null) }
+    val negociosPendientes = remember { AlmacenNegocioPendiente.de(context) }
     var simulateErrorNext by remember { mutableStateOf(SIMULAR_ERROR_REGISTRO) }
 
     // Procesa el registro en modo demostración (sin backend).
@@ -222,21 +230,34 @@ fun AppNavHost(
             com.cafesmart.app.data.limites.AlmacenLimitesPreferencias(context, uidSesion)
         ).cargar()
         uidSesion?.let { com.cafesmart.app.data.seed.cargarDemoSiCorresponde(context, it) }
+        uidSesion?.let { uid ->
+            // Si falla, se intenta otra vez en el próximo inicio de sesión; los datos pendientes no se pierden.
+            runCatching { asegurarNegocio(uid, NegocioRepository.de(context), negociosPendientes, System.currentTimeMillis()) }
+        }
     }
 
+    // Guarda en Room el negocio del registro (en la base de la cuenta recién creada) y solo entonces muestra
+    // "Registro exitoso". Antes se lanzaba sin esperar ni revisar errores y se navegaba de inmediato.
     val guardarNegocio: (RegistrationData) -> Unit = { data ->
         FirebaseSessionGateway.usuarioActual()?.uid?.let { uid ->
             scope.launch {
-                // La base de la cuenta recién creada (no la que había antes de registrarse).
-                NegocioRepository.de(context).guardar(
-                    negocioDesdeRegistro(
+                try {
+                    registrarNegocio(
                         uid = uid,
-                        nombre = data.businessName,
-                        tipo = data.businessType.name,
-                        telefono = data.phone,
-                        creadoEn = System.currentTimeMillis()
+                        pendiente = NegocioPendiente(data.businessName.trim(), data.businessType.name, data.phone.trim()),
+                        negocios = NegocioRepository.de(context),
+                        pendientes = negociosPendientes,
+                        ahora = System.currentTimeMillis(),
                     )
-                )
+                    negocioSinGuardar = null
+                    registrationSuccess = data
+                    navController.navigate(Routes.REGISTER_SUCCESS) { launchSingleTop = true }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // La cuenta sigue creada y con su uid; los datos quedan pendientes para reintentar.
+                    negocioSinGuardar = data
+                }
             }
         }
     }
@@ -257,12 +278,11 @@ fun AppNavHost(
                 is AuthEvent.Registered -> {
                     // Firebase ya dejó la sesión abierta al crear la cuenta; se conserva como en el login.
                     preferenciaSesion.guardarRecordar(true)
-                    // La cuenta ya existe en Firebase; los datos del negocio se guardan en Room con el uid.
-                    guardarNegocio(evento.data)
+                    // La cuenta ya existe en Firebase; los datos del negocio se guardan en Room con el uid y,
+                    // cuando quedan guardados, se muestra "Registro exitoso".
                     dialogs.registrationError = null
                     dialogs.authError = null
-                    registrationSuccess = evento.data
-                    navController.navigate(Routes.REGISTER_SUCCESS) { launchSingleTop = true }
+                    guardarNegocio(evento.data)
                 }
 
                 is AuthEvent.LoginFailed ->
@@ -1036,6 +1056,19 @@ fun AppNavHost(
         }
     }
 
+    negocioSinGuardar?.let { data ->
+        AppErrorDialog(
+            title = "Registro incompleto",
+            message = AVISO_NEGOCIO_SIN_GUARDAR,
+            primaryButtonText = "Reintentar",
+            secondaryButtonText = null,
+            onRetry = { guardarNegocio(data) },
+            onBack = {},
+            // Sin cerrar con la "x": el negocio debe quedar guardado (también se completa al volver a iniciar sesión).
+            onDismiss = {},
+        )
+    }
+
     // Diálogos de ayuda, recuperación, soporte, avisos y error de registro.
     AuthDialogs(
         state = dialogs,
@@ -1048,7 +1081,8 @@ fun AppNavHost(
 // Aviso de éxito que otra pantalla deja a Ajustes (se lee en su SavedStateHandle).
 private const val CLAVE_AVISO_AJUSTES = "aviso_ajustes"
 private const val AVISO_NEGOCIO_GUARDADO = "Datos del negocio guardados"
-private const val AVISO_CAPACIDAD_GUARDADA = "Capacidad de bodega guardada"
+private const val AVISO_NEGOCIO_SIN_GUARDAR = "No se pudo guardar la información del negocio. Inténtalo nuevamente."
+private const val AVISO_CAPACIDAD_GUARDADA = "Capacidad de bodega actualizada correctamente"
 
 /**
  * ViewModel de la venta para los pasos 2 y 3 y la pantalla final: es el mismo que creo el paso 1
