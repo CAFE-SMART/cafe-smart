@@ -90,6 +90,9 @@ data class PurchaseUiState(
     // Bodega: capacidad configurada (0 = sin configurar) y kilos que hay hoy; los avisos salen de aqui.
     val capacidadKg: Double = 0.0,
     val kgOcupados: Double = 0.0,
+    // true cuando ya llegó la lectura del negocio (con capacidad o sin ella). Mientras es false no se sabe si la
+    // bodega está configurada y no se muestra "Falta configurar la capacidad".
+    val bodegaCargada: Boolean = false,
     // Lo que dejo la compra en la bodega, fijado al confirmarla (para "Compra registrada").
     val avisoAlRegistrar: AvisoCapacidad? = null,
     // true mientras se guarda la compra en Room (el boton Confirmar se bloquea para no guardarla dos veces)
@@ -109,7 +112,7 @@ data class PurchaseUiState(
 
     // Paso 1: la capacidad aun no esta configurada.
     val avisoSinConfigurar: Boolean
-        get() = capacidadKg <= 0.0
+        get() = bodegaCargada && capacidadKg <= 0.0
 
     // Pasos 2 y 3: lo que dejaria la compra que se esta escribiendo; null si queda por debajo de 90 %.
     // Ya registrada, kgOcupados incluye la compra: se devuelve null para no contarla dos veces
@@ -659,13 +662,13 @@ class PurchaseViewModel(
     // La bodega cambio (se configuro la capacidad o cambiaron los kilos). Una compra ya registrada conserva su aviso.
     fun actualizarBodega(capacidadKg: Double, kgOcupados: Double) {
         if (_uiState.value.compraRegistrada) return
-        _uiState.value = _uiState.value.copy(capacidadKg = capacidadKg, kgOcupados = kgOcupados)
+        _uiState.value = _uiState.value.copy(capacidadKg = capacidadKg, kgOcupados = kgOcupados, bodegaCargada = true)
     }
 
-    // Empieza una compra desde cero, conservando los productores registrados
     /** El aviso de compra recuperada ya se mostró. */
     fun ocultarAvisoRecuperacion() = _uiState.update { it.copy(avisoRecuperacion = null) }
 
+    // Empieza una compra desde cero, conservando los productores registrados
     fun reiniciarCompra() {
         // Una compra nueva es otra operación.
         operacionId = java.util.UUID.randomUUID().toString()
@@ -674,7 +677,8 @@ class PurchaseViewModel(
         _uiState.value = PurchaseUiState(
             productores = actual.productores,
             capacidadKg = actual.capacidadKg,
-            kgOcupados = actual.kgOcupados
+            kgOcupados = actual.kgOcupados,
+            bodegaCargada = actual.bodegaCargada
         )
     }
 

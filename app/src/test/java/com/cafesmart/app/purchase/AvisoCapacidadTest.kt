@@ -85,9 +85,20 @@ class AvisoCapacidadTest {
 
     @Test fun conCapacidadEnCeroElPaso1AvisaQueFaltaConfigurarYNoBloquea() {
         val vm = viewModelDePrueba()
+        // Mientras no llega la lectura del negocio no se sabe si falta configurarla: sin aviso (antes parpadeaba).
+        assertFalse(vm.uiState.value.avisoSinConfigurar)
+        vm.actualizarBodega(capacidadKg = 0.0, kgOcupados = 0.0)            // leída: de verdad sin configurar
         assertTrue(vm.uiState.value.avisoSinConfigurar)
         vm.actualizarBodega(capacidadKg = 3000.0, kgOcupados = 834.0)
         assertFalse(vm.uiState.value.avisoSinConfigurar)
+    }
+
+    @Test fun conCapacidadConfiguradaNuncaAvisaNiAlReiniciar() {
+        val vm = viewModelDePrueba()
+        vm.actualizarBodega(capacidadKg = 5000.0, kgOcupados = 0.0)
+        vm.reiniciarCompra()
+        assertFalse(vm.uiState.value.avisoSinConfigurar)
+        assertTrue(vm.uiState.value.bodegaCargada)
     }
 
     @Test fun elAvisoSeActualizaAlEscribirElPeso() {

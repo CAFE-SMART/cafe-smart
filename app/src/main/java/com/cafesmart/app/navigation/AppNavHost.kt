@@ -706,8 +706,15 @@ fun AppNavHost(
                     purchaseViewModel.actualizarBodega(0.0, ocupacion.kgOcupados())
                 } else {
                     // Los kilos se leen en cada emision, para no usar un valor viejo si cambia la capacidad.
-                    negocios.observar(uidActual).collect {
-                        purchaseViewModel.actualizarBodega(it?.capacidadBodegaKg ?: 0.0, ocupacion.kgOcupados())
+                    // Si la lectura falla, la bodega queda "sin cargar": no se afirma que falta configurarla.
+                    try {
+                        negocios.observar(uidActual).collect {
+                            purchaseViewModel.actualizarBodega(it?.capacidadBodegaKg ?: 0.0, ocupacion.kgOcupados())
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        android.util.Log.w("CafeSmartCompras", "No se pudo leer la capacidad de la bodega")
                     }
                 }
             }
