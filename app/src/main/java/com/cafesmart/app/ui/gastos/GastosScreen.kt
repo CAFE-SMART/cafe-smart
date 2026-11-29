@@ -55,7 +55,10 @@ import com.cafesmart.app.viewmodel.gastos.*
  */
 @Composable
 fun GastosRoute(navController: NavHostController, backStackEntry: NavBackStackEntry,
-    registro: Boolean, asociar: Boolean = false) {
+    registro: Boolean, asociar: Boolean = false,
+    // Solo desde "Finalizar secado" (Paso 7): el formulario se abre para un gasto de ese secado y, al terminar,
+    // vuelve a "Secado registrado" en vez de ir al listado.
+    secado: ResumenSecadoGasto? = null) {
     // La entrada del destino es la clave de remember. Una entrada nueva vuelve a buscar HOME,
     // por ejemplo, tras cerrar sesión e ingresar otra vez con el mismo NavController.
     // HOME sigue siendo el propietario: Lista y Registro comparten su ViewModel durante la sesión.
@@ -67,6 +70,18 @@ fun GastosRoute(navController: NavHostController, backStackEntry: NavBackStackEn
     // MainActivity ya aplica el padding del Scaffold. Consumir solo barras evita duplicarlo
     // en estas rutas y conserva los insets del teclado para el formulario desplazable.
     val contenido = Modifier.consumeWindowInsets(WindowInsets.systemBars)
+    // Al entrar desde el secado el borrador se abre con la categoría "Secado". Si ya es de este secado (por ejemplo,
+    // tras rotar la pantalla) no se vuelve a empezar y se conserva lo escrito.
+    LaunchedEffect(secado?.secadoId) {
+        if (secado != null && modelo.uiState.value.formulario.secadoId != secado.secadoId) {
+            modelo.nuevoRegistroParaSecado(secado.secadoId)
+        }
+    }
+    // Vuelve a "Secado registrado" quitando el formulario de la pila (el Paso 5 sigue en ella).
+    val volverAlSecado = {
+        navController.navigate(Routes.DRYING_STEP6) { popUpTo(Routes.DRYING_STEP7) { inclusive = true } }
+        Unit
+    }
     // LaunchedEffect ejecuta esta acción al entrar o cambiar su clave, no en cada dibujo de pantalla.
     LaunchedEffect(asociar) {
         if (asociar) modelo.editar { it.copy(aplicaA = AplicaGasto.SUBLOTES) }
@@ -91,7 +106,11 @@ fun GastosRoute(navController: NavHostController, backStackEntry: NavBackStackEn
     }
     // El resultado exitoso se muestra sobre el listado ya actualizado, como en Figma.
     LaunchedEffect(estado.resultado, registro) {
-        if (registro && estado.resultado == ResultadoGasto.EXITO) {
+        if (registro && estado.resultado == ResultadoGasto.EXITO && secado != null) {
+            // El gasto ya quedó en Room: se limpia el borrador y "Secado registrado" lo muestra en su resumen.
+            modelo.nuevoRegistro()
+            volverAlSecado()
+        } else if (registro && estado.resultado == ResultadoGasto.EXITO) {
             if (!navController.popBackStack(Routes.EXPENSES, false)) {
                 navController.navigate(Routes.EXPENSES) { popUpTo(Routes.HOME); launchSingleTop = true }
             }
@@ -101,7 +120,11 @@ fun GastosRoute(navController: NavHostController, backStackEntry: NavBackStackEn
     // Unit expresa que la acción no devuelve un resultado al botón.
     // Cancelar o volver atrás descarta el borrador: así un registro nuevo no arranca con datos viejos.
     // (Ir a "Seleccionar sublotes" no usa salir, por eso la selección sí se conserva al regresar.)
-    val salir = { modelo.nuevoRegistro(); navController.popBackStack(); Unit }
+    val salir = {
+        modelo.nuevoRegistro()
+        if (secado != null) volverAlSecado() else navController.popBackStack()
+        Unit
+    }
     val listado = {
         modelo.nuevoRegistro()
         if (registro && !navController.popBackStack(Routes.EXPENSES, false)) {
@@ -119,7 +142,7 @@ fun GastosRoute(navController: NavHostController, backStackEntry: NavBackStackEn
         RegistrarGastoScreen(estado, modelo::editar, modelo::solicitarConfirmacion, salir,
             modifier = contenido, onSeleccionarSublotes = {
                 navController.navigate(Routes.EXPENSE_LINK_BATCHES) { launchSingleTop = true }
-            }, demostracion = modelo.permiteEjemplos)
+            }, secado = secado, demostracion = modelo.permiteEjemplos)
     } else {
         ListaGastosScreen(estado, { navController.popBackStack() }, {
             modelo.nuevoRegistro()
@@ -129,7 +152,9 @@ fun GastosRoute(navController: NavHostController, backStackEntry: NavBackStackEn
             onCargarEjemplos = if (modelo.permiteEjemplos) modelo::cargarEjemplos else null,
             demostracion = modelo.permiteEjemplos)
     }
-    GastosResultado(estado, modelo::confirmar, modelo::volverAEditar, listado, onOtro = {
+    // En el flujo de secado el éxito no abre la hoja: se vuelve directo a "Secado registrado".
+    val exitoDeSecado = secado != null && estado.resultado == ResultadoGasto.EXITO
+    if (!exitoDeSecado) GastosResultado(estado, modelo::confirmar, modelo::volverAEditar, listado, onOtro = {
         modelo.nuevoRegistro()
         if (!registro) navController.navigate(Routes.EXPENSE_NEW) { launchSingleTop = true }
     }, demostracion = modelo.permiteEjemplos)

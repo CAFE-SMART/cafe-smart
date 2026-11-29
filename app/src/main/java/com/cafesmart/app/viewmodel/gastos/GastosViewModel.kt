@@ -12,6 +12,7 @@ import com.cafesmart.app.data.gastos.GastosRepository
 // Modelos oficiales que transportan los datos del módulo.
 import com.cafesmart.app.data.model.Sublote
 import com.cafesmart.app.data.model.AplicaGasto
+import com.cafesmart.app.data.model.TipoGasto
 import com.cafesmart.app.data.sample.lotesEjemplo
 // Corrutinas, cambios de hilo y manejo de cancelación.
 import kotlinx.coroutines.CancellationException
@@ -116,6 +117,17 @@ class GastosViewModel(
         mutableState.update {
             it.copy(formulario = GastosValidation.normalizar(cambio(it.formulario)), errores = GastoErrores())
         }
+    }
+
+    /**
+     * "¿Hubo gastos en el secado?" → Sí: borrador nuevo con la categoría "Secado" y el secado como destino. Si la
+     * persona cambia la categoría, [GastosValidation.alinearConSecado] lo deja como gasto general.
+     * No hace nada mientras se guarda otro gasto.
+     */
+    fun nuevoRegistroParaSecado(secadoId: Long) {
+        if (uiState.value.resultado == ResultadoGasto.GUARDANDO) return
+        nuevoRegistro()
+        editar { it.copy(secadoId = secadoId, tipo = TipoGasto.SECADO) }
     }
 
     /**

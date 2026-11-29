@@ -31,6 +31,8 @@ import java.util.TimeZone
  * @param estado Estado de pago elegido.
  * @param aplicaA Destino general o sublotes del gasto.
  * @param asignaciones Relaciona ID de sublote con el texto del monto escrito por el usuario.
+ * @param secadoId Secado que se ofrece como destino del gasto (solo en el flujo de secado; si no, null). Con ese
+ *   secado y la categoría "Secado", el gasto se asocia a él; con cualquier otra categoría queda como gasto general.
  */
 data class GastoFormulario(
     val concepto: String = "",
@@ -41,7 +43,8 @@ data class GastoFormulario(
     val estado: EstadoPago = EstadoPago.PAGADO,
     val aplicaA: AplicaGasto = AplicaGasto.GENERAL,
     // El usuario decide cada asignación: no se infiere un reparto por peso ni partes iguales.
-    val asignaciones: Map<Long, String> = emptyMap()
+    val asignaciones: Map<Long, String> = emptyMap(),
+    val secadoId: Long? = null
 )
 
 // ============================================================

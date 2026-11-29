@@ -49,7 +49,9 @@ fun SecadoStep6Screen(
     estado: FinalizarSecadoUiState,
     onRegistrarNuevo: () -> Unit,
     onIrAInventario: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // "$ 15.000": lo gastado en este secado. null = no se registro ningun gasto y la linea no aparece.
+    gastosTexto: String? = null
 ) {
     Column(
         modifier = modifier
@@ -116,6 +118,12 @@ fun SecadoStep6Screen(
                         HorizontalDivider(color = BorderDefault)
                         FilaDeResumen(etiqueta = "Merma") {
                             Text(text = "${resumen.mermaKgTexto} · ${resumen.mermaPorcentajeTexto}", style = AppTypography.valueStrongBold)
+                        }
+                        if (gastosTexto != null) {
+                            HorizontalDivider(color = BorderDefault)
+                            FilaDeResumen(etiqueta = "Gastos del secado") {
+                                Text(text = gastosTexto, style = AppTypography.valueStrongBold)
+                            }
                         }
                         FilaFinalAzul(etiqueta = "Valor de la merma", valor = resumen.valorMermaTexto)
                     }

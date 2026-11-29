@@ -2,6 +2,7 @@ package com.cafesmart.app.viewmodel.gastos
 
 import com.cafesmart.app.data.gastos.DemoGastosRepository
 import com.cafesmart.app.data.model.AplicaGasto
+import com.cafesmart.app.data.model.TipoGasto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -152,5 +153,64 @@ class GastosViewModelTest {
         vm.nuevoRegistro()
         assertEquals(GastoFormulario(), vm.uiState.value.formulario)
         assertEquals(ResultadoGasto.EDICION, vm.uiState.value.resultado)
+    }
+
+    // ---- Gastos del secado ----
+
+    @Test fun nuevoRegistroParaSecadoAbreConLaCategoriaSecadoYElSecadoComoDestino() = runTest {
+        val vm = GastosViewModel()
+        vm.editar { it.copy(concepto = "Borrador viejo", monto = "500") }
+        vm.nuevoRegistroParaSecado(3)
+        val form = vm.uiState.value.formulario
+        assertEquals("", form.concepto)
+        assertEquals("", form.descripcion)
+        assertEquals("", form.monto)
+        assertEquals(TipoGasto.SECADO, form.tipo)
+        assertEquals(AplicaGasto.SECADO, form.aplicaA)
+        assertEquals(3L, form.secadoId)
+    }
+
+    @Test fun cambiarLaCategoriaDejaElGastoGeneralYVolverASecadoLoAsocia() = runTest {
+        val vm = GastosViewModel()
+        vm.nuevoRegistroParaSecado(3)
+        vm.editar { it.copy(tipo = TipoGasto.COMIDA) }
+        assertEquals(AplicaGasto.GENERAL, vm.uiState.value.formulario.aplicaA)
+        vm.editar { it.copy(tipo = TipoGasto.SECADO) }
+        assertEquals(AplicaGasto.SECADO, vm.uiState.value.formulario.aplicaA)
+    }
+
+    @Test fun guardarUnGastoDeSecadoLoGuardaConSuSecadoId() = runTest {
+        val repo = DemoGastosRepository()
+        val vm = GastosViewModel(repo)
+        vm.nuevoRegistroParaSecado(3)
+        vm.editar { it.copy(concepto = "Gas", monto = "12500") }
+        vm.solicitarConfirmacion()
+        assertEquals(ResultadoGasto.CONFIRMACION, vm.uiState.value.resultado)
+        vm.confirmar()
+        vm.uiState.first { it.resultado == ResultadoGasto.EXITO }
+        val gasto = repo.gastos.value.single()
+        assertEquals(AplicaGasto.SECADO, gasto.aplicaA)
+        assertEquals(3L, gasto.secadoId)
+        assertEquals(12_500L, gasto.monto)
+    }
+
+    @Test fun guardarConOtraCategoriaLoGuardaGeneralSinSecadoId() = runTest {
+        val repo = DemoGastosRepository()
+        val vm = GastosViewModel(repo)
+        vm.nuevoRegistroParaSecado(3)
+        vm.editar { it.copy(concepto = "Almuerzo", monto = "8000", tipo = TipoGasto.COMIDA) }
+        vm.solicitarConfirmacion()
+        vm.confirmar()
+        vm.uiState.first { it.resultado == ResultadoGasto.EXITO }
+        val gasto = repo.gastos.value.single()
+        assertEquals(AplicaGasto.GENERAL, gasto.aplicaA)
+        assertNull(gasto.secadoId)
+    }
+
+    @Test fun nuevoRegistroNormalNoArrastraElSecado() = runTest {
+        val vm = GastosViewModel()
+        vm.nuevoRegistroParaSecado(3)
+        vm.nuevoRegistro()
+        assertEquals(GastoFormulario(), vm.uiState.value.formulario)
     }
 }
