@@ -66,8 +66,9 @@ class GraficasFinancierasUiTest {
         dia(d).performTouchInput { click(Offset(if (ingresos) width * 0.25f else width * 0.75f, centerY)) }
 
     /** Ejecuta una acción de TalkBack del día por su nombre ("Mostrar ingresos" o "Mostrar costos y gastos"). */
-    private fun accion(d: Int, nombre: String) = compose.runOnIdle {
-        dia(d).fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label == nombre }.action()
+    private fun accion(d: Int, nombre: String) {
+        val accion = dia(d).fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label == nombre }
+        compose.runOnIdle { accion.action() }
     }
 
     @Test fun gb03_gb04_gb05_tocarBarrasMuestraUnSoloValor() {
