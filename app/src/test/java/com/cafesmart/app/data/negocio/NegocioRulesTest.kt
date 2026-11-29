@@ -11,7 +11,10 @@ class NegocioRulesTest {
     fun armaElNegocioConElUidYLosDatosDelRegistro() {
         val n = negocioDesdeRegistro("u1", "Café La Esperanza", BusinessType.COOPERATIVA.name, "3001234567", 1_000L)
         assertEquals(
-            NegocioEntity(uid = "u1", nombre = "Café La Esperanza", tipo = "COOPERATIVA", telefono = "3001234567", creadoEn = 1_000L),
+            NegocioEntity(
+                uid = "u1", nombre = "Café La Esperanza", tipo = "COOPERATIVA", telefono = "3001234567",
+                capacidadBodegaKg = 3_000.0, creadoEn = 1_000L,
+            ),
             n
         )
     }
@@ -31,11 +34,22 @@ class NegocioRulesTest {
         }
     }
 
-    // Capacidad 0 = bodega sin configurar; el bulto empieza en 40,7 kg (se configurarán en Ajustes).
+    // La bodega empieza en 3.000 kg y el bulto en 40,7 kg; los dos se cambian en Ajustes.
     @Test
-    fun alRegistrarseLaBodegaQuedaSinConfigurarYElBultoEn40Coma7() {
+    fun alRegistrarseLaBodegaEmpiezaEn3000YElBultoEn40Coma7() {
         val n = negocioDesdeRegistro("u1", "X", "COMPRAVENTA", "1", 0L)
-        assertEquals(0.0, n.capacidadBodegaKg, 0.0)
+        assertEquals(3_000.0, n.capacidadBodegaKg, 0.0)
         assertEquals(40.7, n.pesoBultoKg, 0.0)
+    }
+
+    // BOD-08 y BOD-09: solo se completa la capacidad que nunca se configuró.
+    @Test
+    fun capacidadInicialSoloParaLaBodegaSinConfigurar() {
+        val sin = NegocioEntity(uid = "u1", nombre = "X", tipo = "COMPRAVENTA", telefono = "1", creadoEn = 0L)
+        assertEquals(3_000.0, conCapacidadInicial(sin)!!.capacidadBodegaKg, 0.0)
+        assertEquals("X", conCapacidadInicial(sin)!!.nombre)
+        for (kg in listOf(5_000.0, 8_000.0, 2_500.0)) {
+            assertEquals(null, conCapacidadInicial(sin.copy(capacidadBodegaKg = kg)))
+        }
     }
 }

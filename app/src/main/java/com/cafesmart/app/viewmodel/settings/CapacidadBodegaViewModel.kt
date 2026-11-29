@@ -16,7 +16,7 @@ import kotlin.coroutines.cancellation.CancellationException
 
 // Pantalla "Ajustes · Capacidad de bodega": cuántos kilos caben y cuánto pesa un bulto (entidad Negocio en Room).
 
-const val AVISO_CAPACIDAD_ERROR = "No se pudo guardar. Inténtalo de nuevo."
+const val AVISO_CAPACIDAD_ERROR = "No se pudo actualizar la capacidad de bodega. Inténtalo nuevamente."
 const val AVISO_CAPACIDAD_SIN_NEGOCIO = "Primero completa la información de tu empresa en Ajustes."
 
 /**
