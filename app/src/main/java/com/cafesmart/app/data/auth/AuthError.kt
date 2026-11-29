@@ -12,6 +12,8 @@ enum class AuthError(val mensaje: String) {
     SIN_CONEXION("No hay conexión a Internet. Revisa tu red e inténtalo de nuevo."),
     CORREO_NO_REGISTRADO("No encontramos una cuenta con ese correo. Revísalo o crea una cuenta nueva."),
     GOOGLE_NO_DISPONIBLE("Confirmar con Google estará disponible pronto. Por ahora usa una cuenta de correo."),
+    GOOGLE_ERROR("No pudimos conectar con tu cuenta de Google. Inténtalo de nuevo."),
+    CUENTA_EXISTE_CON_OTRO_METODO("Ya existe una cuenta con este correo. Inicia sesión con tu contraseña."),
     METODO_NO_HABILITADO("El ingreso con correo y contraseña no está habilitado en Firebase. Avisa al equipo."),
     DESCONOCIDO("Algo salió mal. Inténtalo de nuevo.")
 }
@@ -27,6 +29,7 @@ fun authErrorDesdeCodigo(codigo: String?): AuthError = when (codigo) {
     "ERROR_TOO_MANY_REQUESTS" -> AuthError.DEMASIADOS_INTENTOS
     "ERROR_NETWORK_REQUEST_FAILED" -> AuthError.SIN_CONEXION
     "ERROR_OPERATION_NOT_ALLOWED" -> AuthError.METODO_NO_HABILITADO
+    "ERROR_ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL" -> AuthError.CUENTA_EXISTE_CON_OTRO_METODO
     else -> AuthError.DESCONOCIDO
 }
 

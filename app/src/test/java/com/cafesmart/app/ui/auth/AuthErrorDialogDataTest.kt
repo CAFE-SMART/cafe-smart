@@ -67,6 +67,16 @@ class AuthErrorDialogDataTest {
     }
 
     @Test
+    fun errorDeGoogleEnLoginTieneUnSoloBotonRegresar() {
+        listOf(AuthError.GOOGLE_ERROR, AuthError.CUENTA_EXISTE_CON_OTRO_METODO).forEach { error ->
+            val d = authErrorDialogData(error, AuthOrigin.LOGIN)
+            assertEquals("No pudimos iniciar sesión", d.title)
+            assertEquals("Regresar", d.primaryText)
+            assertNull(d.secondaryText)
+        }
+    }
+
+    @Test
     fun todaCombinacionTieneTituloMensajeYBotonPrincipal() {
         AuthError.entries.forEach { error ->
             AuthOrigin.entries.forEach { origen ->

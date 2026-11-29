@@ -3,6 +3,8 @@ package com.cafesmart.app.ui.auth
 import com.cafesmart.app.data.auth.AuthError
 import com.cafesmart.app.data.auth.AuthRepository
 import com.cafesmart.app.data.auth.AuthResult
+import com.cafesmart.app.data.auth.ProveedorTokenGoogle
+import com.cafesmart.app.data.auth.ResultadoTokenGoogle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -23,6 +25,8 @@ private class RepositorioFalso(var resultado: AuthResult = AuthResult.Success) :
     var llamadasRegister = 0
     var cerrada = false
     var ultimoNombre: String? = null
+    var llamadasGoogle = 0
+    var ultimoTokenGoogle: String? = null
 
     override suspend fun signIn(email: String, password: String): AuthResult {
         llamadasSignIn++
@@ -35,10 +39,25 @@ private class RepositorioFalso(var resultado: AuthResult = AuthResult.Success) :
         return resultado
     }
 
+    override suspend fun signInWithGoogle(idToken: String): AuthResult {
+        llamadasGoogle++
+        ultimoTokenGoogle = idToken
+        return resultado
+    }
+
     override suspend fun sendPasswordReset(email: String): AuthResult = resultado
 
     override fun signOut() {
         cerrada = true
+    }
+}
+
+/** Proveedor de Google falso: responde lo que le digamos y cuenta las veces que se le pide el token. */
+private class ProveedorGoogleFalso(var resultado: ResultadoTokenGoogle) : ProveedorTokenGoogle {
+    var llamadas = 0
+    override suspend fun obtenerIdToken(): ResultadoTokenGoogle {
+        llamadas++
+        return resultado
     }
 }
 
@@ -132,5 +151,69 @@ class AuthViewModelFirebaseTest {
         assertTrue(repo.cerrada)
         assertEquals("", vm.uiState.loginEmail)
         assertEquals("", vm.uiState.loginPassword)
+    }
+
+    // ---------------- Continuar con Google ----------------
+
+    @Test
+    fun googleConTokenEntraYEmiteLoggedIn() = runTest {
+        val repo = RepositorioFalso()
+        val vm = AuthViewModel(repo)
+        vm.loginConGoogle(ProveedorGoogleFalso(ResultadoTokenGoogle.Token("token-de-prueba")))
+        assertEquals(AuthEvent.LoggedIn, vm.events.first())
+        assertEquals("token-de-prueba", repo.ultimoTokenGoogle)
+        assertEquals(1, repo.llamadasGoogle)
+        assertFalse(vm.state.value.isSubmitting)
+    }
+
+    @Test
+    fun googleSiFirebaseRechazaEmiteLoginFailedConSuError() = runTest {
+        val repo = RepositorioFalso(AuthResult.Failure(AuthError.CUENTA_EXISTE_CON_OTRO_METODO))
+        val vm = AuthViewModel(repo)
+        vm.loginConGoogle(ProveedorGoogleFalso(ResultadoTokenGoogle.Token("t")))
+        assertEquals(AuthEvent.LoginFailed(AuthError.CUENTA_EXISTE_CON_OTRO_METODO), vm.events.first())
+        assertFalse(vm.state.value.isSubmitting)
+    }
+
+    @Test
+    fun googleSinConexionEnFirebaseDiceSinConexion() = runTest {
+        val repo = RepositorioFalso(AuthResult.Failure(AuthError.SIN_CONEXION))
+        val vm = AuthViewModel(repo)
+        vm.loginConGoogle(ProveedorGoogleFalso(ResultadoTokenGoogle.Token("t")))
+        assertEquals(AuthEvent.LoginFailed(AuthError.SIN_CONEXION), vm.events.first())
+    }
+
+    @Test
+    fun googleFallaDeGoogleEmiteGoogleErrorSinLlamarAFirebase() = runTest {
+        val repo = RepositorioFalso()
+        val vm = AuthViewModel(repo)
+        vm.loginConGoogle(ProveedorGoogleFalso(ResultadoTokenGoogle.Falla(AuthError.GOOGLE_ERROR)))
+        assertEquals(AuthEvent.LoginFailed(AuthError.GOOGLE_ERROR), vm.events.first())
+        assertEquals(0, repo.llamadasGoogle)
+        assertFalse(vm.state.value.isSubmitting)
+    }
+
+    @Test
+    fun googleCanceladoNoEmiteNadaNiLlamaAFirebaseYQuitaElCargando() = runTest {
+        val repo = RepositorioFalso()
+        val vm = AuthViewModel(repo)
+        vm.loginConGoogle(ProveedorGoogleFalso(ResultadoTokenGoogle.Cancelado))
+        assertEquals(0, repo.llamadasGoogle)
+        assertFalse(vm.state.value.isSubmitting)
+        // Sin eventos: un intento posterior con éxito es el primer (y único) evento que llega.
+        vm.loginConGoogle(ProveedorGoogleFalso(ResultadoTokenGoogle.Token("t")))
+        assertEquals(AuthEvent.LoggedIn, vm.events.first())
+    }
+
+    @Test
+    fun googleConUnEnvioEnCursoNoPideOtroToken() = runTest {
+        // Este dispatcher no ejecuta solo: el primer intento queda en curso y el segundo se ignora.
+        Dispatchers.setMain(kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))
+        val proveedor = ProveedorGoogleFalso(ResultadoTokenGoogle.Token("t"))
+        val vm = AuthViewModel(RepositorioFalso())
+        vm.loginConGoogle(proveedor)
+        vm.loginConGoogle(proveedor)
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, proveedor.llamadas)
     }
 }
