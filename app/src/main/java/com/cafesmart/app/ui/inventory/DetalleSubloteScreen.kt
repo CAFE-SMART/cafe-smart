@@ -210,7 +210,11 @@ private fun Contenido(
                     // En horizontal (ancho de tableta o teléfono girado) los tres botones van en una fila: antes el pie
                     // ocupaba casi la mitad de la altura y dejaba poco espacio al contenido.
                     if (maxWidth >= ANCHO_PIE_EN_UNA_FILA) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             vender(Modifier.weight(1f))
                             secundarias.forEach { BotonSecundario(it, Modifier.weight(1f)) }
                         }
