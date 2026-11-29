@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+: la ventana de arranque del sistema usa el azul oscuro del Splash (#03143B).
+         Sin esto se veía casi un segundo en blanco antes del Splash. El resto del tema no cambia. -->
+    <style name="Theme.Cafesmart" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowSplashScreenBackground">#03143B</item>
+    </style>
+</resources>
