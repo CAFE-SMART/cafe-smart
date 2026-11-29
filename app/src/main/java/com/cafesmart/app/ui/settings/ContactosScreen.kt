@@ -9,6 +9,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.remember
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,59 +53,58 @@ fun ContactosScreen(estado: ContactosUiState, vm: ContactosViewModel, onBack: ()
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(SurfaceScreen).imePadding()) {
         EncabezadoPantalla(titulo = "Clientes y productores", onBack = onBack)
-        Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.s20, vertical = Spacing.s16),
+        // La lista puede crecer con cada compra y venta: LazyColumn compone solo lo visible; cada contacto tiene su id
+        // como clave, así una edición o un filtro no rehace las demás filas.
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = Spacing.s20, vertical = Spacing.s16),
             verticalArrangement = Arrangement.spacedBy(Spacing.s16),
         ) {
-            Row(Modifier.fillMaxWidth().background(SurfaceSoft, AppShapes.medium).padding(4.dp)) {
-                TipoContacto.entries.forEach { tipo ->
-                    Box(
-                        Modifier.weight(1f).heightIn(min = 48.dp)
-                            .background(if (estado.tipo == tipo) SurfaceCard else SurfaceSoft, AppShapes.medium)
-                            .selectable(selected = estado.tipo == tipo, role = Role.Tab, onClick = { vm.elegirTipo(tipo) }),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(tipo.etiqueta, style = AppTypography.labelField) }
+            item(key = "pestanas") {
+                Row(Modifier.fillMaxWidth().background(SurfaceSoft, AppShapes.medium).padding(4.dp)) {
+                    TipoContacto.entries.forEach { tipo ->
+                        Box(
+                            Modifier.weight(1f).heightIn(min = 48.dp)
+                                .background(if (estado.tipo == tipo) SurfaceCard else SurfaceSoft, AppShapes.medium)
+                                .selectable(selected = estado.tipo == tipo, role = Role.Tab, onClick = { vm.elegirTipo(tipo) }),
+                            contentAlignment = Alignment.Center,
+                        ) { Text(tipo.etiqueta, style = AppTypography.labelField) }
+                    }
                 }
             }
             if (esCliente && !estado.clientesDisponibles) {
-                Text("Los clientes aún no están disponibles.", style = AppTypography.bodyMd.copy(color = TextSecondary))
+                item(key = "no_disponible") {
+                    Text("Los clientes aún no están disponibles.", style = AppTypography.bodyMd.copy(color = TextSecondary))
+                }
             } else {
-                AppTextField("Buscar un contacto", estado.busqueda, vm::buscar, placeholder = "Nombre o documento")
-                if (estado.busqueda.isNotEmpty()) {
-                    TextButton(onClick = { vm.buscar("") }) { Text("Limpiar búsqueda", style = AppTypography.buttonLink) }
+                item(key = "buscar") {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
+                        AppTextField("Buscar un contacto", estado.busqueda, vm::buscar, placeholder = "Nombre o documento")
+                        if (estado.busqueda.isNotEmpty()) {
+                            TextButton(onClick = { vm.buscar("") }) { Text("Limpiar búsqueda", style = AppTypography.buttonLink) }
+                        }
+                    }
                 }
                 when {
-                    estado.cargando -> CircularProgressIndicator(color = Primary)
-                    estado.error != null && estado.delTipo.isEmpty() -> {
-                        Text(estado.error, style = AppTypography.bodyMd.copy(color = ErrorText))
-                        TextButton(onClick = vm::cargar) { Text("Reintentar", style = AppTypography.buttonLink) }
+                    estado.cargando -> item(key = "cargando") { CircularProgressIndicator(color = Primary) }
+                    estado.error != null && estado.delTipo.isEmpty() -> item(key = "error") {
+                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
+                            Text(estado.error, style = AppTypography.bodyMd.copy(color = ErrorText))
+                            TextButton(onClick = vm::cargar) { Text("Reintentar", style = AppTypography.buttonLink) }
+                        }
                     }
                     else -> {
-                        Text("${estado.visibles.size} ${if (estado.visibles.size == 1) singular else plural}", style = AppTypography.labelField.copy(color = TextMuted))
-                        if (estado.visibles.isEmpty()) Text(
-                            if (estado.delTipo.isEmpty()) "Aún no tienes $plural registrados." else "No se encontraron $plural.",
-                            style = AppTypography.bodyMd,
-                        )
-                        estado.visibles.forEach { productor ->
-                            Row(
-                                Modifier.fillMaxWidth().background(SurfaceCard, AppShapes.medium)
-                                    .border(BorderStroke(1.dp, BorderDefault), AppShapes.medium)
-                                    .clickable(role = Role.Button, onClickLabel = "Editar ${productor.nombre}") { vm.editar(productor) }
-                                    .padding(Spacing.s16),
-                                horizontalArrangement = Arrangement.spacedBy(Spacing.s12), verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                val iniciales = productor.nombre.trim().split(Regex("\\s+")).take(2).mapNotNull { it.firstOrNull() }.joinToString("").uppercase()
-                                Box(Modifier.size(44.dp).background(SurfaceSelected, CircleShape), contentAlignment = Alignment.Center) {
-                                    Text(iniciales, style = AppTypography.labelField.copy(color = Primary))
-                                }
-                                Column(Modifier.weight(1f)) {
-                                    Text(productor.nombre, style = AppTypography.labelField)
-                                    Text("${if (productor.tipoDocumento == TipoDocumento.NIT) "NIT" else "Cédula"} ${productor.documento}", style = AppTypography.helper.copy(color = TextMuted))
-                                    if (productor.telefono.isNotBlank()) Text(productor.telefono, style = AppTypography.helper.copy(color = TextMuted))
-                                }
-                                Icon(AppIcons.ChevronRight, contentDescription = null, tint = TextMuted)
+                        item(key = "cantidad") {
+                            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
+                                Text("${estado.visibles.size} ${if (estado.visibles.size == 1) singular else plural}", style = AppTypography.labelField.copy(color = TextMuted))
+                                if (estado.visibles.isEmpty()) Text(
+                                    if (estado.delTipo.isEmpty()) "Aún no tienes $plural registrados." else "No se encontraron $plural.",
+                                    style = AppTypography.bodyMd,
+                                )
                             }
+                        }
+                        items(estado.visibles, key = { it.id }, contentType = { "contacto" }) { productor ->
+                            FilaContacto(productor, onEditar = { vm.editar(productor) })
                         }
                     }
                 }
@@ -200,5 +202,29 @@ fun ContactosScreen(estado: ContactosUiState, vm: ContactosViewModel, onBack: ()
             onDismiss = vm::ocultarAvisoEliminar,
             confirmar = AccionDialogo("Entendido", EstiloAccion.PRINCIPAL, vm::ocultarAvisoEliminar, tag = "contacto_entendido"),
         )
+    }
+}
+
+@Composable
+private fun FilaContacto(productor: com.cafesmart.app.data.model.Productor, onEditar: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(SurfaceCard, AppShapes.medium)
+            .border(BorderStroke(1.dp, BorderDefault), AppShapes.medium)
+            .clickable(role = Role.Button, onClickLabel = "Editar ${productor.nombre}", onClick = onEditar)
+            .padding(Spacing.s16),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s12), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val iniciales = remember(productor.nombre) {
+            productor.nombre.trim().split(Regex("\\s+")).take(2).mapNotNull { it.firstOrNull() }.joinToString("").uppercase()
+        }
+        Box(Modifier.size(44.dp).background(SurfaceSelected, CircleShape), contentAlignment = Alignment.Center) {
+            Text(iniciales, style = AppTypography.labelField.copy(color = Primary))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(productor.nombre, style = AppTypography.labelField)
+            Text("${if (productor.tipoDocumento == TipoDocumento.NIT) "NIT" else "Cédula"} ${productor.documento}", style = AppTypography.helper.copy(color = TextMuted))
+            if (productor.telefono.isNotBlank()) Text(productor.telefono, style = AppTypography.helper.copy(color = TextMuted))
+        }
+        Icon(AppIcons.ChevronRight, contentDescription = null, tint = TextMuted)
     }
 }
