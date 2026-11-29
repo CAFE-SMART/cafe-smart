@@ -191,6 +191,7 @@ class VentaDaoFalso : VentaDao {
         detalles = detalles + item
     }
     override suspend fun listar() = filas.sortedBy { it.id }
+    override suspend fun listarDetalle() = detalles.sortedWith(compareBy({ it.ventaId }, { it.subloteId }))
 }
 
 // Imita SecadoDao: ids que asigna la base, la llave primaria (secado_id, sublote_id), la llave foránea del sublote

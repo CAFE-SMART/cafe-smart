@@ -80,6 +80,21 @@ class VentasRoomTest {
         assertNull(db.ventaDao().listar().single().clienteId)
     }
 
+    @Test
+    fun listarDetalleDevuelveLasFilasDeTodasLasVentas() = runBlocking {
+        val a = crearSublote(50.0)
+        val b = crearSublote(30.0)
+        val v1 = db.ventaDao().insertar(VentaEntity(clienteId = null, fecha = fecha, totalRecibido = 150_000))
+        db.ventaDao().insertarDetalle(VentaSubloteEntity(v1, a, pesoKg = 10.0, precioKg = 15_000))
+        val v2 = db.ventaDao().insertar(VentaEntity(clienteId = null, fecha = fecha, totalRecibido = 400_000))
+        db.ventaDao().insertarDetalle(VentaSubloteEntity(v2, b, pesoKg = 20.0, precioKg = 20_000))
+        db.ventaDao().insertarDetalle(VentaSubloteEntity(v2, a, pesoKg = 5.0, precioKg = 20_000))
+
+        val detalle = db.ventaDao().listarDetalle()
+        // Ordenadas por venta y, dentro de cada venta, por sublote.
+        assertEquals(listOf(v1 to a, v2 to a, v2 to b), detalle.map { it.ventaId to it.subloteId })
+    }
+
     // ── SubloteDao.descontar ───────────────────────────────
 
     @Test
