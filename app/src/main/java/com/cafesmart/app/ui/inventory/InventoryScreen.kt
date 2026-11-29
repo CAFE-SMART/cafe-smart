@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -117,7 +118,9 @@ fun InventoryScreen(
     onAjustarBodega: () -> Unit,
     onRegistrarCompra: () -> Unit,
     onNavegar: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // Fila "Café en proceso de secado" del filtro: lleva a "Secados en curso".
+    onSecadoClick: (() -> Unit)? = null
 ) {
     Scaffold(
         modifier = modifier,
@@ -154,7 +157,7 @@ fun InventoryScreen(
                     ResumenBodega(resumen = estado.resumen, onAjustarBodega = onAjustarBodega)
                 }
                 item(key = "filtro") {
-                    FiltroPorTipo(seleccionado = null, onTipoClick = onTipoClick)
+                    FiltroPorTipo(seleccionado = null, onTipoClick = onTipoClick, onSecadoClick = onSecadoClick)
                 }
                 item(key = "encabezado") {
                     EncabezadoLista(orden = estado.orden, onOrdenChange = onOrdenChange)
@@ -304,8 +307,11 @@ private fun AnilloCapacidad(porcentaje: Double, color: Color, modifier: Modifier
 internal fun FiltroPorTipo(
     seleccionado: TipoCafe?,
     onTipoClick: (TipoCafe) -> Unit,
-    onTodosClick: () -> Unit = {}
+    onTodosClick: () -> Unit = {},
+    // Fila "Café en proceso de secado" debajo de los chips: solo se dibuja si se pasa. Navega a otra pantalla, no filtra.
+    onSecadoClick: (() -> Unit)? = null
 ) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -327,6 +333,32 @@ internal fun FiltroPorTipo(
                 modifier = Modifier.weight(1f)
             )
         }
+    }
+    if (onSecadoClick != null) FilaEnSecado(onClick = onSecadoClick)
+    }
+}
+
+// Fila de ancho completo con el estilo de las tarjetas del Inventario: "Café en proceso de secado" y una flecha a la derecha.
+@Composable
+private fun FilaEnSecado(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(FormaTarjetaTipo)
+            .background(SurfaceCard)
+            .border(1.dp, BorderDefault, FormaTarjetaTipo)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .testTag("inventario_fila_en_secado"),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = "Café en proceso de secado", style = Texto13Semi, color = TextPrimary, modifier = Modifier.weight(1f))
+        Icon(
+            imageVector = AppIcons.ChevronRight,
+            contentDescription = null,
+            tint = TextMuted,
+            modifier = Modifier.size(18.dp)
+        )
     }
 }
 

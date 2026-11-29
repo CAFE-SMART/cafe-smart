@@ -75,6 +75,8 @@ fun CalidadesTipoScreen(
     onAjustarBodega: () -> Unit,
     onNavegar: (String) -> Unit,
     modifier: Modifier = Modifier,
+    // Fila "Café en proceso de secado" del filtro: lleva a "Secados en curso".
+    onSecadoClick: (() -> Unit)? = null,
 ) {
     Scaffold(
         modifier = modifier,
@@ -98,7 +100,7 @@ fun CalidadesTipoScreen(
             item(key = "titulo") { Text("Inventario", style = TituloPantalla) }
             item(key = "resumen") { ResumenBodega(estado.resumen, onAjustarBodega) }
             item(key = "filtro") {
-                FiltroPorTipo(seleccionado = tipo, onTipoClick = onTipoClick, onTodosClick = onTodosClick)
+                FiltroPorTipo(seleccionado = tipo, onTipoClick = onTipoClick, onTodosClick = onTodosClick, onSecadoClick = onSecadoClick)
             }
             if (!hayCafe) {
                 item(key = "vacio") {
