@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.offset
@@ -134,8 +136,6 @@ fun InventoryScreen(
             Box(modifier = Modifier.fillMaxSize().padding(innerPadding))
         } else if (estado.resumen.estaVacio) {
             EstadoVacio(
-                resumen = estado.resumen,
-                onAjustarBodega = onAjustarBodega,
                 onRegistrarCompra = onRegistrarCompra,
                 modifier = Modifier.padding(innerPadding)
             )
@@ -506,32 +506,27 @@ internal fun colorDelTipo(tipo: TipoCafe): Color = when (tipo) {
 
 // "Inventario · Vacío": título arriba y, en el centro del resto de la pantalla, ilustración, mensaje y botón.
 @Composable
-private fun EstadoVacio(
-    resumen: ResumenInventario,
-    onAjustarBodega: () -> Unit,
-    onRegistrarCompra: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    // Con la tarjeta de la bodega arriba el contenido puede no caber (letra grande, pantalla pequeña): se desplaza en
-    // lugar de aplastar el botón "Registrar compra".
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = Spacing.s20)
-            .padding(top = Spacing.s48, bottom = Spacing.s16)
-    ) {
-        Text(text = "Inventario", style = TituloPantalla)
-        // Sin café la bodega igual existe: se ve su capacidad (0 kg de 3.000 kg, 0 %), como en Inicio.
-        // "Kg en 0 con capacidad = bodega vacía (normal)" (CLAUDE.md). Reutiliza la tarjeta de la lista.
-        Spacer(Modifier.height(Spacing.s16))
-        ResumenBodega(resumen = resumen, onAjustarBodega = onAjustarBodega)
-        Box(
+private fun EstadoVacio(onRegistrarCompra: () -> Unit, modifier: Modifier = Modifier) {
+    // Sin café no se muestra la tarjeta de la bodega (decisión de la usuaria); vuelve al haber sublotes.
+    // El bloque se centra en el espacio libre, pero con letra grande o pantalla pequeña se desplaza: antes un
+    // Box con weight(1f) recibía menos alto del que necesitaba y aplastaba "Registrar compra" sin texto.
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val altoDisponible = maxHeight
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = Spacing.s28),
-            contentAlignment = Alignment.Center
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.s20)
+                .padding(top = Spacing.s48, bottom = Spacing.s16)
         ) {
+            Text(text = "Inventario", style = TituloPantalla)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // Ocupa al menos el alto que queda bajo el título (para centrar); si hace falta más, crece.
+                    .heightIn(min = (altoDisponible - Spacing.s48 - Spacing.s16 - 48.dp).coerceAtLeast(0.dp)),
+                contentAlignment = Alignment.Center
+            ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(28.dp)
@@ -566,6 +561,7 @@ private fun EstadoVacio(
                     }
                 )
             }
+        }
         }
     }
 }
