@@ -2,6 +2,7 @@ package com.cafesmart.app.viewmodel.contactos
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cafesmart.app.data.borradores.BorradorDeOperacion
 import com.cafesmart.app.data.model.Cliente
 import com.cafesmart.app.data.model.Productor
 import com.cafesmart.app.data.model.TipoDocumento
@@ -166,11 +167,48 @@ class ContactosViewModel(
     private val repositorio: PurchaseRepository,
     // Ventas en Room: clientes. null = todavía no conectado (la pestaña Clientes lo dice).
     private val clientesRepo: VentaRepository? = null,
+    // Formulario sin guardar (mismo mecanismo que Compras y Ventas). null = sin borrador (pruebas y vistas previas).
+    private val borrador: BorradorDeOperacion? = null,
 ) : ViewModel() {
     private val _estado = MutableStateFlow(ContactosUiState(clientesDisponibles = clientesRepo != null))
     val estado: StateFlow<ContactosUiState> = _estado
 
-    init { cargar() }
+    // true hasta revisar el borrador guardado: mientras tanto no se guarda nada, para no borrarlo antes de usarlo.
+    private var revisarBorrador = borrador != null
+
+    init {
+        cargar()
+        if (borrador != null) {
+            // Cada cambio del formulario se recuerda; cerrarlo (guardado, descartado o sin cambios) borra el borrador.
+            viewModelScope.launch {
+                _estado.collect { e -> if (!revisarBorrador) borrador.guardar(BorradorContacto.de(e)?.codificar()) }
+            }
+        }
+    }
+
+    /**
+     * Abre el formulario que quedó sin guardar, ya con las listas cargadas para validarlo: si era una edición y ese
+     * contacto ya no existe, no se aplica a otro y se avisa. No guarda nada: solo devuelve lo escrito.
+     */
+    private fun recuperarBorrador() {
+        if (!revisarBorrador) return
+        revisarBorrador = false
+        val b = decodificarBorradorContacto(borrador?.leer()) ?: return
+        _estado.update { s ->
+            if (b.tipo == TipoContacto.CLIENTES && !s.clientesDisponibles) return@update s
+            val lista = if (b.tipo == TipoContacto.CLIENTES) s.clientes else s.productores
+            val original = b.id?.let { id -> lista.firstOrNull { it.id == id } }
+            if (b.id != null && original == null) {
+                s.copy(aviso = AvisoUi(avisoContactoYaNoExiste(b.tipo), TipoAviso.ERROR))
+            } else {
+                s.copy(
+                    tipo = b.tipo, enEdicion = original, creando = original == null, datos = b.datos,
+                    errores = ErroresContacto(), error = null,
+                    aviso = AvisoUi(avisoContactoRecuperado(b.tipo), TipoAviso.EXITO),
+                )
+            }
+        }
+    }
 
     fun cargar() {
         _estado.update { it.copy(cargando = true, error = null) }
@@ -180,6 +218,7 @@ class ContactosViewModel(
                 // Los más recientes primero, igual que el paso 1 de Ventas.
                 val clientes = clientesRepo?.listarClientes().orEmpty().reversed().map { it.comoContacto() }
                 _estado.update { it.copy(productores = lista, clientes = clientes, cargando = false) }
+                recuperarBorrador()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -976,7 +976,15 @@ fun AppNavHost(
 
         composable(Routes.SETTINGS_CONTACTS) {
             val vm: com.cafesmart.app.viewmodel.contactos.ContactosViewModel = viewModel {
-                com.cafesmart.app.viewmodel.contactos.ContactosViewModel(compras, ventas)
+                com.cafesmart.app.viewmodel.contactos.ContactosViewModel(
+                    compras, ventas,
+                    // Formulario sin guardar: por cuenta y aparte en la demostración, como Compras y Ventas.
+                    BorradorDeOperacion(
+                        AlmacenBorradoresPreferencias(context),
+                        claveBorrador(TipoOperacion.CONTACTO, FirebaseSessionGateway.usuarioActual()?.uid, CuentaLocal.demo),
+                        createSavedStateHandle(),
+                    ),
+                )
             }
             val estado by vm.estado.collectAsState()
             com.cafesmart.app.ui.settings.ContactosScreen(estado, vm, onBack = { navController.popBackStack() })

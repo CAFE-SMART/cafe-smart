@@ -34,7 +34,7 @@ class AlmacenBorradoresMemoria : AlmacenBorradores {
 }
 
 /** Tipos de operación con borrador. */
-enum class TipoOperacion(val prefijo: String) { COMPRA("compra"), VENTA("venta") }
+enum class TipoOperacion(val prefijo: String) { COMPRA("compra"), VENTA("venta"), CONTACTO("contacto") }
 
 /**
  * "compra:<uid>" o "compra:sin_sesion". El uid identifica la cuenta, no es un secreto. En la variante de demostración
