@@ -1,5 +1,6 @@
 package com.cafesmart.app.navigation
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
@@ -10,7 +11,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import com.cafesmart.app.data.finanzas.AlmacenClaveFinancieraLocal
 import com.cafesmart.app.data.finanzas.FinanzasLocal
-import com.cafesmart.app.data.finanzas.SinDatosFinancieros
+import com.cafesmart.app.data.finanzas.OrigenFinancieroRoom
+import com.cafesmart.app.ui.finance.GraficasFinancieras
+import com.cafesmart.app.viewmodel.finance.GraficasFinancierasViewModel
 import com.cafesmart.app.data.finanzas.FirebaseConfirmacionCuenta
 import com.cafesmart.app.data.finanzas.fechaDeHoy
 import com.cafesmart.app.ui.finance.AccesoFinancieroScreen
@@ -29,6 +32,11 @@ import com.cafesmart.app.viewmodel.finance.ResumenFinancieroViewModel
 import com.cafesmart.app.data.negocio.NegocioRepository
 import com.cafesmart.app.data.negocio.negocioDesdeRegistro
 import com.cafesmart.app.data.session.FirebaseSessionGateway
+import com.cafesmart.app.data.borradores.AlmacenBorradoresPreferencias
+import com.cafesmart.app.data.borradores.BorradorDeOperacion
+import com.cafesmart.app.data.borradores.TipoOperacion
+import com.cafesmart.app.data.borradores.claveBorrador
+import androidx.lifecycle.createSavedStateHandle
 import com.cafesmart.app.data.session.DestinoInicial
 import com.cafesmart.app.data.session.PreferenciaNotificacionesLocal
 import com.cafesmart.app.data.session.PreferenciaSesionLocal
@@ -91,11 +99,14 @@ import com.cafesmart.app.ui.screens.sale.SaleStep2Flow
 import com.cafesmart.app.ui.screens.sale.SaleStep3Flow
 import com.cafesmart.app.ui.screens.sale.SaleSuccessFlow
 import com.cafesmart.app.data.model.TipoCafe
+import com.cafesmart.app.ui.inventory.CalidadesTipoScreen
 import com.cafesmart.app.ui.inventory.DetalleSubloteRoute
 import com.cafesmart.app.ui.inventory.InventoryScreen
+import com.cafesmart.app.ui.inventory.SublotesGrupoScreen
 import com.cafesmart.app.ui.settings.NegocioInfoScreen
 import com.cafesmart.app.ui.settings.SettingsScreen
 import com.cafesmart.app.viewmodel.inventory.InventoryViewModel
+import com.cafesmart.app.viewmodel.home.HomeViewModel
 import com.cafesmart.app.viewmodel.inventory.tipoCafeDesdeRuta
 import com.cafesmart.app.viewmodel.purchase.PurchaseViewModel
 import com.cafesmart.app.viewmodel.drying.FinalizarSecadoViewModel
@@ -396,11 +407,28 @@ fun AppNavHost(
         composable(Routes.HOME) {
             var showLogoutConfirmation by remember { mutableStateOf(false) }
 
+            // Datos reales de Room: los mismos sublotes, capacidad y peso del bulto que Inventario, y las compras
+            // guardadas para el "Resumen del día". Se actualiza solo cuando Compras (o Gastos) guarda algo.
+            val homeViewModel: HomeViewModel = viewModel {
+                HomeViewModel(
+                    inventario = inventario,
+                    compras = AppDatabase.obtener(context).compraDao().observarTodas(),
+                    negocios = negocios,
+                    uid = FirebaseSessionGateway.usuarioActual()?.uid,
+                    nombresProductores = { AppDatabase.obtener(context).productorDao().listar().associate { it.id to it.nombre } },
+                    // ventas = null: Ventas en Room llega con el PR #43; hasta entonces Inicio no inventa ventas.
+                )
+            }
+            val homeState by homeViewModel.uiState.collectAsState()
+
             HomeScreen(
+                estado = homeState,
+                onReintentar = homeViewModel::reintentar,
                 onSalir = { showLogoutConfirmation = true },
                 onRegistrarGasto = { navController.navigateTo(Routes.EXPENSE_NEW) },
                 onVerGastos = { navController.navigateTo(Routes.EXPENSES) },
-                onVerSublotes = { navController.navigateTo(Routes.INVENTORY_LIST) },
+                // "Ver todos" no tiene un grupo concreto: abre el Resumen de inventario.
+                onVerSublotes = { navController.navigateTo(Routes.INVENTORY) },
                 // La barra inferior manda el nombre de la pestaña.
                 onNavegar = { destino ->
                     when (destino) {
@@ -410,9 +438,11 @@ fun AppNavHost(
                         "ajustes" -> navController.navigateTo(Routes.SETTINGS)
                     }
                 },
-                onActualizar = { /* TODO ciclo 2 */ },
+                // Vuelve a leer Room (inventario, compras y nombres de productores).
+                onActualizar = homeViewModel::actualizar,
                 onAjustarBodega = { navController.navigateTo(Routes.SETTINGS_WAREHOUSE) },
-                onAbrirSublote = { /* TODO ciclo 2 */ }
+                // Abre el detalle del sublote real que se tocó (su id de Room).
+                onAbrirSublote = { id -> navController.navigateTo(Routes.inventoryDetail(id.toString())) }
             )
 
             if (showLogoutConfirmation) {
@@ -443,7 +473,7 @@ fun AppNavHost(
 
             InventoryScreen(
                 estado = inventoryState,
-                // Figma: cada tipo abre su lista por calidad. Esa pantalla aún es placeholder.
+                // Figma: cada tipo abre su lista por calidad.
                 onTipoClick = { tipo -> navController.navigateTo(Routes.inventoryType(tipo.name)) },
                 onOrdenChange = inventoryViewModel::cambiarOrden,
                 onAjustarBodega = { navController.navigateTo(Routes.SETTINGS_WAREHOUSE) },
@@ -469,21 +499,48 @@ fun AppNavHost(
                 androidx.compose.runtime.LaunchedEffect(Unit) { navController.popBackStack() }
                 return@composable
             }
-            NavPlaceholder(
-                navController,
-                "Inventario · Café ${tipo.etiqueta.lowercase()} por calidad", Routes.inventoryType(tipo.name), true,
-                *listOfNotNull(
-                    "Ver sublotes de una calidad" to Routes.INVENTORY_LIST,
-                    // Solo el café verde se manda a secar.
-                    if (tipo == TipoCafe.VERDE) "Iniciar secado" to Routes.DRYING_STEP1 else null
-                ).toTypedArray()
+            val modelo: InventoryViewModel = viewModel {
+                InventoryViewModel(inventario, negocios = negocios, uid = FirebaseSessionGateway.usuarioActual()?.uid)
+            }
+            val estado by modelo.uiState.collectAsState()
+            // Las pestañas cambian el tipo en la misma pantalla: no recarga, conserva el orden y, al volver
+            // de los sublotes, sigue marcado el último tipo elegido.
+            var tipoElegido by rememberSaveable { mutableStateOf(tipo) }
+            CalidadesTipoScreen(
+                estado = estado,
+                tipo = tipoElegido,
+                onTodosClick = { navController.popBackStack(Routes.INVENTORY, inclusive = false) },
+                onTipoClick = { tipoElegido = it },
+                onCalidadClick = { loteId -> navController.navigateTo(Routes.inventoryList(loteId)) },
+                onIniciarSecado = { navController.navigateTo(Routes.DRYING_STEP1) },
+                onOrdenChange = modelo::cambiarOrden,
+                onAjustarBodega = { navController.navigateTo(Routes.SETTINGS_WAREHOUSE) },
+                onNavegar = { destino ->
+                    when (destino) {
+                        "inicio" -> navController.popBackStack(Routes.HOME, inclusive = false)
+                        "inventario" -> navController.popBackStack(Routes.INVENTORY, inclusive = false)
+                        "compras" -> navController.navigateTo(Routes.PURCHASE_STEP1)
+                        "ventas" -> navController.navigateTo(Routes.SALE_STEP1)
+                        "ajustes" -> navController.navigateTo(Routes.SETTINGS)
+                    }
+                }
             )
         }
-        composable(Routes.INVENTORY_LIST) {
-            NavPlaceholder(
-                navController,
-                "Inventario · Sublotes del grupo", Routes.INVENTORY_LIST, true,
-                "Detalle del sublote (ejemplo)" to Routes.inventoryDetail("1")
+        composable(
+            route = Routes.INVENTORY_LIST,
+            arguments = listOf(navArgument(Routes.ARG_LOTE_ID) { type = NavType.LongType })
+        ) { entry ->
+            val loteId = entry.arguments?.getLong(Routes.ARG_LOTE_ID) ?: 0L
+            val modelo: InventoryViewModel = viewModel {
+                InventoryViewModel(inventario, negocios = negocios, uid = FirebaseSessionGateway.usuarioActual()?.uid)
+            }
+            val estado by modelo.uiState.collectAsState()
+            SublotesGrupoScreen(
+                estado = estado,
+                loteId = loteId,
+                onBack = { navController.popBackStack() },
+                onOrdenChange = modelo::cambiarOrden,
+                onSubloteClick = { id -> navController.navigateTo(Routes.inventoryDetail(id.toString())) },
             )
         }
         composable(
@@ -536,7 +593,18 @@ fun AppNavHost(
         // Los pasos 1-3 y la pantalla final los resuelve PurchaseFlow con el estado del ViewModel.
         composable(Routes.PURCHASE_STEP1) {
             // viewModel { } ligado a esta entrada del NavHost: se limpia al salir de la ruta.
-            val purchaseViewModel: PurchaseViewModel = viewModel { PurchaseViewModel(compras, ocupacion) }
+            // El borrador recupera la compra a medio hacer (girar, proceso cerrado por Android o app cerrada).
+            // Clave por cuenta: otra cuenta no ve este borrador.
+            val purchaseViewModel: PurchaseViewModel = viewModel {
+                PurchaseViewModel(
+                    compras, ocupacion,
+                    BorradorDeOperacion(
+                        AlmacenBorradoresPreferencias(context),
+                        claveBorrador(TipoOperacion.COMPRA, FirebaseSessionGateway.usuarioActual()?.uid),
+                        createSavedStateHandle(),
+                    ),
+                )
+            }
             val estado by purchaseViewModel.uiState.collectAsState()
 
             // Los productores guardados en Room se leen al abrir Compras.
@@ -763,6 +831,8 @@ fun AppNavHost(
                 onGastosOperativos = { navController.navigateTo(Routes.EXPENSES) },
                 onInformacionEmpresa = { navController.navigateTo(Routes.SETTINGS_BUSINESS) },
                 onResumenFinanciero = { navController.navigateTo(Routes.FINANCE_SUMMARY) },
+                onLimitesEntrada = { navController.navigateTo(Routes.SETTINGS_LIMITS) },
+                onContactos = { navController.navigateTo(Routes.SETTINGS_CONTACTS) },
                 onCapacidadBodega = { navController.navigateTo(Routes.SETTINGS_WAREHOUSE) },
                 onProcesoSecado = { navController.navigateTo(Routes.DRYING_STEP1) },
                 aviso = settingsState.aviso,
@@ -786,6 +856,23 @@ fun AppNavHost(
             )
         }
 
+        composable(Routes.SETTINGS_CONTACTS) {
+            val vm: com.cafesmart.app.viewmodel.contactos.ContactosViewModel = viewModel {
+                com.cafesmart.app.viewmodel.contactos.ContactosViewModel(compras)
+            }
+            val estado by vm.estado.collectAsState()
+            com.cafesmart.app.ui.settings.ContactosScreen(estado, vm, onBack = { navController.popBackStack() })
+        }
+
+        composable(Routes.SETTINGS_LIMITS) {
+            val configuracion = remember {
+                com.cafesmart.app.data.limites.ConfiguracionLimites(
+                    com.cafesmart.app.data.limites.AlmacenLimitesPreferencias(context)
+                )
+            }
+            com.cafesmart.app.ui.settings.LimitesEntradaScreen(configuracion, onBack = { navController.popBackStack() })
+        }
+
         // Finanzas · Resumen financiero: pide la clave propia (o la crea en el primer acceso) y solo con ella
         // muestra el resumen. El estado del acceso vive en esta entrada: al salir se pierde y se vuelve a pedir la clave.
         composable(Routes.FINANCE_SUMMARY) {
@@ -795,17 +882,26 @@ fun AppNavHost(
             }
             val acceso by accesoViewModel.estado.collectAsState()
             if (acceso.autorizado) {
+                // Datos reales de Room: gastos y compras. Ventas (#43) y merma (#44-#46) aún no: "No disponible".
+                val origen = remember { OrigenFinancieroRoom.de(context) }
                 val resumenViewModel: ResumenFinancieroViewModel = viewModel {
-                    ResumenFinancieroViewModel(FinanzasLocal(SinDatosFinancieros, ::fechaDeHoy))
+                    ResumenFinancieroViewModel(FinanzasLocal(origen, ::fechaDeHoy))
+                }
+                // Las gráficas se crean SOLO después de ingresar la clave financiera (mismo acceso que el Resumen).
+                val graficasViewModel: GraficasFinancierasViewModel = viewModel {
+                    GraficasFinancierasViewModel(origen, ::fechaDeHoy)
                 }
                 val resumen by resumenViewModel.estado.collectAsState()
+                val graficas by graficasViewModel.estado.collectAsState()
                 ResumenFinancieroScreen(
                     estado = resumen,
                     onBack = { navController.popBackStack() },
-                    onPeriodo = resumenViewModel::cambiarPeriodo,
-                    onRecargar = resumenViewModel::recargar,
+                    // El periodo mueve el Resumen y las gráficas a la vez (la regla Hoy / 7 días es la del Resumen).
+                    onPeriodo = { resumenViewModel.cambiarPeriodo(it); graficasViewModel.cambiarPeriodo(it) },
+                    onRecargar = { resumenViewModel.recargar(); graficasViewModel.cargar() },
                     onAvisoOculto = resumenViewModel::ocultarAviso,
-                    onHistorial = { navController.navigateTo(Routes.FINANCE_HISTORY) }
+                    onHistorial = { navController.navigateTo(Routes.FINANCE_HISTORY) },
+                    graficas = { GraficasFinancieras(graficas) },
                 )
             } else {
                 AccesoFinancieroScreen(
@@ -828,7 +924,7 @@ fun AppNavHost(
         // pidió la clave propia; no hay otra entrada.
         composable(Routes.FINANCE_HISTORY) {
             val historialViewModel: HistorialFinancieroViewModel = viewModel {
-                HistorialFinancieroViewModel(FinanzasLocal(SinDatosFinancieros, ::fechaDeHoy), ::fechaDeHoy)
+                HistorialFinancieroViewModel(FinanzasLocal(OrigenFinancieroRoom.de(context), ::fechaDeHoy), ::fechaDeHoy)
             }
             val historial by historialViewModel.estado.collectAsState()
             HistorialFinancieroScreen(
