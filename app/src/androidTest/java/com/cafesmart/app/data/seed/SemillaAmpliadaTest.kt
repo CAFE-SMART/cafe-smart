@@ -95,4 +95,26 @@ class SemillaAmpliadaTest {
         assertTrue(db.ventaDao().listar().isEmpty())
         assertTrue(db.gastoDao().listarGastos().isEmpty())
     }
+
+    // Versión 3: datos de calidad (humedad) en dos sublotes secos, dentro del rango 8–15 %, una sola vez.
+    @Test fun completaLaHumedadDeDosSublotesSecosUnaSolaVez() = runBlocking {
+        cargar()
+        assertTrue(completarDatosDeCalidad(db))
+        val conHumedad = db.subloteDao().listar().filter { it.humedadPorcentaje != null }
+        assertEquals(2, conHumedad.size)
+        assertTrue(conHumedad.all { it.humedadPorcentaje!! in 8.0..15.0 && it.pesoDisponibleKg > 0.0 })
+        // Uno viene de un secado y conserva el factor del secado (dentro de 70–140); el otro es comprado.
+        val delSecado = conHumedad.single { it.secadoId != null }
+        assertTrue(delSecado.factorRendimiento!! in 70..140)
+        assertTrue(conHumedad.any { it.compraId != null })
+        db.openHelper.writableDatabase.query("PRAGMA foreign_key_check").use { assertEquals(0, it.count) }
+        // Idempotente: no agrega ni cambia nada la segunda vez.
+        assertFalse(completarDatosDeCalidad(db))
+        assertEquals(2, db.subloteDao().listar().count { it.humedadPorcentaje != null })
+    }
+
+    @Test fun losDatosDeCalidadNoTocanUnaBaseReal() = runBlocking {
+        db.productorDao().insertar(ProductorEntity(nombre = "Productor real", documento = "71234567", tipoDocumento = "CC"))
+        assertFalse(completarDatosDeCalidad(db))
+    }
 }

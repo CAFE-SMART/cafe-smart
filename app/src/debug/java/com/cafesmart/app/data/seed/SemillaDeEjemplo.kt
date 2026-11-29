@@ -129,6 +129,13 @@ suspend fun cargarDemoSiCorresponde(context: Context, uid: String) {
                 Log.i(TAG, if (amplio) "Ventas, gastos y secados de ejemplo cargados" else "Ampliación no aplicada (ya estaba o falta la semilla)")
                 prefs.edit().putBoolean(claveV2, true).apply()
             }
+            // Versión 3 (datos de calidad): humedad en dos sublotes secos. También una sola vez y sin duplicar.
+            val claveV3 = "$clave:v3"
+            if (!prefs.getBoolean(claveV3, false)) {
+                val completo = completarDatosDeCalidad(db)
+                Log.i(TAG, if (completo) "Datos de calidad de ejemplo cargados" else "Datos de calidad no aplicados (ya estaban o falta la semilla)")
+                prefs.edit().putBoolean(claveV3, true).apply()
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

@@ -132,3 +132,27 @@ suspend fun ampliarDatosDeEjemplo(db: AppDatabase, hoy: Fecha): Boolean {
     }
     return true
 }
+
+/**
+ * Versión 3 de la demostración: datos de calidad. Ningún sublote de ejemplo tenía humedad y Detalles mostraba
+ * "Sin dato" en todos. Pone humedad (dentro del rango 8–15 %) en un sublote seco que salió de un secado (ya trae el
+ * factor de rendimiento del secado, 85) y en uno seco comprado. La columna ya existe: no cambia el modelo.
+ * Solo en la base demo con la semilla de compras; si algún sublote ya tiene humedad, no hace nada (no duplica ni pisa).
+ */
+suspend fun completarDatosDeCalidad(db: AppDatabase): Boolean {
+    val docsSemilla = PRODUCTORES_SEMILLA.map { it.documento }.toSet()
+    if (db.productorDao().listar().none { it.documento in docsSemilla }) return false
+    val sublotes = db.subloteDao().listar()
+    if (sublotes.any { it.humedadPorcentaje != null }) return false
+    val tipoDeLote = db.loteDao().listar().associate { it.id to it.tipoCafe }
+    val secos = sublotes.filter { tipoDeLote[it.loteId] == TipoCafe.SECO.name && it.pesoDisponibleKg > 0.0 }
+    val delSecado = secos.firstOrNull { it.secadoId != null }
+    val comprado = secos.firstOrNull { it.compraId != null }
+    if (delSecado == null && comprado == null) return false
+    val sql = db.openHelper.writableDatabase
+    db.withTransaction {
+        delSecado?.let { sql.execSQL("UPDATE sublote SET humedad_porcentaje = ? WHERE id = ? AND humedad_porcentaje IS NULL", arrayOf<Any>(11.5, it.id)) }
+        comprado?.let { sql.execSQL("UPDATE sublote SET humedad_porcentaje = ? WHERE id = ? AND humedad_porcentaje IS NULL", arrayOf<Any>(12.0, it.id)) }
+    }
+    return true
+}
