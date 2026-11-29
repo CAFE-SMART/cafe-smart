@@ -680,7 +680,7 @@ fun AppNavHost(
             SecadoStep5Flow(
                 viewModel = vm,
                 enCurso = enCurso,
-                // El paso 5 NO sale de la pila: el paso 6 usa su ViewModel. Con gastos va al paso 7 (placeholder).
+                // El paso 5 NO sale de la pila: el paso 6 usa su ViewModel. Con gastos va al paso 7 (gastos del secado).
                 onConfirmado = { huboGastos ->
                     navController.navigateTo(if (huboGastos) Routes.DRYING_STEP7 else Routes.DRYING_STEP6)
                 },
