@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -510,9 +512,12 @@ private fun EstadoVacio(
     onRegistrarCompra: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Con la tarjeta de la bodega arriba el contenido puede no caber (letra grande, pantalla pequeña): se desplaza en
+    // lugar de aplastar el botón "Registrar compra".
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = Spacing.s20)
             .padding(top = Spacing.s48, bottom = Spacing.s16)
     ) {
@@ -523,8 +528,8 @@ private fun EstadoVacio(
         ResumenBodega(resumen = resumen, onAjustarBodega = onAjustarBodega)
         Box(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .padding(top = Spacing.s28),
             contentAlignment = Alignment.Center
         ) {
             Column(

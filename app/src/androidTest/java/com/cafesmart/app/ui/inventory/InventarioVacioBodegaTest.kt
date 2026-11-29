@@ -4,6 +4,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertTrue
 import com.cafesmart.app.ui.theme.CafesmartTheme
 import com.cafesmart.app.viewmodel.inventory.InventoryUiState
 import com.cafesmart.app.viewmodel.inventory.resumirInventario
@@ -31,5 +34,8 @@ class InventarioVacioBodegaTest {
         compose.onNodeWithText("0 kg").assertIsDisplayed()
         compose.onNodeWithText("Ajustar bodega", substring = true).performClick()
         assertEquals(1, ajustar)
+        // El botón no queda aplastado por la tarjeta de la bodega: se ve con su texto y al menos 48 dp de alto.
+        val boton = compose.onNodeWithText("Registrar compra").performScrollTo().assertIsDisplayed().fetchSemanticsNode()
+        assertTrue("«Registrar compra» quedó aplastado", boton.size.height >= with(compose.density) { 48.dp.roundToPx() } - 1)
     }
 }
