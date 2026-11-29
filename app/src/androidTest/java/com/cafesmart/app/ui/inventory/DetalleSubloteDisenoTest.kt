@@ -3,6 +3,10 @@ package com.cafesmart.app.ui.inventory
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -47,7 +51,8 @@ class DetalleSubloteDisenoTest {
             val densidad = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(densidad.density, escala)) {
                 CafesmartTheme {
-                    Box(Modifier.width(ancho).height(alto)) {
+                    // requiredWidth sin límite: el teléfono de prueba mide 375 dp y width() recortaría 411 u 834 dp.
+                    Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredWidth(ancho).requiredHeight(alto)) {
                         DetalleSubloteScreen(DetalleSubloteUiState(cargando = false, detalle = d), {}, {}, null)
                     }
                 }
