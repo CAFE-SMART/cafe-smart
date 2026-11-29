@@ -3,6 +3,18 @@ package com.cafesmart.app.ui.inventory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import com.cafesmart.app.ui.components.AccionDialogo
+import com.cafesmart.app.ui.components.DialogoCafeSmart
+import com.cafesmart.app.ui.components.EstiloAccion
+import com.cafesmart.app.ui.theme.BorderDashed
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
@@ -128,6 +140,16 @@ fun DetalleSubloteScreen(
     }
 }
 
+/** Funciones del Figma que todavía no tienen tarjeta desarrollada: muestran "Próximamente" y no cambian nada. */
+internal enum class FuncionPendiente(val mensaje: String) {
+    ANALISIS("El análisis financiero del sublote estará disponible próximamente."),
+    MOVIMIENTOS("Los movimientos del sublote estarán disponibles próximamente."),
+    VENDER("La venta desde el detalle del sublote estará disponible próximamente."),
+    AJUSTAR_PESO("El ajuste de peso del sublote estará disponible próximamente."),
+    HUMEDAD("Agregar la humedad del sublote estará disponible próximamente."),
+    FACTOR("Agregar el factor de rendimiento estará disponible próximamente."),
+}
+
 @Composable
 private fun Contenido(
     d: DetalleSublote,
@@ -135,19 +157,31 @@ private fun Contenido(
     onVender: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    // Un solo aviso para todas las funciones pendientes (se conserva al girar el teléfono).
+    var pendiente by rememberSaveable { mutableStateOf<FuncionPendiente?>(null) }
     Column(modifier.fillMaxWidth()) {
+        // Pocas secciones fijas: un Column con scroll basta (una LazyColumn no ganaría nada y no dejaría
+        // componer las secciones fuera de pantalla para TalkBack y las pruebas).
         Column(
             Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(start = Spacing.s20, end = Spacing.s20, top = Spacing.s8, bottom = Spacing.s20),
-            verticalArrangement = Arrangement.spacedBy(Spacing.s28),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s16),
         ) {
             Resumen(d)
+            TarjetaAcceso(
+                icono = IconoDetGrafica, titulo = "Análisis financiero", descripcion = "Utilidad, merma y valor del sublote",
+                tag = "detalle_sublote_analisis", onVer = { pendiente = FuncionPendiente.ANALISIS },
+            )
+            TarjetaAcceso(
+                icono = IconoDetReloj, titulo = "Movimientos del sublote", descripcion = "Entradas, salidas y ajustes",
+                tag = "detalle_sublote_movimientos", onVer = { pendiente = FuncionPendiente.MOVIMIENTOS },
+            )
             InformacionBasica(d)
-            DatosDeCalidad(d)
+            DatosDeCalidad(d, onAgregar = { pendiente = it })
         }
-        // Pie de acciones del Figma: "Vender sublote" y debajo "Ver gastos". "Ajustar peso" no se dibuja (otra tarjeta).
+        // Pie del Figma: "Vender sublote" arriba; "Ajustar peso" y "Ver gastos" debajo.
         Surface(color = SurfaceCard) {
             Column(Modifier.fillMaxWidth()) {
                 HorizontalDivider(color = BorderDefault)
@@ -155,26 +189,110 @@ private fun Contenido(
                     Modifier.fillMaxWidth().padding(horizontal = Spacing.s20, vertical = Spacing.s16),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    // null = la venta desde el detalle no está disponible (solo existe como relleno en la demostración).
-                    if (onVender != null) ContinueButton(
+                    ContinueButton(
                         text = "Vender sublote",
-                        onClick = onVender,
+                        // null = la venta desde el detalle no está desarrollada (solo hay relleno en la demostración).
+                        onClick = onVender ?: { pendiente = FuncionPendiente.VENDER },
                         enabled = !d.agotado,
                         modifier = Modifier.fillMaxWidth().testTag("detalle_sublote_vender"),
                         leadingIcon = {
                             Icon(IconoDinero, contentDescription = null, tint = OnPrimary, modifier = Modifier.size(20.dp))
                         },
                     )
-                    OutlinedButton(
-                        onClick = onVerGastos,
-                        shape = AppShapes.medium,
-                        border = BorderStroke(1.5.dp, BorderField),
-                        colors = ButtonDefaults.outlinedButtonColors(containerColor = SurfaceCard, contentColor = PrimaryDark),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("detalle_sublote_ver_gastos"),
-                    ) { Text("Ver gastos", style = AppTypography.buttonLink.copy(color = PrimaryDark)) }
+                    AccionesSecundarias(
+                        listOf(
+                            AccionSecundaria("Ajustar peso", IconoDetPeso, "detalle_sublote_ajustar_peso") {
+                                pendiente = FuncionPendiente.AJUSTAR_PESO
+                            },
+                            AccionSecundaria("Ver gastos", IconoDetRecibo, "detalle_sublote_ver_gastos", onVerGastos),
+                        )
+                    )
                 }
             }
         }
+    }
+    pendiente?.let { funcion ->
+        DialogoCafeSmart(
+            titulo = "Próximamente",
+            mensaje = funcion.mensaje,
+            onDismiss = { pendiente = null },
+            confirmar = AccionDialogo("Entendido", EstiloAccion.PRINCIPAL, { pendiente = null }, tag = "detalle_sublote_proximamente_ok"),
+        )
+    }
+}
+
+// Tarjeta de acceso del Figma (Análisis financiero, Movimientos del sublote): ícono, título, descripción y "Ver ›".
+// Toda la tarjeta se toca y TalkBack la lee como un botón.
+@Composable
+private fun TarjetaAcceso(icono: ImageVector, titulo: String, descripcion: String, tag: String, onVer: () -> Unit) {
+    Surface(
+        onClick = onVer,
+        shape = AppShapes.large,
+        color = SurfaceCard,
+        border = BorderStroke(1.dp, BorderDefault),
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { role = Role.Button }.testTag(tag),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(Spacing.s16),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
+        ) {
+            Box(
+                Modifier.size(36.dp).background(BorderSelectedSoft, RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(icono, contentDescription = null, tint = Primary, modifier = Modifier.size(20.dp)) }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(titulo, style = AppTypography.titleCard)
+                Text(descripcion, style = AppTypography.helper)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Ver", style = AppTypography.buttonLink)
+                Icon(AppIcons.ChevronRight, contentDescription = null, tint = Primary, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+internal class AccionSecundaria(val texto: String, val icono: ImageVector, val tag: String, val onClick: () -> Unit)
+
+// Botones blancos con borde e ícono azul. En una fila si los textos caben en la mitad del ancho; si no (letra
+// grande o pantalla angosta), uno debajo del otro, sin cortar el texto.
+@Composable
+private fun AccionesSecundarias(acciones: List<AccionSecundaria>) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val medidor = rememberTextMeasurer()
+        val densidad = LocalDensity.current
+        val separacion = Spacing.s12
+        // Espacio del texto dentro de cada botón: mitad del ancho menos relleno (2 × 16 dp), ícono (20 dp) y su hueco (8 dp).
+        val anchoTexto = with(densidad) { ((maxWidth - separacion) / 2 - 32.dp - 28.dp).roundToPx() }
+        val enFila = acciones.all {
+            medidor.measure(it.texto, AppTypography.buttonLink, softWrap = false).size.width <= anchoTexto
+        }
+        if (enFila) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(separacion)) {
+                acciones.forEach { BotonSecundario(it, Modifier.weight(1f)) }
+            }
+        } else {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                acciones.forEach { BotonSecundario(it, Modifier.fillMaxWidth()) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BotonSecundario(accion: AccionSecundaria, modifier: Modifier) {
+    OutlinedButton(
+        onClick = accion.onClick,
+        shape = AppShapes.medium,
+        border = BorderStroke(1.5.dp, BorderField),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = SurfaceCard, contentColor = PrimaryDark),
+        contentPadding = PaddingValues(horizontal = Spacing.s16, vertical = 10.dp),
+        modifier = modifier.heightIn(min = 50.dp).testTag(accion.tag),
+    ) {
+        Icon(accion.icono, contentDescription = null, tint = Primary, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(Spacing.s8))
+        Text(accion.texto, style = AppTypography.buttonLink.copy(color = PrimaryDark))
     }
 }
 
@@ -326,7 +444,7 @@ private fun InformacionBasica(d: DetalleSublote) {
 
 // Humedad y factor de rendimiento: solo lectura. Sin dato muestra "Sin dato · entre 8 y 15 %" y sin botón Agregar.
 @Composable
-private fun DatosDeCalidad(d: DetalleSublote) {
+private fun DatosDeCalidad(d: DetalleSublote, onAgregar: (FuncionPendiente) -> Unit) {
     Tarjeta {
         EncabezadoSeccion(
             IconoDetFrasco, WarningBg, WarningText, "Datos de calidad",
@@ -336,11 +454,13 @@ private fun DatosDeCalidad(d: DetalleSublote) {
         FilaCalidad(
             IconoDetGota, "Humedad", subtituloDatoCalidad(d.rangoHumedad, d.humedadConDato),
             if (d.humedadConDato) d.humedad else null, "detalle_sublote_humedad",
+            onAgregar = { onAgregar(FuncionPendiente.HUMEDAD) },
         )
         HorizontalDivider(color = BorderDefault)
         FilaCalidad(
             IconoDetEtiqueta, "Factor de rendimiento", subtituloDatoCalidad(d.rangoFactor, d.factorConDato),
             if (d.factorConDato) d.factorRendimiento else null, "detalle_sublote_factor",
+            onAgregar = { onAgregar(FuncionPendiente.FACTOR) },
         )
     }
 }
@@ -449,7 +569,9 @@ internal fun Valor(texto: String, tag: String? = null) {
 }
 
 @Composable
-private fun FilaCalidad(icono: ImageVector, titulo: String, subtitulo: String, valor: String?, tag: String) {
+private fun FilaCalidad(
+    icono: ImageVector, titulo: String, subtitulo: String, valor: String?, tag: String, onAgregar: () -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth().padding(Spacing.s16),
         verticalAlignment = Alignment.CenterVertically,
@@ -463,7 +585,17 @@ private fun FilaCalidad(icono: ImageVector, titulo: String, subtitulo: String, v
                     Text(subtitulo, style = AppTypography.helper, modifier = Modifier.testTag("${tag}_ayuda"))
                 }
             },
-            valor = { if (valor != null) Valor(valor, tag) else Box(Modifier.testTag(tag)) },
+            valor = {
+                if (valor != null) Valor(valor, tag)
+                else OutlinedButton(
+                    onClick = onAgregar,
+                    shape = AppShapes.medium,
+                    border = BorderStroke(1.dp, BorderDashed),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = SurfaceCard, contentColor = Primary),
+                    contentPadding = PaddingValues(horizontal = Spacing.s12),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("${tag}_agregar"),
+                ) { Text("Agregar", style = AppTypography.buttonLink) }
+            },
             etiquetaEnUnaLinea = false,
             modifier = Modifier.weight(1f),
         )
@@ -493,7 +625,16 @@ private val IconoDetFrasco by lazy {
         "M8.5 2h7", "M7 16h10",
     )
 }
-// Balanza (el ícono de Ajustar peso en el Figma) para las filas de peso.
+// Gráfica de barras (Análisis financiero) y recibo (Ver gastos), como en el Figma.
+private val IconoDetGrafica by lazy { icono("Grafica", "M3 3v16a2 2 0 0 0 2 2h16", "M18 17V9", "M13 17V5", "M8 17v-3") }
+private val IconoDetRecibo by lazy {
+    icono(
+        "Recibo",
+        "M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z",
+        "M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8", "M12 17.5v-11",
+    )
+}
+// Balanza (el ícono de Ajustar peso en el Figma) para las filas de peso y el botón.
 private val IconoDetPeso by lazy {
     icono(
         "Balanza",

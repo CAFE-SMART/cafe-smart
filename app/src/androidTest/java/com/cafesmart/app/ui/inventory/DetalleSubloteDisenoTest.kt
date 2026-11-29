@@ -98,8 +98,18 @@ class DetalleSubloteDisenoTest {
         compose.onNodeWithTag("detalle_sublote_factor_ayuda").performScrollTo().assertIsDisplayed()
             .assertTextContains("Sin dato", substring = true)
         val factor = compose.onNodeWithTag("detalle_sublote_factor_ayuda").fetchSemanticsNode().boundsInRoot
-        val pie = compose.onNodeWithTag("detalle_sublote_ver_gastos").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-        assertTrue("El pie tapa los datos de calidad ($contexto)", factor.bottom <= pie.top)
+        val pie = compose.onNodeWithTag("detalle_sublote_vender").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue("El pie tapa los datos de calidad ($contexto)", factor.bottom <= pie.top)                     // INV-C18
+        // INV-C14: las tres acciones del pie se ven completas.
+        for (tag in listOf("detalle_sublote_vender", "detalle_sublote_ajustar_peso", "detalle_sublote_ver_gastos")) {
+            compose.onNodeWithTag(tag).assertIsDisplayed()
+        }
+        sinPalabrasCortadas("Ajustar peso", contexto)
+        sinPalabrasCortadas("Ver gastos", contexto)
+        // INV-C06: "Fecha de compra" encima de la fecha (diferencia intencional con el Figma).
+        val etiqueta = compose.onNodeWithText("Fecha de compra", useUnmergedTree = true).performScrollTo().fetchSemanticsNode().boundsInRoot
+        val fecha = compose.onNodeWithText(detalle.fecha, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("La fecha no quedó debajo de su etiqueta ($contexto)", fecha.top >= etiqueta.bottom)
     }
 
     @Test fun letraNormal() = comprobar(1.0f)                     // INV-V06 base
@@ -128,5 +138,81 @@ class DetalleSubloteDisenoTest {
         compose.onNodeWithTag("detalle_sublote_metricas_dos_filas").assertDoesNotExist()
         compose.onNodeWithTag("detalle_sublote_metricas_apiladas").assertDoesNotExist()
         enUnaLinea(corto.valorEnBodega, "letra 1,0, 411 dp, importes cortos")
+    }
+
+    // INV-C01 e INV-C11: todas las secciones del Figma, en orden y alcanzables con el desplazamiento.
+    @Test fun muestraTodasLasSeccionesEnOrden() {
+        abrir(1.1f)
+        val tops = listOf(
+            "detalle_sublote_codigo", "detalle_sublote_analisis", "detalle_sublote_movimientos",
+            "detalle_sublote_peso_inicial", "detalle_sublote_factor_ayuda",
+        ).map { tag -> compose.onNodeWithTag(tag, useUnmergedTree = true).performScrollTo().assertIsDisplayed(); tag }
+        val y = tops.map { compose.onNodeWithTag(it, useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y }
+        compose.onNodeWithText("Análisis financiero").assertExists()
+        compose.onNodeWithText("Utilidad, merma y valor del sublote").assertExists()
+        compose.onNodeWithText("Movimientos del sublote").assertExists()
+        compose.onNodeWithText("Entradas, salidas y ajustes").assertExists()
+        assertTrue("Las secciones no siguen el orden del Figma: $y", y.zipWithNext().all { (a, b) -> a < b })
+    }
+
+    // INV-C02 a INV-C05, INV-C12, INV-C13, INV-C15 e INV-C16: cada función pendiente muestra "Próximamente",
+    // al cerrar sigue en Detalles y no llama a ninguna acción real. Ver gastos (INV-C08) sí abre los gastos.
+    @Test fun funcionesPendientesMuestranProximamenteYVerGastosEsReal() {
+        var gastos = 0
+        compose.setContent {
+            CafesmartTheme {
+                Box(Modifier.width(375.dp).height(780.dp)) {
+                    DetalleSubloteScreen(DetalleSubloteUiState(cargando = false, detalle = detalle), {}, { gastos++ }, null)
+                }
+            }
+        }
+        val casos = listOf(
+            "detalle_sublote_analisis" to "El análisis financiero del sublote estará disponible próximamente.",
+            "detalle_sublote_movimientos" to "Los movimientos del sublote estarán disponibles próximamente.",
+            "detalle_sublote_humedad_agregar" to "Agregar la humedad del sublote estará disponible próximamente.",
+            "detalle_sublote_factor_agregar" to "Agregar el factor de rendimiento estará disponible próximamente.",
+            "detalle_sublote_vender" to "La venta desde el detalle del sublote estará disponible próximamente.",
+            "detalle_sublote_ajustar_peso" to "El ajuste de peso del sublote estará disponible próximamente.",
+        )
+        for ((tag, mensaje) in casos) {
+            compose.onNodeWithTag(tag).performScrollTo().performClick()
+            compose.onNodeWithText("Próximamente").assertIsDisplayed()
+            compose.onNodeWithText(mensaje).assertIsDisplayed()
+            compose.onNodeWithTag("detalle_sublote_proximamente_ok").performClick()
+            compose.onNodeWithText("Próximamente").assertDoesNotExist()
+            compose.onNodeWithTag("detalle_sublote_codigo").assertExists()                       // sigue en Detalles
+        }
+        assertEquals(0, gastos)
+        compose.onNodeWithTag("detalle_sublote_ver_gastos").performClick()
+        compose.onNodeWithText("Próximamente").assertDoesNotExist()
+        assertEquals(1, gastos)
+    }
+
+    // Con un dato de calidad guardado se ve el valor y no "Agregar".
+    @Test fun conHumedadRegistradaNoOfreceAgregar() {
+        val conDato = armarDetalle(
+            SubloteConLote(sublote.sublote.copy(humedadPorcentaje = 12.5, factorRendimiento = 95), sublote.lote),
+            hoy = Fecha(28, 11, 2026),
+        )
+        abrir(1.1f, d = conDato)
+        compose.onNodeWithTag("detalle_sublote_humedad", useUnmergedTree = true).performScrollTo().assertTextEquals("12,5 %")
+        compose.onNodeWithTag("detalle_sublote_humedad_agregar").assertDoesNotExist()
+        compose.onNodeWithTag("detalle_sublote_factor_agregar").assertDoesNotExist()
+    }
+
+    // Ajustar peso y Ver gastos lado a lado con la letra del teléfono (Figma).
+    @Test fun accionesSecundariasEnFilaConLaLetraDelTelefono() {
+        abrir(1.1f)
+        val a = compose.onNodeWithTag("detalle_sublote_ajustar_peso").fetchSemanticsNode().boundsInRoot
+        val b = compose.onNodeWithTag("detalle_sublote_ver_gastos").fetchSemanticsNode().boundsInRoot
+        assertEquals("Con letra 1,1 deben ir en la misma fila", a.top, b.top, 1f)
+    }
+
+    // Con letra 2,0 en 320 dp no caben lado a lado: uno debajo del otro, sin cortar el texto.
+    @Test fun accionesSecundariasApiladasConLetraMaxima() {
+        abrir(2.0f, ancho = 320.dp)
+        val a = compose.onNodeWithTag("detalle_sublote_ajustar_peso").fetchSemanticsNode().boundsInRoot
+        val b = compose.onNodeWithTag("detalle_sublote_ver_gastos").fetchSemanticsNode().boundsInRoot
+        assertTrue("Con letra 2,0 en 320 dp deben apilarse", b.top >= a.bottom)
     }
 }
