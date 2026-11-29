@@ -99,6 +99,7 @@ import com.cafesmart.app.ui.screens.drying.SecadoStep3Flow
 import com.cafesmart.app.ui.screens.drying.SecadoStep4Flow
 import com.cafesmart.app.ui.screens.drying.SecadoStep5Flow
 import com.cafesmart.app.ui.screens.drying.SecadoStep6Flow
+import com.cafesmart.app.ui.screens.sale.SaleBatchStep2Flow
 import com.cafesmart.app.ui.screens.sale.SaleStep1Flow
 import com.cafesmart.app.ui.screens.sale.SaleStep2Flow
 import com.cafesmart.app.ui.screens.sale.SaleStep3Flow
@@ -571,7 +572,12 @@ fun AppNavHost(
                 batchId = batchId,
                 onBack = { navController.popBackStack() },
                 onVerGastos = { navController.navigateTo(Routes.inventoryBatchExpenses(batchId)) },
-                onVender = { navController.navigateTo(Routes.saleBatchStep1(batchId)) },
+                // La venta desde un sublote usa el flujo de venta: el id viaja en el SavedStateHandle de esta entrada
+                // y SALE_STEP1 lo lee al abrirse (así la ruta de la venta normal no cambia).
+                onVender = {
+                    batchId.toLongOrNull()?.let { navController.currentBackStackEntry?.savedStateHandle?.set(CLAVE_SUBLOTE_A_VENDER, it) }
+                    navController.navigateTo(Routes.SALE_STEP1)
+                },
             )
         }
         composable(
@@ -582,26 +588,19 @@ fun AppNavHost(
         }
 
         // ── Venta desde un sublote ──────────────────────────
-        composable(
-            route = Routes.SALE_BATCH_STEP1,
-            arguments = listOf(navArgument(Routes.ARG_BATCH_ID) { type = NavType.StringType })
-        ) { entry ->
-            val batchId = entry.arguments?.getString(Routes.ARG_BATCH_ID).orEmpty()
-            NavPlaceholder(
-                navController,
-                "Venta del sublote #$batchId · Paso 1 · Cliente", Routes.saleBatchStep1(batchId), true,
-                "Siguiente" to Routes.saleBatchStep2(batchId)
-            )
-        }
-        composable(
-            route = Routes.SALE_BATCH_STEP2,
-            arguments = listOf(navArgument(Routes.ARG_BATCH_ID) { type = NavType.StringType })
-        ) { entry ->
-            val batchId = entry.arguments?.getString(Routes.ARG_BATCH_ID).orEmpty()
-            NavPlaceholder(
-                navController,
-                "Venta del sublote #$batchId · Paso 2 · Confirmar", Routes.saleBatchStep2(batchId), true,
-                "Confirmar venta" to Routes.SALE_DONE
+        // Paso 2 de 2 (Resumen de venta). El paso 1 es SALE_STEP1 y el ViewModel es el mismo de la venta normal.
+        composable(Routes.SALE_BATCH_STEP2) { entrada ->
+            SaleBatchStep2Flow(
+                viewModel = rememberSaleViewModel(navController, entrada),
+                // "Cambiar" cliente vuelve al paso 1, que sigue en la pila.
+                onCambiarCliente = { navController.popBackStack(Routes.SALE_STEP1, inclusive = false) },
+                // Esta pantalla se quita de la pila: "atrás" desde la pantalla final no puede volver a confirmar.
+                onConfirmada = {
+                    navController.navigate(Routes.SALE_DONE) { popUpTo(Routes.SALE_BATCH_STEP2) { inclusive = true } }
+                },
+                // "Sí, cancelar" sale del registro de venta y vuelve al detalle del sublote.
+                onCancelada = { navController.popBackStack(Routes.SALE_STEP1, inclusive = true) },
+                onVolver = { navController.popBackStack() }
             )
         }
 
@@ -661,14 +660,23 @@ fun AppNavHost(
         composable(Routes.SALE_STEP1) {
             // viewModel() ligado a esta entrada: los pasos 2 y 3 y la pantalla final usan este mismo ViewModel.
             val saleViewModel: SaleViewModel = viewModel { SaleViewModel(ventas, inventario) }
+            // Si se llegó desde "Vender sublote" del detalle, ese sublote viene fijo (la venta pasa a ser de 2 pasos).
+            val subloteAVender = remember {
+                navController.previousBackStackEntry?.savedStateHandle?.remove<Long>(CLAVE_SUBLOTE_A_VENDER)
+            }
             // Una sola vez al entrar al flujo: los clientes de Room y el inventario (que se mantiene al dia solo).
             LaunchedEffect(saleViewModel) {
                 saleViewModel.cargarClientes()
                 saleViewModel.observarInventario()
+                subloteAVender?.let(saleViewModel::preseleccionarSublote)
             }
             SaleStep1Flow(
                 viewModel = saleViewModel,
-                onContinuar = { navController.navigateTo(Routes.SALE_STEP2) },
+                // Desde un sublote el paso 2 es el resumen de venta; si no, la selección de café de siempre.
+                onContinuar = {
+                    val desdeSublote = saleViewModel.uiState.value.subloteDeInventarioId != null
+                    navController.navigateTo(if (desdeSublote) Routes.SALE_BATCH_STEP2 else Routes.SALE_STEP2)
+                },
                 onSalir = { navController.popBackStack() }
             )
         }
@@ -1013,6 +1021,8 @@ fun AppNavHost(
 
 // Aviso de éxito que otra pantalla deja a Ajustes (se lee en su SavedStateHandle).
 private const val CLAVE_AVISO_AJUSTES = "aviso_ajustes"
+// Id del sublote que el detalle deja a SALE_STEP1 (se lee en el SavedStateHandle de la entrada anterior).
+private const val CLAVE_SUBLOTE_A_VENDER = "sublote_a_vender"
 private const val AVISO_NEGOCIO_GUARDADO = "Datos del negocio guardados"
 private const val AVISO_CAPACIDAD_GUARDADA = "Capacidad de bodega guardada"
 

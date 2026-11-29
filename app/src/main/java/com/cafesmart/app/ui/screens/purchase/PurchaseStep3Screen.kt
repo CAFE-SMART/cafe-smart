@@ -188,7 +188,9 @@ fun TarjetaPersonaYFecha(
     onCambiarPersona: () -> Unit,
     onCambiarFecha: () -> Unit,
     detallePersona: String? = null,
-    errorFecha: String? = null
+    errorFecha: String? = null,
+    // "Fecha" en Compras y en la venta normal; "Fecha de venta" en la venta desde un sublote.
+    etiquetaFecha: String = "Fecha"
 ) {
     Column(
         modifier = Modifier
@@ -202,7 +204,7 @@ fun TarjetaPersonaYFecha(
             color = BorderDefault,
             modifier = Modifier.padding(end = Spacing.s12, top = Spacing.s4, bottom = Spacing.s4)
         )
-        FilaDato(etiqueta = "Fecha", valor = fecha, error = errorFecha, onCambiar = onCambiarFecha)
+        FilaDato(etiqueta = etiquetaFecha, valor = fecha, error = errorFecha, onCambiar = onCambiarFecha)
     }
 }
 

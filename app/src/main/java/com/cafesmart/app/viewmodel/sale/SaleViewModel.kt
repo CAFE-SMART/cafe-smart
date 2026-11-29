@@ -42,6 +42,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -71,6 +72,22 @@ data class SubloteEnPantalla(
     val errorCantidad: String?,
     // true si lo escrito en el campo sirve (mayor a 0 y sin pasar de lo disponible)
     val cantidadValida: Boolean
+)
+
+// Venta desde el detalle de un sublote (Figma "Ventas · Desde inventario · Paso 2"): lo que muestra la pantalla, ya listo.
+data class VentaDesdeSubloteEnPantalla(
+    // "Sublote 1"
+    val titulo: String,
+    // "Verde · Regular"
+    val detalle: String,
+    // "120 kg"
+    val disponibleTexto: String,
+    // Lo que se ve en el campo "Cantidad a vender" y su error (el de la cantidad o el del mínimo de la venta)
+    val cantidadCampo: String,
+    val errorCantidad: String?,
+    // Lo que se ve en el campo "Precio de venta por kg" ("15.000") y su error (null mientras no se escribe nada malo)
+    val precioCampo: String,
+    val errorPrecio: String?
 )
 
 // Campo "Precio por kg · calidad buena" que aparece cuando hay un sublote elegido de esa calidad
@@ -133,7 +150,9 @@ data class SaleUiState(
     // Aviso cuando no se pudo leer o guardar un cliente (null si todo va bien).
     val errorCliente: String? = null,
     // true mientras se guarda o modifica un cliente en Room: un segundo toque se ignora
-    val guardandoCliente: Boolean = false
+    val guardandoCliente: Boolean = false,
+    // Sublote desde cuyo detalle se empezó la venta; null en la venta normal. Con él, el flujo es de 2 pasos.
+    val subloteDeInventarioId: Long? = null
 ) {
     // ---------- Paso 1: cliente ----------
 
@@ -355,6 +374,26 @@ data class SaleUiState(
             else -> null
         }
 
+    // ---------- Venta desde un sublote (Paso 2 de 2) ----------
+
+    // El sublote fijo de la venta, con sus textos. null si la venta no viene de un sublote o todavía no se eligió.
+    val ventaDesdeSublote: VentaDesdeSubloteEnPantalla?
+        get() {
+            val elegido = elegidos.firstOrNull() ?: return null
+            if (subloteDeInventarioId != elegido.id) return null
+            val id = elegido.id
+            val textoDelPrecio = textoPrecio(elegido.calidad)
+            return VentaDesdeSubloteEnPantalla(
+                titulo = "Sublote $id",
+                detalle = "${elegido.sublote.tipoCafe.etiqueta} · ${elegido.calidad.etiqueta}",
+                disponibleTexto = formatoKg(elegido.disponibleKg),
+                cantidadCampo = campoCantidad(id),
+                errorCantidad = errorDeCantidad(id) ?: errorDeTotal,
+                precioCampo = precioEnPantalla(textoDelPrecio),
+                errorPrecio = errorDePrecio(elegido.calidad)
+            )
+        }
+
     // ---------- Paso 3: confirmar ----------
 
     // Cliente de la venta como se ve en el resumen; "Sin registrar" cuando no se eligio ninguno.
@@ -395,6 +434,10 @@ data class SaleUiState(
     val puedeConfirmar: Boolean
         get() = !ventaRegistrada && continuarPaso1Habilitado && puedeContinuar && errorDeFecha == null
 }
+
+// Ayudas de los campos de la venta desde un sublote (textos del Figma "Ventas · Desde inventario · Paso 2")
+const val AYUDA_CANTIDAD_DESDE_SUBLOTE = "Puedes vender una parte o todo el sublote"
+const val AYUDA_PRECIO_DESDE_SUBLOTE = "Define el precio al que se venderá este sublote"
 
 // Cuando Room no logra guardar, modificar o leer clientes (textos propuestos; falta confirmarlos con el equipo)
 const val MENSAJE_ERROR_CARGAR_CLIENTES = "No pudimos cargar tus clientes. Inténtalo de nuevo."
@@ -593,6 +636,32 @@ class SaleViewModel(
             } finally {
                 // Termine bien, con documento repetido, con error o cancelado, se puede volver a tocar.
                 _uiState.update { it.copy(guardandoCliente = false) }
+            }
+        }
+    }
+
+    // ---------------- Venta desde el detalle de un sublote ----------------
+
+    // El sublote viene fijo desde Inventario: se elige con todo su peso disponible y el flujo pasa a ser de 2 pasos.
+    // Si no existe o ya está agotado, la venta sigue por el flujo normal (el campo vuelve a null).
+    // Pedirlo otra vez con el mismo sublote no hace nada.
+    fun preseleccionarSublote(id: Long) {
+        if (_uiState.value.subloteDeInventarioId == id) return
+        _uiState.update { it.copy(subloteDeInventarioId = id) }
+        viewModelScope.launch {
+            val lotes = inventario.observarLotes().first()
+            val item = lotes.flatMap { grupo -> grupo.sublotes.map { SubloteConLote(it, grupo.lote) } }
+                .firstOrNull { it.sublote.id == id && !it.sublote.estaAgotado }
+            _uiState.update {
+                // La venta pudo reiniciarse mientras se leía el inventario: entonces ya no aplica.
+                if (it.subloteDeInventarioId != id) it
+                else if (item == null) it.copy(subloteDeInventarioId = null)
+                else it.copy(
+                    tipoCafe = item.tipoCafe,
+                    elegidos = listOf(SubloteElegido(item, item.sublote.pesoDisponibleKg)),
+                    precios = emptyMap(),
+                    textosCantidad = emptyMap()
+                )
             }
         }
     }

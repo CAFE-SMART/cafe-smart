@@ -31,6 +31,7 @@ import com.cafesmart.app.ui.screens.purchase.CamposPersona
 import com.cafesmart.app.ui.screens.purchase.ProducerRow
 import com.cafesmart.app.ui.screens.purchase.PurchaseBottomBar
 import com.cafesmart.app.ui.screens.purchase.PurchaseHeader
+import com.cafesmart.app.ui.screens.purchase.PURCHASE_STEPS
 import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.CafesmartTheme
 import com.cafesmart.app.ui.theme.ErrorText
@@ -89,7 +90,9 @@ fun SaleStep1Screen(
                 paso = 1,
                 pregunta = "¿A quién le vendes?",
                 onBack = onBack,
-                titulo = "Registro de venta"
+                titulo = "Registro de venta",
+                // Desde el detalle de un sublote la venta tiene 2 pasos; la venta normal, 3.
+                pasos = if (estado.subloteDeInventarioId != null) 2 else PURCHASE_STEPS
             )
 
             Column(
