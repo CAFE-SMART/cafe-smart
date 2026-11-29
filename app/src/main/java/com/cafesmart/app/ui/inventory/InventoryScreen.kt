@@ -119,7 +119,7 @@ fun InventoryScreen(
     onRegistrarCompra: () -> Unit,
     onNavegar: (String) -> Unit,
     modifier: Modifier = Modifier,
-    // Fila "Café en proceso de secado" del filtro: lleva a "Secados en curso".
+    // Fila "Café secando" del filtro: lleva a "Secados en curso".
     onSecadoClick: (() -> Unit)? = null
 ) {
     Scaffold(
@@ -308,7 +308,7 @@ internal fun FiltroPorTipo(
     seleccionado: TipoCafe?,
     onTipoClick: (TipoCafe) -> Unit,
     onTodosClick: () -> Unit = {},
-    // Fila "Café en proceso de secado" debajo de los chips: solo se dibuja si se pasa. Navega a otra pantalla, no filtra.
+    // Fila "Café secando" debajo de los chips: solo se dibuja si se pasa. Navega a otra pantalla, no filtra.
     onSecadoClick: (() -> Unit)? = null
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
@@ -338,7 +338,7 @@ internal fun FiltroPorTipo(
     }
 }
 
-// Fila de ancho completo con el estilo de las tarjetas del Inventario: "Café en proceso de secado" y una flecha a la derecha.
+// Fila de ancho completo con el estilo de las tarjetas del Inventario: "Café secando" y una flecha a la derecha.
 @Composable
 private fun FilaEnSecado(onClick: () -> Unit) {
     Row(
@@ -352,7 +352,7 @@ private fun FilaEnSecado(onClick: () -> Unit) {
             .testTag("inventario_fila_en_secado"),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = "Café en proceso de secado", style = Texto13Semi, color = TextPrimary, modifier = Modifier.weight(1f))
+        Text(text = "Café secando", style = Texto13Semi, color = TextPrimary, modifier = Modifier.weight(1f))
         Icon(
             imageVector = AppIcons.ChevronRight,
             contentDescription = null,

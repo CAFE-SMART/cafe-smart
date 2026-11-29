@@ -75,7 +75,7 @@ fun CalidadesTipoScreen(
     onAjustarBodega: () -> Unit,
     onNavegar: (String) -> Unit,
     modifier: Modifier = Modifier,
-    // Fila "Café en proceso de secado" del filtro: lleva a "Secados en curso".
+    // Fila "Café secando" del filtro: lleva a "Secados en curso".
     onSecadoClick: (() -> Unit)? = null,
 ) {
     Scaffold(
