@@ -45,7 +45,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -321,23 +323,30 @@ fun BalanceSemanal(dias: List<DiaBalance>, modifier: Modifier = Modifier) {
                         drawText(texto, topLeft = Offset(x + relleno, y + relleno / 2))
                     }
                 }
-                // TalkBack: un nodo por barra (día, concepto e importe) sobre la misma zona que se toca. Se ubica con la
-                // misma geometría del dibujo (mitad izquierda de la columna = ingresos, derecha = costos).
-                val mitad = with(densidad) { (g.anchoGrupo / 2f).toDp() }
+                // TalkBack: un nodo por día sobre su columna, con la fecha, los ingresos y los costos, y dos acciones
+                // ("Mostrar ingresos" y "Mostrar costos y gastos"). Antes había un nodo por barra, pero Compose agranda
+                // todo nodo con acción al mínimo táctil de 48 dp: cada barra mide unos 20 dp, los dos nodos de un día se
+                // tapaban y el de costos cubría la barra de ingresos (medido en un Xiaomi). La columna del día mide unos
+                // 39 dp: al agrandarla a 48 dp sigue cubriendo sus dos barras. El toque habitual no cambia (pointerInput).
+                val anchoDia = with(densidad) { g.anchoGrupo.toDp() }
                 Box(Modifier.fillMaxSize()) {
                     dias.forEachIndexed { d, dia ->
-                        listOf(true, false).forEach { ingresos ->
-                            val valor = if (ingresos) dia.ingresosPesos else dia.costosPesos
-                            val x = (if (ingresos) g.centro(d) - g.anchoGrupo / 2f else g.centro(d)).toInt()
-                            Box(
-                                Modifier.offset { IntOffset(x, 0) }.width(mitad).fillMaxHeight().semantics {
-                                    contentDescription = "${fechaParaLeer(dia.fecha)}, ${if (ingresos) "ingresos" else "costos y gastos"} ${pesosExactos(valor)}"
-                                    role = Role.Button
-                                    selected = elegida == BarraElegida(d, ingresos)
-                                    onClick(label = "Mostrar el valor") { elegida = BarraElegida(d, ingresos); true }
-                                }.testTag("barra_${d}_${if (ingresos) "ingresos" else "costos"}")
-                            )
-                        }
+                        val x = (g.centro(d) - g.anchoGrupo / 2f).toInt()
+                        val elegirIngresos = { elegida = BarraElegida(d, true); true }
+                        val elegirCostos = { elegida = BarraElegida(d, false); true }
+                        Box(
+                            Modifier.offset { IntOffset(x, 0) }.width(anchoDia).fillMaxHeight().semantics {
+                                contentDescription = "${fechaParaLeer(dia.fecha)}: ingresos ${pesosExactos(dia.ingresosPesos)}; " +
+                                    "costos y gastos ${pesosExactos(dia.costosPesos)}"
+                                role = Role.Button
+                                selected = elegida?.dia == d
+                                onClick(label = ACCION_MOSTRAR_INGRESOS, action = elegirIngresos)
+                                customActions = listOf(
+                                    CustomAccessibilityAction(ACCION_MOSTRAR_INGRESOS, elegirIngresos),
+                                    CustomAccessibilityAction(ACCION_MOSTRAR_COSTOS, elegirCostos),
+                                )
+                            }.testTag("balance_dia_$d")
+                        )
                     }
                 }
                 elegida?.let { e ->
@@ -359,6 +368,9 @@ fun BalanceSemanal(dias: List<DiaBalance>, modifier: Modifier = Modifier) {
         }
     }
 }
+
+internal const val ACCION_MOSTRAR_INGRESOS = "Mostrar ingresos"
+internal const val ACCION_MOSTRAR_COSTOS = "Mostrar costos y gastos"
 
 /** Barra con solo las esquinas de arriba redondeadas. */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.barraRedondeada(x: Float, y: Float, w: Float, h: Float, color: Color) {
