@@ -41,6 +41,7 @@ import com.cafesmart.app.data.negocio.asegurarNegocio
 import com.cafesmart.app.data.negocio.registrarNegocio
 import com.cafesmart.app.ui.components.AppErrorDialog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import com.cafesmart.app.data.session.FirebaseSessionGateway
 import com.cafesmart.app.data.borradores.AlmacenBorradoresPreferencias
 import com.cafesmart.app.data.borradores.BorradorDeOperacion
@@ -145,6 +146,15 @@ fun AppNavHost(
     // Se apaga al llegar a Inicio o a "Registro exitoso", o con cualquier error (que se muestra encima).
     var cargandoCuenta by remember { mutableStateOf(false) }
     LaunchedEffect(authState.isSubmitting) { if (authState.isSubmitting) cargandoCuenta = true }
+    // Destino al que se navegó con la carga encima: se quita cuando es la única pantalla visible. Si se quitara al
+    // navegar, durante el fundido se veía un instante el login ya vacío.
+    var destinoCarga by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(destinoCarga) {
+        val destino = destinoCarga ?: return@LaunchedEffect
+        navController.visibleEntries.first { visibles -> visibles.isNotEmpty() && visibles.all { it.destination.route == destino } }
+        cargandoCuenta = false
+        destinoCarga = null
+    }
     // Cuenta creada en Firebase cuyo negocio no se pudo guardar en Room: se muestra el error con "Reintentar".
     var negocioSinGuardar by remember { mutableStateOf<RegistrationData?>(null) }
     val negociosPendientes = remember { AlmacenNegocioPendiente.de(context) }
@@ -267,7 +277,7 @@ fun AppNavHost(
                     negocioSinGuardar = null
                     registrationSuccess = data
                     navController.navigate(Routes.REGISTER_SUCCESS) { launchSingleTop = true }
-                    cargandoCuenta = false
+                    destinoCarga = Routes.REGISTER_SUCCESS
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -290,7 +300,7 @@ fun AppNavHost(
                     navController.navigate(Routes.HOME) {
                         popUpTo(Routes.LOGIN) { inclusive = true }
                     }
-                    cargandoCuenta = false
+                    destinoCarga = Routes.HOME
                 }
 
                 is AuthEvent.Registered -> {
