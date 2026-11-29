@@ -46,6 +46,7 @@ fun SaleStep1Flow(
         onContinuar = { viewModel.continuarPaso1(alTerminar = onContinuar) },
         // La flecha del paso 1 sale del registro de venta.
         onBack = onSalir,
+        onReintentarSublote = viewModel::reintentarSublote,
         modifier = modifier
     )
 }

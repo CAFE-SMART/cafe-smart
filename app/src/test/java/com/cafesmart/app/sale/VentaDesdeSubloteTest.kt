@@ -10,6 +10,7 @@ import com.cafesmart.app.viewmodel.purchase.formatoKg
 import com.cafesmart.app.viewmodel.sale.AYUDA_CANTIDAD_DESDE_SUBLOTE
 import com.cafesmart.app.viewmodel.sale.AYUDA_PRECIO_DESDE_SUBLOTE
 import com.cafesmart.app.viewmodel.sale.SaleViewModel
+import com.cafesmart.app.viewmodel.sale.CargaSubloteVenta
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -65,23 +66,27 @@ class VentaDesdeSubloteTest {
     }
 
     @Test
-    fun subloteAgotado_dejaLaVentaEnElFlujoNormal() {
+    fun subloteAgotado_mantieneElIdYNoAvanza() {
         // El sublote 5 sin café: ya no se puede vender.
         val agotado = lotesParaVenderEjemplo().map { lote ->
             lote.copy(sublotes = lote.sublotes.map { if (it.id == subloteId) it.copy(pesoDisponibleKg = 0.0) else it })
         }
         val viewModel = ventaDesdeSublote(inventario = InventarioDeVentasFalso(agotado))
         val estado = viewModel.uiState.value
-        assertNull(estado.subloteDeInventarioId)
+        assertEquals(subloteId, estado.subloteDeInventarioId)
+        assertEquals(CargaSubloteVenta.AGOTADO, estado.cargaSublote)
+        assertFalse(estado.continuarPaso1Habilitado)
         assertTrue(estado.elegidos.isEmpty())
         assertNull(estado.ventaDesdeSublote)
     }
 
     @Test
-    fun subloteQueNoExiste_dejaLaVentaEnElFlujoNormal() {
+    fun subloteQueNoExiste_mantieneElIdYNoAvanza() {
         val viewModel = viewModelDeVentasDePrueba()
         viewModel.preseleccionarSublote(9999L)
-        assertNull(viewModel.uiState.value.subloteDeInventarioId)
+        assertEquals(9999L, viewModel.uiState.value.subloteDeInventarioId)
+        assertEquals(CargaSubloteVenta.INEXISTENTE, viewModel.uiState.value.cargaSublote)
+        assertFalse(viewModel.uiState.value.continuarPaso1Habilitado)
         assertTrue(viewModel.uiState.value.elegidos.isEmpty())
     }
 

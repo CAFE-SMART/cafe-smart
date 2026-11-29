@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,6 +58,7 @@ import com.cafesmart.app.ui.theme.SurfaceSoft
 import com.cafesmart.app.ui.theme.TextSecondary
 import com.cafesmart.app.viewmodel.sale.AYUDA_CANTIDAD_DESDE_SUBLOTE
 import com.cafesmart.app.viewmodel.sale.AYUDA_PRECIO_DESDE_SUBLOTE
+import com.cafesmart.app.viewmodel.sale.CargaSubloteVenta
 import com.cafesmart.app.viewmodel.sale.SaleUiState
 import com.cafesmart.app.viewmodel.sale.SaleViewModel
 import com.cafesmart.app.viewmodel.sale.VentaDesdeSubloteEnPantalla
@@ -83,16 +85,35 @@ fun SaleBatchStep2Flow(
     LaunchedEffect(estado.ventaRegistrada) {
         if (estado.ventaRegistrada) onConfirmada()
     }
-    // Sin sublote elegido (por ejemplo, la app se recreó) no hay nada que confirmar: se vuelve al paso 1.
+    val volverSiDisponible = { if (!viewModel.uiState.value.guardando) onVolver() }
     if (venta == null) {
-        LaunchedEffect(Unit) { onVolver() }
+        BackHandler(enabled = estado.guardando) {}
+        Column(
+            modifier = modifier.fillMaxSize().background(SurfaceScreen),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s16),
+        ) {
+            EncabezadoResumenDeVenta(onBack = volverSiDisponible)
+            Column(
+                modifier = Modifier.padding(horizontal = Spacing.s20),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s12),
+            ) {
+                if (estado.cargaSublote == CargaSubloteVenta.CARGANDO) CircularProgressIndicator()
+                Text(
+                    estado.cargaSublote.aviso ?: "No hay un sublote disponible para esta venta.",
+                    style = AppTypography.bodyMd,
+                )
+                if (estado.cargaSublote == CargaSubloteVenta.ERROR) {
+                    TextButton(onClick = viewModel::reintentarSublote) { Text("Reintentar consulta") }
+                }
+            }
+        }
         return
     }
 
     SaleStep2DesdeSubloteScreen(
         estado = estado,
         venta = venta,
-        onCambiarCliente = onCambiarCliente,
+        onCambiarCliente = { if (!viewModel.uiState.value.guardando) onCambiarCliente() },
         onFechaChange = { viewModel.cambiarFecha(it) },
         onCantidadChange = { texto -> estado.elegidos.firstOrNull()?.let { viewModel.escribirCantidad(it.id, texto) } },
         onPrecioChange = { texto -> estado.elegidos.firstOrNull()?.let { viewModel.cambiarPrecio(it.calidad, texto) } },
@@ -100,10 +121,12 @@ fun SaleBatchStep2Flow(
         onConfirmar = { viewModel.confirmarVenta() },
         onDescartarError = { viewModel.descartarErrorAlGuardar() },
         onCancelarVenta = {
-            viewModel.reiniciarVenta()
-            onCancelada()
+            if (!viewModel.uiState.value.guardando) {
+                viewModel.reiniciarVenta()
+                onCancelada()
+            }
         },
-        onBack = onVolver,
+        onBack = volverSiDisponible,
         modifier = modifier
     )
 }
@@ -154,7 +177,8 @@ fun SaleStep2DesdeSubloteScreen(
                     errorFecha = estado.errorDeFecha,
                     onCambiarPersona = onCambiarCliente,
                     onCambiarFecha = { mostrarCalendario = true },
-                    etiquetaFecha = "Fecha de venta"
+                    etiquetaFecha = "Fecha de venta",
+                    cambiosHabilitados = !estado.guardando,
                 )
 
                 Text(
@@ -163,6 +187,9 @@ fun SaleStep2DesdeSubloteScreen(
                     modifier = Modifier.padding(top = Spacing.s4)
                 )
                 TarjetaDetalleSublote(venta)
+                estado.avisoCambioSaldo?.let { aviso ->
+                    Text(aviso, style = AppTypography.helper, color = TextSecondary)
+                }
 
                 AppTextField(
                     label = "Cantidad a vender",
@@ -214,7 +241,7 @@ fun SaleStep2DesdeSubloteScreen(
         }
     }
 
-    if (mostrarCalendario) {
+    if (mostrarCalendario && !estado.guardando) {
         PurchaseDatePickerDialog(
             fechaMilis = estado.fechaMilis,
             onFechaChange = onFechaChange,
@@ -232,7 +259,7 @@ fun SaleStep2DesdeSubloteScreen(
         )
     }
 
-    if (mostrarCancelar) {
+    if (mostrarCancelar && !estado.guardando) {
         CancelarSheet(
             titulo = "¿Cancelar venta?",
             onCancelar = onCancelarVenta,
@@ -308,6 +335,7 @@ private fun SaleStep2DesdeSublotePreview() {
         modo = ModoCliente.REGISTRADO,
         cliente = Cliente(nombre = "Exportadora del Sur S.A.", documento = "9003421215"),
         subloteDeInventarioId = 5L,
+        cargaSublote = CargaSubloteVenta.DISPONIBLE,
         tipoCafe = sublote5.tipoCafe,
         elegidos = listOf(SubloteElegido(sublote5, 100.0)),
         precios = mapOf(sublote5.calidad to "15000")

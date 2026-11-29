@@ -43,6 +43,10 @@ object Routes {
     const val SALE_DONE = "sale_done"              // Venta registrada
 
     // ── Venta desde un sublote (2 pasos, botón "Vender sublote") ──
+    const val ARG_SALE_BATCH_ID = "saleBatchId"
+    const val SIN_SUBLOTE_DE_VENTA = -1L
+    const val SALE_STEP1_ENTRY = "$SALE_STEP1?$ARG_SALE_BATCH_ID={$ARG_SALE_BATCH_ID}"
+    fun saleStep1DesdeSublote(id: Long) = "$SALE_STEP1?$ARG_SALE_BATCH_ID=$id"
     const val SALE_BATCH_STEP2 = "sale_batch_step2"  // Venta desde un sublote · Paso 2 de 2 · Resumen de venta (el paso 1 es SALE_STEP1)
 
     // ── Secado ──────────────────────────────────────────────
