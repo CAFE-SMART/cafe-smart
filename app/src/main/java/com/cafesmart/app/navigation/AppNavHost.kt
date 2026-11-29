@@ -474,6 +474,7 @@ fun AppNavHost(
                 onOrdenChange = inventoryViewModel::cambiarOrden,
                 onAjustarBodega = { navController.navigateTo(Routes.SETTINGS_WAREHOUSE) },
                 onRegistrarCompra = { navController.navigateTo(Routes.PURCHASE_STEP1) },
+                onSecadoClick = { navController.navigateTo(Routes.DRYING_STEP4) },
                 // La barra inferior manda el nombre de la pestaña.
                 onNavegar = { destino ->
                     when (destino) {
@@ -509,6 +510,7 @@ fun AppNavHost(
                 onTipoClick = { tipoElegido = it },
                 onCalidadClick = { loteId -> navController.navigateTo(Routes.inventoryList(loteId)) },
                 onIniciarSecado = { navController.navigateTo(Routes.DRYING_STEP1) },
+                onSecadoClick = { navController.navigateTo(Routes.DRYING_STEP4) },
                 onOrdenChange = modelo::cambiarOrden,
                 onAjustarBodega = { navController.navigateTo(Routes.SETTINGS_WAREHOUSE) },
                 onNavegar = { destino ->
@@ -731,7 +733,11 @@ fun AppNavHost(
                 viewModel = vm,
                 onFinalizar = { navController.navigateTo(Routes.DRYING_STEP5) },
                 onSinSecados = { navController.salirDelSecado() },
-                onVolver = { navController.popBackStack() }
+                onVolver = { navController.popBackStack() },
+                // Estado vacío: el paso 4 sale de la pila para que "atrás" desde el paso 1 no vuelva a una lista vacía.
+                onIniciarSecado = {
+                    navController.navigate(Routes.DRYING_STEP1) { popUpTo(Routes.DRYING_STEP4) { inclusive = true } }
+                }
             )
         }
         composable(Routes.DRYING_STEP5) { entrada ->

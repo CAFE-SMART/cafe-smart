@@ -9,6 +9,7 @@ import com.cafesmart.app.viewmodel.drying.CUERPO_CANCELAR_SECADO
 import com.cafesmart.app.viewmodel.drying.MENSAJE_SIN_SECADOS_EN_CURSO
 import com.cafesmart.app.viewmodel.drying.SecadosEnCursoViewModel
 import com.cafesmart.app.viewmodel.drying.TITULO_CANCELAR_SECADO
+import com.cafesmart.app.viewmodel.drying.TITULO_SIN_SECADOS_EN_CURSO
 import com.cafesmart.app.viewmodel.drying.textoLlevaDias
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -81,6 +82,15 @@ class SecadosEnCursoViewModelTest {
         assertEquals("Empezó hoy", textoLlevaDias(0))
         assertEquals("Lleva 1 día", textoLlevaDias(1))
         assertEquals("Lleva 5 días", textoLlevaDias(5))
+    }
+
+    @Test
+    fun estadoVacio_fijaTituloYMensaje() {
+        assertEquals("Aún no tienes café en secado", TITULO_SIN_SECADOS_EN_CURSO)
+        assertEquals(
+            "Para empezar, elige tu café verde e inicia un secado. Aquí podrás seguirlo y finalizarlo.",
+            MENSAJE_SIN_SECADOS_EN_CURSO
+        )
     }
 
     @Test
