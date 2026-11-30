@@ -32,7 +32,6 @@ import com.cafesmart.app.ui.components.AppIcons
 import com.cafesmart.app.ui.components.ConfirmSheet
 import com.cafesmart.app.ui.components.ContinueButton
 import com.cafesmart.app.ui.components.EncabezadoPantalla
-import com.cafesmart.app.ui.screens.purchase.PurchaseBottomBar
 import com.cafesmart.app.ui.theme.AppShapes
 import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.BorderDefault
@@ -124,11 +123,14 @@ fun SecadoStep4Screen(
 
         // Sin secados no hay nada que finalizar ni cancelar.
         if (estado.elegido != null) {
-            PurchaseBottomBar {
-                ContinueButton(text = "Finalizar secado", onClick = onFinalizar)
-                TextButton(onClick = onPedirCancelar, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                    Text(text = "Cancelar secado", style = AppTypography.buttonLink.copy(color = ErrorText))
+            PieSecado(
+                secundario = {
+                    TextButton(onClick = onPedirCancelar, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                        Text(text = "Cancelar secado", style = AppTypography.buttonLink.copy(color = ErrorText))
+                    }
                 }
+            ) {
+                ContinueButton(text = "Finalizar secado", onClick = onFinalizar)
             }
         }
     }

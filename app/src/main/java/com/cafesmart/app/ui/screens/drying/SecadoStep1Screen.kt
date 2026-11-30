@@ -38,7 +38,6 @@ import com.cafesmart.app.ui.components.AppTextField
 import com.cafesmart.app.ui.components.ContinueButton
 import com.cafesmart.app.ui.components.barraDeDesplazamiento
 import com.cafesmart.app.ui.screens.purchase.PendingMessage
-import com.cafesmart.app.ui.screens.purchase.PurchaseBottomBar
 import com.cafesmart.app.ui.theme.AppShapes
 import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.BorderDefault
@@ -140,11 +139,15 @@ fun SecadoStep1Screen(
         }
 
         // Pie fijo: total a secar y "Continuar"
-        PurchaseBottomBar {
-            Column {
-                Text(text = "Total a secar", style = AppTypography.caption)
-                Text(text = estado.totalKgTexto, style = AppTypography.titleScreen.copy(color = PrimaryDark))
+        PieSecado(
+            secundarioArriba = true,
+            secundario = {
+                Column {
+                    Text(text = "Total a secar", style = AppTypography.caption)
+                    Text(text = estado.totalKgTexto, style = AppTypography.titleScreen.copy(color = PrimaryDark))
+                }
             }
+        ) {
             PendingMessage(mensaje = estado.mensajePendientePaso1)
             ContinueButton(text = "Continuar", enabled = estado.puedeContinuar, onClick = onContinuar)
         }

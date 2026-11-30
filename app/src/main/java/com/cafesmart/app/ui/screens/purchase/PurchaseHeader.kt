@@ -73,6 +73,8 @@ fun PurchaseHeader(
 @Composable
 fun PurchaseBottomBar(
     modifier: Modifier = Modifier,
+    // true = relleno 12 arriba y abajo, para pantallas bajas (teléfono girado). Por defecto, el de la guía.
+    compacto: Boolean = false,
     // content es lo que va dentro de la barra: cada pantalla pone sus botones.
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -84,7 +86,12 @@ fun PurchaseBottomBar(
         // Linea superior de 1 px que separa el pie del contenido.
         HorizontalDivider(color = BorderDefault)
         Column(
-            modifier = Modifier.padding(start = Spacing.s20, top = Spacing.s16, end = Spacing.s20, bottom = Spacing.s28),
+            modifier = Modifier.padding(
+                start = Spacing.s20,
+                top = if (compacto) Spacing.s12 else Spacing.s16,
+                end = Spacing.s20,
+                bottom = if (compacto) Spacing.s12 else Spacing.s28
+            ),
             verticalArrangement = Arrangement.spacedBy(Spacing.s12),
             content = content
         )

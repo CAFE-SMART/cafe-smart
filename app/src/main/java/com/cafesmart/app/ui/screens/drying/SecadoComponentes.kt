@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,6 +32,8 @@ import com.cafesmart.app.data.model.Calidad
 import com.cafesmart.app.ui.components.AppIcons
 import com.cafesmart.app.ui.components.BackArrow
 import com.cafesmart.app.ui.components.SegmentedProgressBar
+import com.cafesmart.app.ui.inventory.ANCHO_PIE_EN_UNA_FILA
+import com.cafesmart.app.ui.screens.purchase.PurchaseBottomBar
 import com.cafesmart.app.ui.theme.AppShapes
 import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.BorderDefault
@@ -187,5 +191,39 @@ fun FilaDeResumen(etiqueta: String, valor: @Composable () -> Unit) {
     ) {
         Text(text = etiqueta, style = AppTypography.bodyMd, modifier = Modifier.weight(1f))
         valor()
+    }
+}
+
+/**
+ * Pie de los pasos de Secado. En vertical es el mismo PurchaseBottomBar de siempre: [principal] y debajo [secundario]
+ * (o arriba, con [secundarioArriba]). Con ancho de teléfono girado (como el pie de Detalles del sublote) los dos van
+ * lado a lado y con menos relleno: antes el pie ocupaba casi toda la altura y el formulario quedaba en una franja.
+ */
+@Composable
+fun PieSecado(
+    secundarioArriba: Boolean = false,
+    secundario: (@Composable ColumnScope.() -> Unit)? = null,
+    principal: @Composable ColumnScope.() -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val enFila = maxWidth >= ANCHO_PIE_EN_UNA_FILA
+        PurchaseBottomBar(compacto = enFila) {
+            if (enFila) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.s16),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (secundario != null) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.s8), content = secundario)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.s8), content = principal)
+                }
+            } else {
+                if (secundarioArriba) secundario?.invoke(this)
+                principal()
+                if (!secundarioArriba) secundario?.invoke(this)
+            }
+        }
     }
 }

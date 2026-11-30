@@ -37,7 +37,6 @@ import com.cafesmart.app.ui.components.AppTextField
 import com.cafesmart.app.ui.components.ChoiceButton
 import com.cafesmart.app.ui.components.ContinueButton
 import com.cafesmart.app.ui.components.EncabezadoPantalla
-import com.cafesmart.app.ui.screens.purchase.PurchaseBottomBar
 import com.cafesmart.app.ui.components.CalendarioCafeSmart
 import com.cafesmart.app.ui.theme.AppShapes
 import com.cafesmart.app.ui.theme.AppTypography
@@ -95,7 +94,7 @@ fun SecadoStep5Screen(
                     .fillMaxWidth()
                     .padding(horizontal = Spacing.s20, vertical = Spacing.s48)
             )
-            PurchaseBottomBar {
+            PieSecado {
                 ContinueButton(text = "Volver", onClick = onBack)
             }
             return@Column
@@ -202,7 +201,7 @@ fun SecadoStep5Screen(
             }
         }
 
-        PurchaseBottomBar {
+        PieSecado {
             ContinueButton(text = "Confirmar resultado", enabled = estado.puedeConfirmar, onClick = onConfirmar)
             // Texto propuesto (no esta en el Figma): lo que dijo el repositorio si rechazo la finalizacion.
             estado.errorAlConfirmar?.let {
