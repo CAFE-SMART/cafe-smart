@@ -209,7 +209,8 @@ private fun FiltroDeMovimientos(actual: FiltroMovimiento, onFiltro: (FiltroMovim
     }
 }
 
-private val RELLENO_FILTRO = 6.dp
+// Margen mínimo a cada lado del texto: con letra 1,0 y 1,1 las cuatro siguen en una fila, como antes.
+private val RELLENO_FILTRO = 2.dp
 
 /** Cuántos filtros caben en una fila (4, 2 o 1) si cada uno necesita [anchoFiltro] y van separados por [separacion]. */
 internal fun filtrosPorFila(anchoDisponible: Dp, anchoFiltro: Dp, separacion: Dp): Int =
