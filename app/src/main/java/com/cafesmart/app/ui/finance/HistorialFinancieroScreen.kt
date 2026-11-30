@@ -5,11 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,10 +26,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cafesmart.app.data.finanzas.FiltroMovimiento
 import com.cafesmart.app.data.finanzas.HISTORIAL_SIN_COINCIDENCIAS
@@ -163,29 +167,53 @@ fun HistorialFinancieroScreen(
 }
 
 // Cuatro opciones del mismo ancho; la activa va con borde y fondo azules (como el Figma).
+// Responsivo: se mide la etiqueta más larga con la letra actual. Si las cuatro caben, van en una fila; si no (letra
+// grande o pantalla angosta), en filas de dos, y si ni así, una por fila. Nunca se corta un nombre ni se achica la
+// letra; la altura crece con el texto (mínimo 44 dp para el toque).
 @Composable
 private fun FiltroDeMovimientos(actual: FiltroMovimiento, onFiltro: (FiltroMovimiento) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-        FiltroMovimiento.entries.forEach { filtro ->
-            val activo = filtro == actual
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(44.dp)
-                    .background(if (activo) SurfaceSelected else SurfaceCard, AppShapes.medium)
-                    .border(BorderStroke(if (activo) 2.dp else 1.dp, if (activo) Primary else BorderDefault), AppShapes.medium)
-                    .selectable(selected = activo, role = Role.Tab, onClick = { onFiltro(filtro) }),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = filtro.etiqueta,
-                    style = AppTypography.labelField.copy(color = if (activo) Primary else TextPrimary),
-                    maxLines = 1
-                )
+    val estilo = AppTypography.labelField
+    val medidor = rememberTextMeasurer()
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val densidad = LocalDensity.current
+        val anchoEtiqueta = remember(densidad, estilo) {
+            with(densidad) { FiltroMovimiento.entries.maxOf { medidor.measure(it.etiqueta, estilo, maxLines = 1).size.width }.toDp() }
+        }
+        val porFila = filtrosPorFila(maxWidth, anchoEtiqueta + RELLENO_FILTRO * 2, Spacing.s8)
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+            FiltroMovimiento.entries.chunked(porFila).forEach { fila ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+                    fila.forEach { filtro ->
+                        val activo = filtro == actual
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 44.dp)
+                                .background(if (activo) SurfaceSelected else SurfaceCard, AppShapes.medium)
+                                .border(BorderStroke(if (activo) 2.dp else 1.dp, if (activo) Primary else BorderDefault), AppShapes.medium)
+                                .selectable(selected = activo, role = Role.Tab, onClick = { onFiltro(filtro) })
+                                .padding(horizontal = RELLENO_FILTRO, vertical = Spacing.s8),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = filtro.etiqueta,
+                                style = estilo.copy(color = if (activo) Primary else TextPrimary),
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
             }
         }
     }
 }
+
+private val RELLENO_FILTRO = 6.dp
+
+/** Cuántos filtros caben en una fila (4, 2 o 1) si cada uno necesita [anchoFiltro] y van separados por [separacion]. */
+internal fun filtrosPorFila(anchoDisponible: Dp, anchoFiltro: Dp, separacion: Dp): Int =
+    listOf(4, 2).firstOrNull { n -> anchoFiltro * n + separacion * (n - 1) <= anchoDisponible } ?: 1
 
 @Composable
 private fun FilaMovimiento(movimiento: MovimientoFinanciero) {
