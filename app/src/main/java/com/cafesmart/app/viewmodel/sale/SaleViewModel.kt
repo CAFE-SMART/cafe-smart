@@ -73,6 +73,31 @@ data class SubloteEnPantalla(
     val cantidadValida: Boolean
 )
 
+// Venta desde el detalle de un sublote (Figma "Ventas · Desde inventario · Paso 2"): lo que muestra la pantalla, ya listo.
+enum class CargaSubloteVenta(val aviso: String?) {
+    GENERAL(null),
+    CARGANDO("Cargando el sublote…"),
+    DISPONIBLE(null),
+    INEXISTENTE("El sublote ya no existe. Vuelve al inventario para elegir otro."),
+    AGOTADO("El sublote no tiene café disponible."),
+    ERROR("No se pudo consultar el sublote. Intenta nuevamente."),
+}
+
+data class VentaDesdeSubloteEnPantalla(
+    // "Sublote 1"
+    val titulo: String,
+    // "Verde · Regular"
+    val detalle: String,
+    // "120 kg"
+    val disponibleTexto: String,
+    // Lo que se ve en el campo "Cantidad a vender" y su error (el de la cantidad o el del mínimo de la venta)
+    val cantidadCampo: String,
+    val errorCantidad: String?,
+    // Lo que se ve en el campo "Precio de venta por kg" ("15.000") y su error (null mientras no se escribe nada malo)
+    val precioCampo: String,
+    val errorPrecio: String?
+)
+
 // Campo "Precio por kg · calidad buena" que aparece cuando hay un sublote elegido de esa calidad
 data class PrecioEnPantalla(
     val titulo: String,
@@ -134,12 +159,18 @@ data class SaleUiState(
     val errorCliente: String? = null,
     // true mientras se guarda o modifica un cliente en Room: un segundo toque se ignora
     val guardandoCliente: Boolean = false,
+    // Sublote desde cuyo detalle se empezó la venta; null en la venta normal. Con él, el flujo es de 2 pasos.
+    val subloteDeInventarioId: Long? = null,
+    val cargaSublote: CargaSubloteVenta = CargaSubloteVenta.GENERAL,
+    val avisoCambioSaldo: String? = null,
     // Paso en pantalla (1 cliente, 2 café, 3 confirmar): lo informa la vista y se guarda en el borrador.
     val paso: Int = 1,
     // Al recuperar un borrador: qué se recuperó o qué hay que corregir. null = sin aviso.
     val avisoRecuperacion: String? = null,
     // Paso al que la vista debe ir después de recuperar un borrador (una sola vez). null = ninguno.
-    val irAPaso: Int? = null
+    val irAPaso: Int? = null,
+    // "Vender sublote" con otra venta sin terminar: el sublote espera hasta que la persona elija cuál seguir.
+    val ventaDesdeSubloteEnEspera: Long? = null
 ) {
     // ---------- Paso 1: cliente ----------
 
@@ -210,11 +241,12 @@ data class SaleUiState(
         get() = clienteValido(datosEdicion, clientesSinElEditado)
 
     val continuarPaso1Habilitado: Boolean
-        get() = puedeContinuarPaso1(modo, cliente, nuevoCliente, clientes)
+        get() = !guardando && (subloteDeInventarioId == null || cargaSublote == CargaSubloteVenta.DISPONIBLE) &&
+            puedeContinuarPaso1(modo, cliente, nuevoCliente, clientes)
 
     // Texto sobre "Continuar" que dice que falta (null cuando ya se puede continuar).
     val mensajePendientePaso1: String?
-        get() = mensajePendientePaso1(modo, cliente, nuevoCliente, clientes)
+        get() = cargaSublote.aviso ?: mensajePendientePaso1(modo, cliente, nuevoCliente, clientes)
 
     // A quien se le vende: el cliente elegido, o null cuando es "Sin registrar" (Venta.clienteId = null).
     val clienteDeLaVenta: Cliente?
@@ -307,14 +339,16 @@ data class SaleUiState(
     // Error de la cantidad escrita: solo aparece cuando pasa de lo disponible (con el campo vacio o en 0 no hay error).
     fun errorDeCantidad(subloteId: Long): String? {
         val elegido = elegidos.firstOrNull { it.id == subloteId } ?: return null
-        val escrito = textosCantidad[subloteId] ?: return null
+        val escrito = textosCantidad[subloteId]
+            ?: if (subloteDeInventarioId == subloteId) formatoKgCampo(elegido.cantidadKg) else return null
         return errorCantidad(cantidadDesdeTexto(escrito), elegido.disponibleKg)
     }
 
     // Cada cantidad escrita debe ser valida (mayor a 0 y sin pasar de lo disponible); lo no escrito ya es valido.
     private val cantidadesValidas: Boolean
         get() = elegidos.all { elegido ->
-            textosCantidad[elegido.id]?.let { cantidadValida(cantidadDesdeTexto(it), elegido.disponibleKg) } ?: true
+            textosCantidad[elegido.id]?.let { cantidadValida(cantidadDesdeTexto(it), elegido.disponibleKg) }
+                ?: (subloteDeInventarioId != elegido.id || cantidadValida(elegido.cantidadKg, elegido.disponibleKg))
         }
 
     // Redondeado a gramos: sumar decimales puede dar 4.999999 cuando son 5 kg y rechazaria una venta valida.
@@ -361,6 +395,27 @@ data class SaleUiState(
             else -> null
         }
 
+    // ---------- Venta desde un sublote (Paso 2 de 2) ----------
+
+    // El sublote fijo de la venta, con sus textos. null si la venta no viene de un sublote o todavía no se eligió.
+    val ventaDesdeSublote: VentaDesdeSubloteEnPantalla?
+        get() {
+            val elegido = elegidos.firstOrNull() ?: return null
+            if (subloteDeInventarioId != elegido.id) return null
+            if (cargaSublote != CargaSubloteVenta.DISPONIBLE && !guardando && !ventaRegistrada) return null
+            val id = elegido.id
+            val textoDelPrecio = textoPrecio(elegido.calidad)
+            return VentaDesdeSubloteEnPantalla(
+                titulo = "Sublote $id",
+                detalle = "${elegido.sublote.tipoCafe.etiqueta} · ${elegido.calidad.etiqueta}",
+                disponibleTexto = formatoKg(elegido.disponibleKg),
+                cantidadCampo = campoCantidad(id),
+                errorCantidad = errorDeCantidad(id) ?: errorDeTotal,
+                precioCampo = precioEnPantalla(textoDelPrecio),
+                errorPrecio = errorDePrecio(elegido.calidad)
+            )
+        }
+
     // ---------- Paso 3: confirmar ----------
 
     // Cliente de la venta como se ve en el resumen; "Sin registrar" cuando no se eligio ninguno.
@@ -402,6 +457,10 @@ data class SaleUiState(
         get() = !ventaRegistrada && continuarPaso1Habilitado && puedeContinuar && errorDeFecha == null
 }
 
+// Ayudas de los campos de la venta desde un sublote (textos del Figma "Ventas · Desde inventario · Paso 2")
+const val AYUDA_CANTIDAD_DESDE_SUBLOTE = "Puedes vender una parte o todo el sublote"
+const val AYUDA_PRECIO_DESDE_SUBLOTE = "Define el precio al que se venderá este sublote"
+
 // Cuando Room no logra guardar, modificar o leer clientes (textos propuestos; falta confirmarlos con el equipo)
 const val MENSAJE_ERROR_CARGAR_CLIENTES = "No pudimos cargar tus clientes. Inténtalo de nuevo."
 const val MENSAJE_ERROR_GUARDAR_CLIENTE = "No pudimos guardar el cliente. Inténtalo de nuevo."
@@ -416,10 +475,17 @@ class SaleViewModel(
     private val inventario: InventoryRepository,
     // Recuperar una venta interrumpida (ver BorradorVenta). null = sin borrador (pruebas y vistas previas).
     private val borrador: com.cafesmart.app.data.borradores.BorradorDeOperacion? = null,
+    // Sublote de "Vender sublote" (argumento de la ruta). null = venta normal.
+    subloteInicialId: Long? = null,
 ) : ViewModel() {
 
     // _uiState es privado: solo el ViewModel puede cambiar el estado.
-    private val _uiState = MutableStateFlow(SaleUiState())
+    private val _uiState = MutableStateFlow(
+        SaleUiState(
+            subloteDeInventarioId = subloteInicialId,
+            cargaSublote = if (subloteInicialId != null) CargaSubloteVenta.CARGANDO else CargaSubloteVenta.GENERAL,
+        )
+    )
     // uiState es de solo lectura: la vista lo observa y se redibuja cuando cambia.
     val uiState: StateFlow<SaleUiState> = _uiState
 
@@ -437,6 +503,11 @@ class SaleViewModel(
             decodificarBorradorVenta(borrador.leer())?.let { recuperado ->
                 recuperado.operacionId?.let { operacionId = it }
                 borradorPendiente = recuperado
+                // "Vender sublote" con otra venta sin terminar (normal o de otro sublote): no se pisa en silencio.
+                // Se recupera esa venta y el sublote espera a que la persona elija (ventaDesdeSubloteEnEspera).
+                if (subloteInicialId != null && recuperado.subloteDeInventarioId != subloteInicialId) {
+                    _uiState.value = SaleUiState(ventaDesdeSubloteEnEspera = subloteInicialId)
+                }
                 // Si esa venta ya se había guardado (se confirmó y la app se cerró antes de borrar el borrador),
                 // el borrador se descarta: no hay nada que recuperar.
                 recuperado.operacionId?.let { id ->
@@ -444,7 +515,11 @@ class SaleViewModel(
                         val yaGuardada = try { repositorio.operacionRegistrada(id) } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
                         if (yaGuardada) {
                             borradorPendiente = null
+                            val enEspera = _uiState.value.ventaDesdeSubloteEnEspera
+                            val subloteActual = _uiState.value.subloteDeInventarioId
                             reiniciarVenta()
+                            // Ya no hay venta anterior que conservar: el sublote pedido empieza de cero.
+                            (enEspera ?: subloteActual)?.let(::aplicarSublote)
                         }
                     }
                 }
@@ -519,24 +594,60 @@ class SaleViewModel(
 
     // Trabajo que lee el inventario; se guarda para no leerlo dos veces si la vista lo pide otra vez.
     private var lecturaInventario: Job? = null
+    private var inventarioLeido: List<SubloteConLote>? = null
 
-    // Lee el inventario de Room (la misma fuente que la pantalla Inventario) y lo mantiene al dia:
-    // cada compra o venta vuelve a emitir la lista. Pide los sublotes agotados tambien.
     fun observarInventario() {
         if (lecturaInventario?.isActive == true) return
         lecturaInventario = viewModelScope.launch {
-            inventario.observarLotes().collect { lotes ->
-                val sublotes = lotes.flatMap { grupo -> grupo.sublotes.map { SubloteConLote(it, grupo.lote) } }
-                _uiState.update { it.copy(inventario = sublotes) }
-                inventarioListo = true
-                intentarRecuperar()
+            try {
+                inventario.observarLotes().collect { lotes ->
+                    val sublotes = lotes.flatMap { grupo -> grupo.sublotes.map { SubloteConLote(it, grupo.lote) } }
+                    inventarioLeido = sublotes
+                    _uiState.update { estado -> estado.conInventarioVigente(sublotes) }
+                    inventarioListo = true
+                    intentarRecuperar()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                inventarioLeido = null
+                _uiState.update { estado ->
+                    if (estado.subloteDeInventarioId == null) estado
+                    else estado.copy(cargaSublote = CargaSubloteVenta.ERROR)
+                }
             }
         }
+    }
+
+    private fun SaleUiState.conInventarioVigente(sublotes: List<SubloteConLote>): SaleUiState {
+        val estado = copy(inventario = sublotes)
+        val id = subloteDeInventarioId ?: return estado
+        val actual = sublotes.firstOrNull { it.sublote.id == id }
+            ?: return estado.copy(cargaSublote = CargaSubloteVenta.INEXISTENTE)
+        val anterior = elegidos.firstOrNull { it.id == id }
+        val disponible = actual.sublote.pesoDisponibleKg
+        val aviso = if (anterior != null && anterior.disponibleKg != disponible && !guardando && !ventaRegistrada) {
+            "La disponibilidad cambió a ${formatoKg(disponible)}. Revisa la cantidad a vender."
+        } else avisoCambioSaldo
+        val cantidadEscrita = textosCantidad[id]?.let(::cantidadDesdeTexto)
+        val cantidad = cantidadEscrita?.takeIf { cantidadValida(it, disponible) } ?: anterior?.cantidadKg
+        val carga = if (actual.sublote.estaAgotado) CargaSubloteVenta.AGOTADO else CargaSubloteVenta.DISPONIBLE
+        return estado.copy(
+            tipoCafe = actual.tipoCafe,
+            cargaSublote = carga,
+            avisoCambioSaldo = aviso,
+            elegidos = when {
+                cantidad != null -> listOf(SubloteElegido(actual, cantidad))
+                carga == CargaSubloteVenta.DISPONIBLE -> listOf(SubloteElegido(actual, disponible))
+                else -> emptyList()
+            },
+        )
     }
 
     // ---------------- Paso 1: cliente ----------------
 
     fun elegirModo(modo: ModoCliente) {
+        if (_uiState.value.guardando) return
         _uiState.value = _uiState.value.copy(modo = modo)
     }
 
@@ -545,6 +656,7 @@ class SaleViewModel(
     }
 
     fun elegirCliente(cliente: Cliente) {
+        if (_uiState.value.guardando) return
         _uiState.value = _uiState.value.copy(cliente = cliente)
     }
 
@@ -682,6 +794,60 @@ class SaleViewModel(
         }
     }
 
+    // ---------------- Venta desde el detalle de un sublote ----------------
+
+    // El sublote viene fijo desde Inventario: se elige con todo su peso disponible y el flujo pasa a ser de 2 pasos.
+    // Su disponibilidad se revisa con cada emisión del inventario (conInventarioVigente).
+    // Si hay otra venta sin terminar (recuperada o en curso) no se pisa en silencio: queda en espera y la vista pregunta
+    // (ventaDesdeSubloteEnEspera). Si la venta sin terminar es de este mismo sublote, simplemente se recupera.
+    fun preseleccionarSublote(id: Long) {
+        val actual = _uiState.value
+        if (actual.guardando || actual.subloteDeInventarioId == id) return
+        val pendiente = borradorPendiente
+        if (pendiente != null && pendiente.subloteDeInventarioId == id) return
+        // Sin borrador (pruebas y vistas previas) no hay venta guardada que proteger.
+        if (borrador != null && (pendiente != null || BorradorVenta.de(actual, operacionId) != null)) {
+            _uiState.update { it.copy(ventaDesdeSubloteEnEspera = id) }
+            return
+        }
+        aplicarSublote(id)
+    }
+
+    /** "Seguir esa venta": se conserva la venta sin terminar y no se empieza la del sublote. */
+    fun conservarVentaAnterior() = _uiState.update { it.copy(ventaDesdeSubloteEnEspera = null) }
+
+    /** "Vender este sublote": se descarta la venta sin terminar (y su borrador) y empieza la del sublote. */
+    fun venderSubloteEnEspera() {
+        val id = _uiState.value.ventaDesdeSubloteEnEspera ?: return
+        if (_uiState.value.guardando) return
+        borradorPendiente = null
+        reiniciarVenta()
+        borrador?.guardar(null)
+        aplicarSublote(id)
+    }
+
+    private fun aplicarSublote(id: Long) {
+        _uiState.update { estado ->
+            val seleccion = estado.copy(
+                subloteDeInventarioId = id,
+                cargaSublote = CargaSubloteVenta.CARGANDO,
+                avisoCambioSaldo = null,
+                ventaDesdeSubloteEnEspera = null,
+                elegidos = emptyList(),
+                precios = emptyMap(),
+                textosCantidad = emptyMap(),
+            )
+            inventarioLeido?.let { seleccion.conInventarioVigente(it) } ?: seleccion
+        }
+        observarInventario()
+    }
+
+    fun reintentarSublote() {
+        if (_uiState.value.cargaSublote != CargaSubloteVenta.ERROR || _uiState.value.guardando) return
+        _uiState.update { it.copy(cargaSublote = CargaSubloteVenta.CARGANDO) }
+        observarInventario()
+    }
+
     // ---------------- Paso 2: cafe ----------------
 
     // Cambia la pestana de tipo de cafe. La venta es de un solo tipo: lo elegido antes se borra.
@@ -727,6 +893,7 @@ class SaleViewModel(
     // Lo que la persona escribe en "Cantidad a vender". Se guarda el texto tal cual (limpiado como el peso de
     // Compras) para mostrarlo con su error; la cantidad elegida solo cambia cuando el valor es valido.
     fun escribirCantidad(subloteId: Long, texto: String) {
+        if (_uiState.value.guardando) return
         val limpio = limpiarPeso(texto)
         val cantidad = cantidadDesdeTexto(limpio)
         val nuevos = _uiState.value.elegidos.map {
@@ -740,6 +907,7 @@ class SaleViewModel(
 
     // Cambia cuantos kg se venden de un sublote. Si la cantidad no es valida no cambia nada.
     fun cambiarCantidad(subloteId: Long, cantidadKg: Double) {
+        if (_uiState.value.guardando) return
         val nuevos = _uiState.value.elegidos.map {
             if (it.id == subloteId && cantidadValida(cantidadKg, it.disponibleKg)) it.copy(cantidadKg = cantidadKg) else it
         }
@@ -751,6 +919,7 @@ class SaleViewModel(
     // Conserva los clientes registrados.
     // Conserva tambien el inventario, que ya tiene descontado lo vendido.
     fun reiniciarVenta() {
+        if (_uiState.value.guardando) return
         // Una venta nueva es otra operación.
         operacionId = java.util.UUID.randomUUID().toString()
         _uiState.value = SaleUiState(clientes = _uiState.value.clientes, inventario = _uiState.value.inventario)
@@ -758,6 +927,7 @@ class SaleViewModel(
 
     // Se guarda solo con digitos ("20000"); la vista recibe "20.000"
     fun cambiarPrecio(calidad: Calidad, texto: String) {
+        if (_uiState.value.guardando) return
         val precios = _uiState.value.precios + (calidad to limpiarPrecio(texto))
         _uiState.value = _uiState.value.copy(precios = precios)
     }
@@ -766,6 +936,7 @@ class SaleViewModel(
 
     // El calendario entrega milisegundos; aqui se convierten a Fecha
     fun cambiarFecha(millis: Long) {
+        if (_uiState.value.guardando) return
         _uiState.value = _uiState.value.copy(fecha = milisAFecha(millis))
     }
 

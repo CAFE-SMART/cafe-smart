@@ -37,6 +37,8 @@ fun PurchaseHeader(
     pregunta: String,
     onBack: () -> Unit,
     titulo: String = "Registro de compra",
+    // Cuántos pasos tiene el flujo: 3 en Compras y en la venta normal, 2 en la venta desde un sublote.
+    pasos: Int = PURCHASE_STEPS,
     // modifier permite que quien usa este componente ajuste su tamano o margen.
     modifier: Modifier = Modifier
 ) {
@@ -57,10 +59,10 @@ fun PurchaseHeader(
         }
         // Spacer deja un espacio vacio entre elementos.
         Spacer(modifier = Modifier.height(Spacing.s16))
-        Text(text = "Paso $paso de $PURCHASE_STEPS", style = AppTypography.labelField)
+        Text(text = "Paso $paso de $pasos", style = AppTypography.labelField)
         Spacer(modifier = Modifier.height(Spacing.s8))
         // Barra de progreso del equipo: pinta de azul los pasos completados.
-        SegmentedProgressBar(total = PURCHASE_STEPS, current = paso)
+        SegmentedProgressBar(total = pasos, current = paso)
         Spacer(modifier = Modifier.height(Spacing.s20))
         Text(text = pregunta, style = AppTypography.titleScreen)
     }

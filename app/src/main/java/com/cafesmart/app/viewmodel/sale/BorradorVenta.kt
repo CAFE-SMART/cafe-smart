@@ -28,6 +28,8 @@ data class BorradorVenta(
     val fecha: Fecha,
     // Identificador de la operación (RN-G-35): si la venta ya se guardó con él, no se guarda otra vez.
     val operacionId: String?,
+    // Venta empezada con "Vender sublote" desde el detalle (flujo de 2 pasos): el sublote de origen. null = normal.
+    val subloteDeInventarioId: Long? = null,
 ) {
     companion object {
         /** null si no hay nada que recordar: formulario sin tocar o venta ya registrada (así se borra el guardado). */
@@ -47,6 +49,7 @@ data class BorradorVenta(
                 precios = estado.precios,
                 fecha = estado.fecha,
                 operacionId = operacionId,
+                subloteDeInventarioId = estado.subloteDeInventarioId,
             )
         }
     }
@@ -70,6 +73,14 @@ data class BorradorVenta(
         val quitados = elegidos.size - validos.size
         val sinCafeSuficiente = validos.any { it.cantidadKg > it.sublote.sublote.pesoDisponibleKg + 1e-9 }
         val idsValidos = validos.map { it.id }.toSet()
+        // Venta desde un sublote: sigue siéndolo solo si ese sublote sigue en Room; si no, pasa al flujo normal.
+        // Si existe pero quedó sin café, la pantalla lo dice (AGOTADO) y no deja continuar.
+        val desdeSublote = subloteDeInventarioId?.takeIf { it in idsValidos }
+        val cargaSublote = when {
+            desdeSublote == null -> CargaSubloteVenta.GENERAL
+            porId.getValue(desdeSublote).sublote.estaAgotado -> CargaSubloteVenta.AGOTADO
+            else -> CargaSubloteVenta.DISPONIBLE
+        }
         val estado = base.copy(
             modo = modo,
             cliente = cliente,
@@ -79,10 +90,13 @@ data class BorradorVenta(
             textosCantidad = textosCantidad.filterKeys { it in idsValidos },
             precios = precios,
             fecha = fecha,
+            subloteDeInventarioId = desdeSublote,
+            cargaSublote = cargaSublote,
         )
-        var pasoSeguro = paso.coerceIn(1, 3)
+        var pasoSeguro = paso.coerceIn(1, if (desdeSublote != null) 2 else 3)
         if (pasoSeguro > 1 && !estado.continuarPaso1Habilitado) pasoSeguro = 1
         if (pasoSeguro > 2 && (!estado.puedeContinuar || quitados > 0)) pasoSeguro = 2
+        if (subloteDeInventarioId != null && desdeSublote == null && pasoSeguro > 1) pasoSeguro = 2
         val avisos = listOfNotNull(
             if (modo == ModoCliente.REGISTRADO && clienteId != null && cliente == null) AVISO_BORRADOR_CLIENTE else null,
             if (quitados > 0) AVISO_BORRADOR_SUBLOTES else null,
@@ -91,10 +105,10 @@ data class BorradorVenta(
         return Recuperado(estado.copy(paso = pasoSeguro), pasoSeguro, if (avisos.isEmpty()) AVISO_BORRADOR_RECUPERADO else avisos.joinToString(" "))
     }
 
-    // ---------------- Texto para guardarlo (versión 1) ----------------
+    // ---------------- Texto para guardarlo (versión 2 = versión 1 + sublote de origen) ----------------
 
     fun codificar(): String = listOf(
-        "v1", paso.toString(), modo?.name.orEmpty(), clienteId?.toString().orEmpty(),
+        "v2", paso.toString(), modo?.name.orEmpty(), clienteId?.toString().orEmpty(),
         escapar(nuevoCliente.tipo.name), escapar(nuevoCliente.documento), escapar(nuevoCliente.nombre), escapar(nuevoCliente.telefono),
         tipoCafe.name,
         elegidos.joinToString(";") { (id, kg) -> "$id,$kg" },
@@ -102,6 +116,7 @@ data class BorradorVenta(
         precios.entries.joinToString(";") { (c, t) -> "${c.name},${escapar(t)}" },
         "${fecha.dia}-${fecha.mes}-${fecha.anio}",
         escapar(operacionId.orEmpty()),
+        subloteDeInventarioId?.toString().orEmpty(),
     ).joinToString("|")
 }
 
@@ -113,7 +128,8 @@ const val AVISO_BORRADOR_CANTIDAD = "Algunos sublotes ya no tienen café suficie
 /** Lee un borrador guardado. Si el texto está dañado o es de otra versión devuelve null (no tumba la app). */
 fun decodificarBorradorVenta(texto: String?): BorradorVenta? = runCatching {
     val p = texto!!.split("|")
-    require(p.size == 14 && p[0] == "v1")
+    // v1 (antes de la venta desde un sublote) se sigue leyendo: no se pierde un borrador ya guardado.
+    require((p.size == 14 && p[0] == "v1") || (p.size == 15 && p[0] == "v2"))
     fun pares(t: String) = if (t.isEmpty()) emptyList() else t.split(";").map { it.split(",", limit = 2).also { c -> require(c.size == 2) } }
     val (dia, mes, anio) = p[12].split("-").map { it.toInt() }
     BorradorVenta(
@@ -127,6 +143,7 @@ fun decodificarBorradorVenta(texto: String?): BorradorVenta? = runCatching {
         precios = pares(p[11]).associate { (c, t) -> Calidad.valueOf(c) to desescapar(t) },
         fecha = Fecha(dia, mes, anio),
         operacionId = desescapar(p[13]).ifEmpty { null },
+        subloteDeInventarioId = p.getOrNull(14)?.ifEmpty { null }?.toLong(),
     )
 }.getOrNull()
 
