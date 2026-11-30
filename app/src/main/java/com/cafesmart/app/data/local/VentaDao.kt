@@ -17,4 +17,8 @@ interface VentaDao {
     /** Todas las ventas, de la más antigua a la más nueva. */
     @Query("SELECT * FROM venta ORDER BY id")
     suspend fun listar(): List<VentaEntity>
+
+    /** Todas las filas de detalle, de todas las ventas (el Resumen y el Historial financiero las leen junto con [listar]). */
+    @Query("SELECT * FROM venta_sublote ORDER BY venta_id, sublote_id")
+    suspend fun listarDetalle(): List<VentaSubloteEntity>
 }
