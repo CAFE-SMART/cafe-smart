@@ -105,7 +105,7 @@ fun RegistrarGastoScreen(estado: GastosUiState, onEditar: ((GastoFormulario) -> 
                     label = "Fecha", fecha = form.fecha,
                     onFechaChange = { fecha -> onEditar { it.copy(fecha = fecha) } },
                     formato = ::fechaGasto, enabled = habilitado, error = estado.errores.fecha,
-                    modifier = campoModifier,
+                    modifier = campoModifier, fechaMaxima = hoyEnColombia(),
                     trailingIcon = {
                         Icon(painterResource(R.drawable.gasto_calendar), null, tint = TextMuted, modifier = Modifier.size(20.dp))
                     }

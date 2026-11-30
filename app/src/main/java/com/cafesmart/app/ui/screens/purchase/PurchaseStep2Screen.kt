@@ -1,5 +1,6 @@
 package com.cafesmart.app.ui.screens.purchase
 
+import com.cafesmart.app.ui.components.CalendarioCafeSmart
 import com.cafesmart.app.viewmodel.limites.ayudaPrecioKg
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -169,7 +170,7 @@ fun PurchaseStep2Screen(
 
     // El calendario solo existe en pantalla mientras esta abierto.
     if (mostrarCalendario) {
-        PurchaseDatePickerDialog(
+        CalendarioCafeSmart(
             fechaMilis = estado.fechaMilis,
             onFechaChange = onFechaChange,
             onCerrar = { mostrarCalendario = false }

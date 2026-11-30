@@ -36,7 +36,7 @@ import com.cafesmart.app.ui.components.ChoiceButton
 import com.cafesmart.app.ui.components.ContinueButton
 import com.cafesmart.app.ui.components.EncabezadoPantalla
 import com.cafesmart.app.ui.screens.purchase.PurchaseBottomBar
-import com.cafesmart.app.ui.screens.purchase.PurchaseDatePickerDialog
+import com.cafesmart.app.ui.components.CalendarioCafeSmart
 import com.cafesmart.app.ui.theme.AppShapes
 import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.BorderDefault
@@ -217,10 +217,12 @@ fun SecadoStep5Screen(
     }
 
     if (mostrarCalendario) {
-        PurchaseDatePickerDialog(
+        CalendarioCafeSmart(
             fechaMilis = estado.fechaMilis,
             onFechaChange = onFechaChange,
-            onCerrar = { mostrarCalendario = false }
+            onCerrar = { mostrarCalendario = false },
+            fechaMinima = estado.secado?.secado?.fechaInicio,
+            fechaMaxima = estado.hoy
         )
     }
 }

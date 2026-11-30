@@ -23,7 +23,7 @@ import com.cafesmart.app.data.sale.SubloteElegido
 import com.cafesmart.app.data.secado.SecadoRepositoryEjemplo
 import com.cafesmart.app.ui.components.ContinueButton
 import com.cafesmart.app.ui.screens.purchase.PurchaseBottomBar
-import com.cafesmart.app.ui.screens.purchase.PurchaseDatePickerDialog
+import com.cafesmart.app.ui.components.CalendarioCafeSmart
 import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.CafesmartTheme
 import com.cafesmart.app.ui.theme.ErrorText
@@ -98,7 +98,7 @@ fun SecadoStep2Screen(
     }
 
     if (mostrarCalendario) {
-        PurchaseDatePickerDialog(
+        CalendarioCafeSmart(
             fechaMilis = estado.fechaMilis,
             onFechaChange = onFechaChange,
             onCerrar = { mostrarCalendario = false }

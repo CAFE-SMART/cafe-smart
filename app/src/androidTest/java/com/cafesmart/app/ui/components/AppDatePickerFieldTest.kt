@@ -1,7 +1,5 @@
 package com.cafesmart.app.ui.components
 
-import android.view.View
-import android.widget.DatePicker
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -10,25 +8,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
-import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.UiController
-import androidx.test.espresso.ViewAction
-import androidx.test.espresso.action.ViewActions.click
-import androidx.test.espresso.assertion.ViewAssertions.matches
-import androidx.test.espresso.matcher.ViewMatchers.*
-import androidx.test.espresso.matcher.ViewMatchers.Visibility
 import com.cafesmart.app.data.model.Fecha
 import com.cafesmart.app.ui.theme.CafesmartTheme
-import org.hamcrest.Matcher
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import java.util.Locale
 
-/** Contrato del campo común: sin modelos de gastos, compras ni reglas de negocio. */
+/**
+ * Contrato del campo común: sin modelos de gastos, compras ni reglas de negocio. Desde la unificación abre
+ * CalendarioCafeSmart (el calendario de Compras y Ventas) en vez del nativo de Android; el contrato es el mismo.
+ */
 class AppDatePickerFieldTest {
     @get:Rule val compose = createComposeRule()
     private val fecha = mutableStateOf(Fecha(5, 11, 2026))
@@ -38,7 +32,7 @@ class AppDatePickerFieldTest {
     private var avisos = 0
     private var versionNotificada = -1
 
-    private fun montar(error: String? = null) {
+    private fun montar(error: String? = null, fechaMaxima: Fecha? = null) {
         compose.setContent {
             val version = revision.intValue
             CafesmartTheme {
@@ -47,7 +41,7 @@ class AppDatePickerFieldTest {
                         label = "Fecha de operación", fecha = fecha.value,
                         onFechaChange = { fecha.value = it; avisos++; versionNotificada = version },
                         formato = { String.format(Locale.ROOT, "%02d/%02d/%04d", it.dia, it.mes, it.anio) },
-                        enabled = enabled.value, error = error
+                        enabled = enabled.value, error = error, fechaMaxima = fechaMaxima
                     )
                 }
             }
@@ -55,31 +49,20 @@ class AppDatePickerFieldTest {
     }
 
     private fun abrir() { compose.onNodeWithContentDescription("Seleccionar fecha").performClick() }
-    private fun elegir(dia: Int) {
-        onView(isAssignableFrom(DatePicker::class.java)).perform(object : ViewAction {
-            override fun getConstraints(): Matcher<View> = isAssignableFrom(DatePicker::class.java)
-            override fun getDescription() = "Elegir día $dia de noviembre de 2026"
-            override fun perform(uiController: UiController, view: View) {
-                (view as DatePicker).updateDate(2026, 10, dia)
-                uiController.loopMainThreadUntilIdle()
-            }
-        })
-    }
+    private fun elegir(dia: Int) { compose.onNode(diaDelCalendario(dia)).performClick() }
+    private fun aceptar() = compose.onNodeWithTag("calendario_aceptar")
+    private fun cancelar() = compose.onNodeWithTag("calendario_cancelar")
 
     @Test fun C01_fechaInicialYConfirmacion() {
         montar(); abrir()
-        onView(isAssignableFrom(DatePicker::class.java)).check { vista, error ->
-            if (error != null) throw error
-            val picker = vista as DatePicker
-            assertEquals(2026, picker.year); assertEquals(10, picker.month); assertEquals(5, picker.dayOfMonth)
-        }
-        elegir(6); onView(withId(android.R.id.button1)).perform(click())
+        compose.onNode(diaDelCalendario(5) and isSelected()).assertExists()
+        elegir(6); aceptar().performClick()
         compose.onNodeWithText("06/11/2026").assertIsDisplayed()
         compose.runOnIdle { assertEquals(Fecha(6, 11, 2026), fecha.value); assertEquals(1, avisos) }
     }
 
     @Test fun C02_cancelarNoNotificaNiModifica() {
-        montar(); abrir(); elegir(9); onView(withId(android.R.id.button2)).perform(click())
+        montar(); abrir(); elegir(9); cancelar().performClick()
         compose.onNodeWithText("05/11/2026").assertIsDisplayed()
         compose.runOnIdle { assertEquals(Fecha(5, 11, 2026), fecha.value); assertEquals(0, avisos) }
     }
@@ -87,12 +70,10 @@ class AppDatePickerFieldTest {
     @Test fun C03_recomposicionConDialogoAbierto() {
         montar(); abrir(); elegir(7)
         compose.runOnIdle { revision.intValue++ }
-        // Si se duplican ventanas, Espresso falla por coincidencias ambiguas; la selección no se reinicia.
-        onView(isAssignableFrom(DatePicker::class.java)).check { vista, error ->
-            if (error != null) throw error
-            assertEquals(7, (vista as DatePicker).dayOfMonth)
-        }
-        onView(withId(android.R.id.button1)).perform(click())
+        // Una sola ventana y la selección no se reinicia.
+        compose.onAllNodesWithTag("calendario_aceptar").assertCountEquals(1)
+        compose.onNode(diaDelCalendario(7) and isSelected()).assertExists()
+        aceptar().performClick()
         compose.runOnIdle { assertEquals(1, avisos); assertEquals(1, versionNotificada) }
     }
 
@@ -110,14 +91,32 @@ class AppDatePickerFieldTest {
     @Test fun C05_retirarCampoCierraVentana() {
         montar(); abrir(); compose.runOnIdle { visible.value = false }
         compose.waitForIdle()
-        onView(withId(android.R.id.button1)).check(androidx.test.espresso.assertion.ViewAssertions.doesNotExist())
+        aceptar().assertDoesNotExist()
         compose.runOnIdle { assertEquals(0, avisos) }
     }
 
     @Test fun C06_areaTactilYAperturasSucesivas() {
         montar()
         compose.onNodeWithContentDescription("Seleccionar fecha").assertHeightIsAtLeast(48.dp)
-        repeat(2) { abrir(); onView(isAssignableFrom(DatePicker::class.java)).check(matches(isDisplayed())); onView(withId(android.R.id.button2)).perform(click()) }
+        repeat(2) { abrir(); aceptar().assertIsDisplayed(); cancelar().performClick() }
         compose.runOnIdle { assertEquals(0, avisos); assertEquals(Fecha(5, 11, 2026), fecha.value) }
     }
+
+    @Test fun C07_sinFechasFuturasLosDiasDespuesDelMaximoNoSeEligen() {
+        montar(fechaMaxima = Fecha(10, 11, 2026)); abrir()
+        compose.onNode(diaDelCalendario(10)).assertIsEnabled()
+        compose.onNode(diaDelCalendario(11)).assertIsNotEnabled()
+        cancelar().performClick()
+    }
+}
+
+/**
+ * Un día del calendario de Material: botón cuyo texto o descripción trae ese número de día ("jueves, 6 de noviembre
+ * de 2026"). El año se quita antes de buscar para que "2026" no cuente como día 6.
+ */
+fun diaDelCalendario(dia: Int): SemanticsMatcher = SemanticsMatcher("día $dia del calendario") { nodo ->
+    val textos = (nodo.config.getOrElse(SemanticsProperties.Text) { emptyList() }.map { it.text } +
+        nodo.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() }).joinToString(" ")
+    nodo.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
+        Regex("(^|\\D)$dia(\\D|$)").containsMatchIn(textos.replace(Regex("\\d{4}"), " "))
 }
