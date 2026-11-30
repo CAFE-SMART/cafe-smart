@@ -66,15 +66,15 @@ class CafeViewModelTest {
 
     @Test
     fun elDetalleDelSubloteDiceCuantoHayYHaceCuantoLlego() {
-        // El sublote 5 entro el 20 de octubre de 2026: el 26 de octubre hace 6 dias
+        // El sublote 5 (café seco que salió de un secado) entro el 20 de octubre de 2026: el 26 de octubre hace 6 dias
         val estado = SaleUiState(hoy = Fecha(26, 10, 2026), inventario = sublotesParaVenderEjemplo())
-        assertEquals("200 kg disponibles · Comprado hace 6 días", estado.grupos.first().sublotes.first().detalle)
+        assertEquals("200 kg disponibles · Secado hace 6 días", estado.grupos.first().sublotes.first().detalle)
     }
 
     @Test
     fun elDetalleDeUnSubloteDeHoy() {
         val estado = SaleUiState(hoy = Fecha(20, 10, 2026), inventario = sublotesParaVenderEjemplo())
-        assertEquals("200 kg disponibles · Comprado hoy", estado.grupos.first().sublotes.first().detalle)
+        assertEquals("200 kg disponibles · Secado hoy", estado.grupos.first().sublotes.first().detalle)
     }
 
     // ---------- Pestanas ----------
