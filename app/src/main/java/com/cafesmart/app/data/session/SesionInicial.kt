@@ -34,10 +34,8 @@ internal fun resolverInicio(
     informarError: (Exception) -> Unit,
 ): DestinoInicial = try {
     val decision = decidirInicio(hayUsuario(), preferencia.recordar())
-    if (decision.cerrarSesion) {
-        cerrarSesion()
-        preferencia.olvidar()
-    }
+    // La preferencia (casilla desmarcada) se conserva: el login la vuelve a mostrar desmarcada.
+    if (decision.cerrarSesion) cerrarSesion()
     decision.destino
 } catch (e: CancellationException) {
     throw e
@@ -53,8 +51,23 @@ interface PreferenciaSesion {
 
     fun guardarRecordar(valor: Boolean)
 
-    /** Borra la preferencia (al cerrar sesión). */
-    fun olvidar()
+    /** Correo de la última cuenta que entró con «Recordar mi cuenta» marcada; vacío si no hay. Nunca la contraseña. */
+    fun correoRecordado(): String = ""
+
+    /** Guarda el correo recordado; null lo borra. */
+    fun guardarCorreo(correo: String?) = Unit
+}
+
+/**
+ * Qué hacer con lo recordado después de entrar bien (nunca con una contraseña errada): con la casilla marcada se
+ * guarda el correo (si llegó uno; con Google puede venir vacío y se deja el anterior); desmarcada, se borra.
+ */
+fun recordarTrasIngresar(preferencia: PreferenciaSesion, recordar: Boolean, correo: String) {
+    preferencia.guardarRecordar(recordar)
+    when {
+        !recordar -> preferencia.guardarCorreo(null)
+        correo.isNotBlank() -> preferencia.guardarCorreo(correo.trim())
+    }
 }
 
 /** Versión real, sobre SharedPreferences. */
@@ -68,12 +81,15 @@ class PreferenciaSesionLocal(context: Context) : PreferenciaSesion {
         prefs.edit().putBoolean(CLAVE_RECORDAR, valor).apply()
     }
 
-    override fun olvidar() {
-        prefs.edit().remove(CLAVE_RECORDAR).apply()
+    override fun correoRecordado(): String = prefs.getString(CLAVE_CORREO, null).orEmpty()
+
+    override fun guardarCorreo(correo: String?) {
+        prefs.edit().apply { if (correo.isNullOrBlank()) remove(CLAVE_CORREO) else putString(CLAVE_CORREO, correo) }.apply()
     }
 
     private companion object {
         const val ARCHIVO = "sesion"
         const val CLAVE_RECORDAR = "recordar_cuenta"
+        const val CLAVE_CORREO = "correo_recordado"
     }
 }

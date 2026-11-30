@@ -58,6 +58,7 @@ import androidx.lifecycle.createSavedStateHandle
 import com.cafesmart.app.data.session.DestinoInicial
 import com.cafesmart.app.data.session.PreferenciaNotificacionesLocal
 import com.cafesmart.app.data.session.PreferenciaSesionLocal
+import com.cafesmart.app.data.session.recordarTrasIngresar
 import com.cafesmart.app.data.secado.SecadoRepository
 import com.cafesmart.app.data.session.resolverInicio
 import androidx.compose.runtime.setValue
@@ -160,6 +161,12 @@ fun AppNavHost(
     val dialogs = remember { AuthDialogsState() }
     // "Recordar mi cuenta": se guarda al iniciar sesión y el Splash la consulta al abrir la app.
     val preferenciaSesion = remember { PreferenciaSesionLocal(context) }
+    // Al abrir la app, el login trae el correo recordado y la casilla como quedó (una vez por ViewModel).
+    LaunchedEffect(authViewModel) {
+        authViewModel.aplicarCuentaRecordada(
+            preferenciaSesion.correoRecordado(), preferenciaSesion.recordar(), soloLaPrimeraVez = true
+        )
+    }
 
     var registrationSuccess by remember { mutableStateOf<RegistrationData?>(null) }
     var pendingRegistration by remember { mutableStateOf<RegistrationData?>(null) }
@@ -223,7 +230,8 @@ fun AppNavHost(
     // Cierra sesión: limpia el estado de auth y deja solo LOGIN en la pila.
     val cerrarSesion: () -> Unit = {
         authViewModel.signOut()
-        preferenciaSesion.olvidar()
+        // Cerrar sesión no borra lo recordado: el login vuelve con el correo (si se pidió recordarlo).
+        authViewModel.aplicarCuentaRecordada(preferenciaSesion.correoRecordado(), preferenciaSesion.recordar())
         registrationSuccess = null
         pendingRegistration = null
         dialogs.clear()
@@ -330,8 +338,8 @@ fun AppNavHost(
         authViewModel.events.collect { evento ->
             when (evento) {
                 AuthEvent.LoggedIn -> {
-                    // Guarda la casilla antes de que reset() limpie el formulario.
-                    preferenciaSesion.guardarRecordar(authViewModel.uiState.rememberMe)
+                    // Guarda la casilla y el correo antes de que reset() limpie el formulario.
+                    recordarTrasIngresar(preferenciaSesion, authViewModel.uiState.rememberMe, authViewModel.uiState.loginEmail)
                     authViewModel.reset()
                     navController.navigate(Routes.HOME) {
                         popUpTo(Routes.LOGIN) { inclusive = true }
