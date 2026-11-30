@@ -17,8 +17,9 @@ enum class PeriodoFinanciero(val etiqueta: String) {
 
 /**
  * Resumen de un periodo, en pesos enteros.
- * utilidad = ingresos - costo del café vendido - gastos asociados a lo vendido (RN-G-28; los gastos restan).
- * costoVenta = lo que costó el café vendido (su compra) más los gastos asociados (secado, transporte, generales).
+ * utilidad = ingresos - costo del café vendido - gastos asociados a lo vendido - gastos generales (RF-G-58, RN-G-28).
+ * costoVenta = lo que costó el café vendido (su compra) más los gastos asociados (secado, transporte, cargue).
+ * Los gastos generales (los que no son de ningún sublote) no entran en costoVenta: se restan una sola vez de la utilidad.
  * comprasPesos y gastosPeriodo son aparte: todo lo comprado y todo lo gastado en el periodo, se haya vendido o no.
  */
 data class ResumenFinanciero(
@@ -34,6 +35,8 @@ data class ResumenFinanciero(
     val compras: Int = 0,
     // Todos los gastos registrados en el periodo.
     val gastosPeriodo: Long = 0,
+    // Solo los gastos generales del periodo (no son de ningún sublote): ya están restados de la utilidad.
+    val gastosGenerales: Long = 0,
     // false = las ventas todavía no están conectadas (PR #43): ingresos, costo de lo vendido y ganancia son
     // desconocidos y se muestran "No disponible", nunca 0.
     val ventasDisponibles: Boolean = true,
@@ -55,8 +58,8 @@ interface FinanzasRepository {
 /**
  * Una venta ya registrada, con lo necesario para calcular su utilidad.
  * [precioCompraKg] es lo que costó comprar cada kg vendido (el costo del sublote del que salió).
- * [gastos] son los gastos asociados a esa venta, en pesos: los del sublote (transporte, cargue), los de su secado
- * y la parte que le toque de los generales.
+ * [gastos] son los gastos asociados a esa venta, en pesos: los del sublote (transporte, cargue) y los de su secado.
+ * Los gastos generales no van aquí: el Resumen los resta de la utilidad una sola vez (RF-G-58).
  */
 data class VentaRegistrada(
     val fecha: Fecha,
@@ -91,6 +94,8 @@ data class GastoRegistrado(
     val detalle: String = "",
     // Categoría del gasto (Transporte, Cargue...): la usa la gráfica de distribución de gastos.
     val tipo: TipoGasto = TipoGasto.OTROS,
+    // true si no es de ningún sublote ni de un secado: el Resumen lo resta de la utilidad (RF-G-58).
+    val esGeneral: Boolean = false,
 )
 
 /** Café perdido al secar: [kg] de merma de un secado terminado el día [fecha]. */
@@ -122,11 +127,18 @@ fun resumirPeriodo(
     mermas: List<MermaRegistrada> = emptyList(),
 ): ResumenFinanciero {
     val comprasEnPeriodo = compras.filter { enElPeriodo(it.fecha, periodo, hoy) }
-    return resumirVentas(ventas, periodo, hoy).copy(
+    val gastosEnPeriodo = gastos.filter { enElPeriodo(it.fecha, periodo, hoy) }
+    val generales = gastosEnPeriodo.filter { it.esGeneral }.sumOf { it.montoPesos }
+    val delasVentas = resumirVentas(ventas, periodo, hoy)
+    return delasVentas.copy(
+        // Cada gasto se descuenta una sola vez: los de sublote y secado ya van en el costo de lo vendido;
+        // los generales se restan aquí, directamente de la utilidad (RF-G-58).
+        utilidad = delasVentas.utilidad - generales,
         mermaKg = mermas.filter { enElPeriodo(it.fecha, periodo, hoy) }.sumOf { it.kg },
         comprasPesos = comprasEnPeriodo.sumOf { it.totalPesos },
         compras = comprasEnPeriodo.size,
-        gastosPeriodo = gastos.filter { enElPeriodo(it.fecha, periodo, hoy) }.sumOf { it.montoPesos },
+        gastosPeriodo = gastosEnPeriodo.sumOf { it.montoPesos },
+        gastosGenerales = generales,
     )
 }
 

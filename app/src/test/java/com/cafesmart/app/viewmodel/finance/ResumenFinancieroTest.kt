@@ -147,6 +147,56 @@ class ResumenFinancieroTest {
     }
 
     @Test
+    fun losGastosGeneralesSeRestanDeLaUtilidadUnaSolaVez() {
+        // Ejemplo del ERS (RF-G-58): 1.000 kg a $9.000, gasto de $300.000 del sublote y otro general de $100.000;
+        // se venden 500 kg a $10.200. A la venta le toca la mitad del gasto del sublote (150.000).
+        val r = resumirPeriodo(
+            PeriodoFinanciero.HOY, hoy,
+            ventas = listOf(VentaRegistrada(hoy, 500.0, 10_200.0, 9_000.0, 150_000.0)),
+            gastos = listOf(
+                GastoRegistrado(hoy, 300_000),
+                GastoRegistrado(hoy, 100_000, esGeneral = true),
+            ),
+        )
+        assertEquals(5_100_000, r.ingresos)
+        assertEquals(350_000, r.utilidad)
+        assertEquals(100_000, r.gastosGenerales)
+        // El general no entra al costo de venta (solo el café y los gastos asociados): 4.500.000 + 150.000.
+        assertEquals(4_650_000, r.costoVenta)
+        // gastosPeriodo sigue siendo todo lo gastado: 300.000 + 100.000.
+        assertEquals(400_000, r.gastosPeriodo)
+    }
+
+    @Test
+    fun unGastoDeSubloteNoSeRestaDosVecesDeLaUtilidad() {
+        val ventas = listOf(VentaRegistrada(hoy, 10.0, 12_000.0, 9_000.0, 5_000.0))
+        val sinGastos = resumirPeriodo(PeriodoFinanciero.HOY, hoy, ventas = ventas)
+        val conGastoDeSublote = resumirPeriodo(PeriodoFinanciero.HOY, hoy, ventas = ventas, gastos = listOf(GastoRegistrado(hoy, 30_000)))
+        assertEquals(sinGastos.utilidad, conGastoDeSublote.utilidad)
+        assertEquals(0, conGastoDeSublote.gastosGenerales)
+    }
+
+    @Test
+    fun elGastoGeneralDeAyerNoCuentaEnHoyPeroSiEnLaSemana() {
+        val ventas = listOf(VentaRegistrada(hoy, 10.0, 12_000.0, 9_000.0, 5_000.0))
+        val gastos = listOf(GastoRegistrado(restarDias(hoy, 1), 20_000, esGeneral = true))
+        val enHoy = resumirPeriodo(PeriodoFinanciero.HOY, hoy, ventas = ventas, gastos = gastos)
+        val enSemana = resumirPeriodo(PeriodoFinanciero.SEMANA, hoy, ventas = ventas, gastos = gastos)
+        assertEquals(25_000, enHoy.utilidad)
+        assertEquals(0, enHoy.gastosGenerales)
+        assertEquals(5_000, enSemana.utilidad)
+        assertEquals(20_000, enSemana.gastosGenerales)
+    }
+
+    @Test
+    fun sinVentasLosGastosGeneralesDejanLaUtilidadNegativa() {
+        val r = resumirPeriodo(PeriodoFinanciero.HOY, hoy, gastos = listOf(GastoRegistrado(hoy, 40_000, esGeneral = true)))
+        assertEquals(-40_000, r.utilidad)
+        assertEquals(40_000, r.gastosGenerales)
+        assertTrue(r.hayDatos)
+    }
+
+    @Test
     fun soloConComprasYaHayDatosAunqueNoHayaVentas() {
         val r = resumirPeriodo(PeriodoFinanciero.HOY, hoy, compras = listOf(CompraRegistrada(hoy, 400_000)))
         assertEquals(0, r.ventas)

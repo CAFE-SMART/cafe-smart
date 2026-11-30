@@ -50,6 +50,7 @@ internal fun Gasto.aGastoRegistrado(subloteIds: List<Long> = emptyList()): Gasto
     montoPesos = monto,
     concepto = concepto,
     tipo = tipo,
+    esGeneral = aplicaA == AplicaGasto.GENERAL,
     detalle = when (aplicaA) {
         AplicaGasto.GENERAL -> "Gasto general"
         AplicaGasto.SECADO -> "Secado"

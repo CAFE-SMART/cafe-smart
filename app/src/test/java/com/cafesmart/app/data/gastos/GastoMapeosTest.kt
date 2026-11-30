@@ -11,8 +11,10 @@ import com.cafesmart.app.data.model.Sublote
 import com.cafesmart.app.data.model.TipoGasto
 import com.cafesmart.app.viewmodel.purchase.fechaAMilis
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Paso entre las filas de Room y el modelo: no necesita Room ni emulador. */
@@ -78,9 +80,17 @@ class GastoMapeosTest {
     fun elResumenRecibeElMontoCompletoElConceptoYLaFecha() {
         assertEquals(
             // Ciclo 3: también llega la categoría, para la gráfica de distribución de gastos.
-            GastoRegistrado(fecha, 125_000, "Pago de jornaleros", "Gasto general", TipoGasto.TRANSPORTE),
+            GastoRegistrado(fecha, 125_000, "Pago de jornaleros", "Gasto general", TipoGasto.TRANSPORTE, esGeneral = true),
             gasto().aGastoRegistrado(),
         )
+    }
+
+    @Test
+    fun soloElGastoGeneralSeMarcaComoGeneral() {
+        // El Resumen resta de la utilidad únicamente los generales (RF-G-58); los demás ya van en el costo del sublote.
+        assertTrue(gasto(aplicaA = AplicaGasto.GENERAL).aGastoRegistrado().esGeneral)
+        assertFalse(gasto(tipo = TipoGasto.SECADO, aplicaA = AplicaGasto.SECADO, secadoId = 2).aGastoRegistrado().esGeneral)
+        assertFalse(gasto(aplicaA = AplicaGasto.SUBLOTES).aGastoRegistrado(listOf(7)).esGeneral)
     }
 
     @Test

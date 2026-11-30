@@ -225,8 +225,10 @@ private fun Contenido(
             FilaDetalle(AppIcons.Package, "Costo del café", "Lo que pagaste por el café que vendiste", if (disponible) "− " + pesos(resumen.costoCafe) else NO_DISPONIBLE, if (disponible) WarningText else TextMuted)
             HorizontalDivider(color = BorderDefault)
             FilaDetalle(IconoRecibo, "Gastos", "Secado, transporte, cargue y otros de ese café", if (disponible) "− " + pesos(resumen.gastos) else NO_DISPONIBLE, if (disponible) WarningText else TextMuted)
+            HorizontalDivider(color = BorderDefault)
+            FilaDetalle(IconoRecibo, "Gastos generales", "Los que no son de ningún café en particular", if (disponible) "− " + pesos(resumen.gastosGenerales) else NO_DISPONIBLE, if (disponible) WarningText else TextMuted)
         }
-        Text("Ganancia = ventas − costo del café − gastos", style = AppTypography.bodyMd.copy(color = TextSecondary))
+        Text("Ganancia = ventas − costo del café − gastos − gastos generales", style = AppTypography.bodyMd.copy(color = TextSecondary))
     }
 
     // Lo comprado y lo gastado en el periodo, se haya vendido o no (no entra en la ganancia de arriba).
