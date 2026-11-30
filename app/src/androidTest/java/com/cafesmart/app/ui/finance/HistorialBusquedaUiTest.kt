@@ -2,7 +2,7 @@ package com.cafesmart.app.ui.finance
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertTouchHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -56,7 +56,8 @@ class HistorialBusquedaUiTest {
         compose.onNodeWithTag("historial_buscar").performTextInput("jose")
         compose.onNodeWithText("Compra · José Martínez").assertIsDisplayed()
         compose.onAllNodesWithText("Gasto · Flete").assertCountEquals(0)
-        compose.onNodeWithContentDescription("Limpiar búsqueda").assertHeightIsAtLeast(48.dp).performClick()
+        // Se ve de 40 dp; Material extiende el área táctil a 48 dp.
+        compose.onNodeWithContentDescription("Limpiar búsqueda").assertTouchHeightIsAtLeast(48.dp).performClick()
         compose.onNodeWithText("Gasto · Flete").assertIsDisplayed()
         compose.onAllNodesWithContentDescription("Limpiar búsqueda").assertCountEquals(0)
     }
