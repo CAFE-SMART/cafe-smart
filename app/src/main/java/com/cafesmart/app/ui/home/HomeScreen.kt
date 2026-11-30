@@ -73,6 +73,7 @@ import com.cafesmart.app.viewmodel.inventory.EstadoBodega
 import com.cafesmart.app.viewmodel.inventory.ResumenInventario
 import com.cafesmart.app.viewmodel.inventory.detallePeso
 import com.cafesmart.app.viewmodel.inventory.formatoPorcentaje
+import com.cafesmart.app.viewmodel.inventory.porcentajeVisible
 import com.cafesmart.app.viewmodel.inventory.resumirInventario
 import com.cafesmart.app.viewmodel.purchase.formatoKg
 
@@ -1307,7 +1308,9 @@ private fun CapacidadBodega(
     // Mismo cálculo y mismo redondeo que Inventario (resumirInventario y formatoPorcentaje): kg disponibles de los
     // sublotes con café ÷ capacidad del Negocio de la cuenta. Antes eran 559 kg y 3.000 kg fijos (por eso salía 19 %).
     val sinCapacidad = inventario.ocupacion.estado == EstadoBodega.SIN_CAPACIDAD
-    val ocupacion = (inventario.ocupacion.porcentaje / 100).toFloat().coerceIn(0f, 1f)
+    // Solo lo que se ve se queda en 100 %; el porcentaje real sigue en inventario.ocupacion para el color y las reglas.
+    val porcentajeMostrado = porcentajeVisible(inventario.ocupacion.porcentaje)
+    val ocupacion = (porcentajeMostrado / 100).toFloat()
     val colorEstado = when (inventario.ocupacion.estado) {
         EstadoBodega.ADVERTENCIA -> Color(0xFFD99A00)
         EstadoBodega.CRITICA -> Color(0xFFDC2626)
@@ -1396,7 +1399,7 @@ private fun CapacidadBodega(
                     Text(
 
                         // Muestra el porcentaje calculado
-                        text = if (sinCapacidad) "—" else formatoPorcentaje(inventario.ocupacion.porcentaje),
+                        text = if (sinCapacidad) "—" else formatoPorcentaje(porcentajeMostrado),
 
                         color = colorEstado,
 
