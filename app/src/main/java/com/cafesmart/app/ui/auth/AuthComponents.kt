@@ -334,7 +334,7 @@ internal fun AuthLink(
 }
 
 /**
- * Etiqueta a la izquierda y acción a la derecha, en la misma fila si caben con 12 dp entre ambas. Si no caben (pantalla
+ * Etiqueta a la izquierda y acción a la derecha, en la misma fila si caben con al menos 8 dp entre ambas. Si no caben (pantalla
  * angosta o letra grande), la acción baja a su propia línea, alineada a la derecha: no se corta ni se achica nada.
  */
 @Composable
@@ -349,7 +349,7 @@ private fun TituloConAccion(title: String, accion: @Composable () -> Unit) {
         val ancho = limites.maxWidth
         val titulo = medibles[0].measure(libres)
         val enlace = medibles[1].measure(libres)
-        val separacion = 12.dp.roundToPx()
+        val separacion = 8.dp.roundToPx()
         if (titulo.width + separacion + enlace.width <= ancho) {
             val alto = maxOf(titulo.height, enlace.height)
             layout(ancho, alto) {
