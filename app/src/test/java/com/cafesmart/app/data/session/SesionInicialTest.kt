@@ -63,6 +63,5 @@ class SesionInicialTest {
     private val preferencias = object : PreferenciaSesion {
         override fun recordar() = true
         override fun guardarRecordar(valor: Boolean) = Unit
-        override fun olvidar() = Unit
     }
 }
