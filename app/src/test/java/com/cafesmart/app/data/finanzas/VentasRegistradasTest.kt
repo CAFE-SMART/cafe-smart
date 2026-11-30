@@ -57,7 +57,8 @@ class VentasRegistradasTest {
         clientes: Map<Long, String> = emptyMap(),
         gastos: List<GastoEntity> = emptyList(),
         repartos: List<GastoSubloteEntity> = emptyList(),
-    ) = ventasRegistradas(ventas, detalle, lotes, clientes, gastos, repartos)
+        conLotes: List<LoteConSublotes> = lotes,
+    ) = ventasRegistradas(ventas, detalle, conLotes, clientes, gastos, repartos)
 
     // ── Una VentaRegistrada por sublote ────────────────────
 
@@ -133,6 +134,53 @@ class VentasRegistradasTest {
         assertEquals(20_000.0, v.gastos, 0.0)
     }
 
+    // Un secado (el 20) que dejó dos sublotes: 100 kg de calidad buena (sublote 10) y 50 kg de regular (sublote 11).
+    private val lotesDeUnSecado = listOf(
+        LoteConSublotes(
+            Lote(3, TipoCafe.SECO, Calidad.BUENA),
+            listOf(Sublote(10, loteId = 3, secadoId = 20, pesoInicialKg = 100.0, pesoDisponibleKg = 100.0, costoKg = 15_000, fechaIngreso = ingreso)),
+        ),
+        LoteConSublotes(
+            Lote(4, TipoCafe.SECO, Calidad.REGULAR),
+            listOf(Sublote(11, loteId = 4, secadoId = 20, pesoInicialKg = 50.0, pesoDisponibleKg = 50.0, costoKg = 15_000, fechaIngreso = ingreso)),
+        ),
+    )
+
+    @Test fun unSecadoConVariosSublotesRepartePorKgSuGasto_yEntreTodosSumaUnaSolaVez() {
+        // El secado 20 gastó $ 40.000. Se vende todo lo que dejó: el gasto no cuenta completo en cada sublote.
+        val v = armar(
+            listOf(venta(1, hoy)), listOf(fila(1, 10, 100.0, 20_000), fila(1, 11, 50.0, 20_000)),
+            gastos = listOf(gasto(1, 40_000, AplicaGasto.SECADO, secadoId = 20)), conLotes = lotesDeUnSecado,
+        )
+        assertEquals(26_666.667, v[0].gastos, 0.001)   // 100 de 150 kg
+        assertEquals(13_333.333, v[1].gastos, 0.001)   // 50 de 150 kg
+        assertEquals(40_000.0, v.sumOf { it.gastos }, 0.001)
+    }
+
+    @Test fun elGastoDelSecadoSeRepartePorKgInicialesYDespuesPorLoVendido() {
+        // Del sublote 10 (100 de los 150 kg del secado) se vende la mitad: $ 40.000 x 100/150 x 50/100.
+        val v = armar(
+            listOf(venta(1, hoy)), listOf(fila(1, 10, 50.0, 20_000)),
+            gastos = listOf(gasto(1, 40_000, AplicaGasto.SECADO, secadoId = 20)), conLotes = lotesDeUnSecado,
+        ).single()
+        assertEquals(13_333.333, v.gastos, 0.001)
+    }
+
+    @Test fun unSubloteQueNoNacioDeUnSecadoNoRecibeGastosDeSecado() {
+        val v = armar(
+            listOf(venta(1, hoy)), listOf(fila(1, 1, 10.0, 20_000)),
+            gastos = listOf(gasto(1, 40_000, AplicaGasto.SECADO, secadoId = 20)), conLotes = lotes + lotesDeUnSecado,
+        ).single()
+        assertEquals(0.0, v.gastos, 0.0)
+    }
+
+    @Test fun laParteDelSecadoVaDeCeroAUno_yConUnSoloSubloteLeTocaTodo() {
+        assertEquals(1.0, parteDelSecado(80.0, 80.0), 0.0)
+        assertEquals(0.5, parteDelSecado(50.0, 100.0), 0.0)
+        assertEquals(1.0, parteDelSecado(150.0, 100.0), 0.0)
+        assertEquals(1.0, parteDelSecado(50.0, 0.0), 0.0)
+    }
+
     @Test fun losGastosGeneralesNoSeCarganAUnaVenta() {
         val v = armar(listOf(venta(1, hoy)), listOf(fila(1, 1, 10.0, 20_000)), gastos = listOf(gasto(1, 80_000, AplicaGasto.GENERAL))).single()
         assertEquals(0.0, v.gastos, 0.0)
@@ -147,9 +195,9 @@ class VentasRegistradasTest {
     }
 
     @Test fun losGastosNuncaPasanDelCienPorCiento() {
-        assertEquals(10_000.0, gastosDeLoVendido(10_000, 30.0, 20.0), 0.0)
-        assertEquals(0.0, gastosDeLoVendido(10_000, 10.0, 0.0), 0.0)
-        assertEquals(0.0, gastosDeLoVendido(0, 10.0, 20.0), 0.0)
+        assertEquals(10_000.0, gastosDeLoVendido(10_000.0, 30.0, 20.0), 0.0)
+        assertEquals(0.0, gastosDeLoVendido(10_000.0, 10.0, 0.0), 0.0)
+        assertEquals(0.0, gastosDeLoVendido(0.0, 10.0, 20.0), 0.0)
     }
 
     // ── Resumen e Historial con las ventas ─────────────────
