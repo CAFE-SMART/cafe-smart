@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -198,15 +201,21 @@ fun FilaDeResumen(etiqueta: String, valor: @Composable () -> Unit) {
  * Pie de los pasos de Secado. En vertical es el mismo PurchaseBottomBar de siempre: [principal] y debajo [secundario]
  * (o arriba, con [secundarioArriba]). Con ancho de teléfono girado (como el pie de Detalles del sublote) los dos van
  * lado a lado y con menos relleno: antes el pie ocupaba casi toda la altura y el formulario quedaba en una franja.
+ * Girado y con el teclado abierto, el pie se oculta hasta cerrarlo.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PieSecado(
     secundarioArriba: Boolean = false,
     secundario: (@Composable ColumnScope.() -> Unit)? = null,
     principal: @Composable ColumnScope.() -> Unit,
 ) {
+    val tecladoAbierto = WindowInsets.isImeVisible
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val enFila = maxWidth >= ANCHO_PIE_EN_UNA_FILA
+        // Girado y con el teclado abierto no queda alto para el campo que se escribe: el pie se oculta mientras tanto
+        // y vuelve al cerrar el teclado. En vertical no cambia.
+        if (enFila && tecladoAbierto) return@BoxWithConstraints
         PurchaseBottomBar(compacto = enFila) {
             if (enFila) {
                 Row(
