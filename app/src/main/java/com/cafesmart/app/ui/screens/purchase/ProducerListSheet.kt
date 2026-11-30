@@ -8,14 +8,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,19 +23,17 @@ import androidx.compose.ui.unit.dp
 import com.cafesmart.app.data.model.Productor
 import com.cafesmart.app.data.model.TipoDocumento
 import com.cafesmart.app.ui.components.AppBottomSheet
-import com.cafesmart.app.ui.components.AppIcons
+import com.cafesmart.app.ui.components.BarraBusqueda
 import com.cafesmart.app.ui.components.RadioCheck
 import com.cafesmart.app.ui.theme.AppShapes
 import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.BorderDefault
-import com.cafesmart.app.ui.theme.BorderField
 import com.cafesmart.app.ui.theme.CafesmartTheme
 import com.cafesmart.app.ui.theme.ErrorText
 import com.cafesmart.app.ui.theme.Primary
 import com.cafesmart.app.ui.theme.Spacing
 import com.cafesmart.app.ui.theme.SurfaceCard
 import com.cafesmart.app.ui.theme.SurfaceSelected
-import com.cafesmart.app.ui.theme.TextMuted
 import com.cafesmart.app.viewmodel.purchase.PurchaseUiState
 
 // Hoja "Ver más productores": busca, selecciona y modifica productores.
@@ -150,7 +143,7 @@ fun ListaPersonas(
         verticalArrangement = Arrangement.spacedBy(Spacing.s12)
     ) {
         Text(text = titulo, style = AppTypography.titleModal)
-        ProducerSearchField(busqueda = busqueda, onBusquedaChange = onBusquedaChange, placeholder = placeholder)
+        BarraBusqueda(valor = busqueda, onValueChange = onBusquedaChange, placeholder = placeholder)
 
         if (mensajeSinResultados != null) {
             Text(text = mensajeSinResultados, style = AppTypography.bodyMd)
@@ -167,56 +160,6 @@ fun ListaPersonas(
 }
 
 const val PLACEHOLDER_BUSQUEDA = "Buscar por nombre, cédula o NIT"
-
-// Barra de busqueda: la usan las tarjetas "Productor registrado" y "Cliente registrado", sus hojas y el Historial
-// financiero. Con [onLimpiar] muestra una X para borrar el texto (solo si hay algo escrito); sin el, queda como antes.
-@Composable
-fun ProducerSearchField(
-    busqueda: String,
-    onBusquedaChange: (String) -> Unit,
-    placeholder: String = PLACEHOLDER_BUSQUEDA,
-    onLimpiar: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
-) {
-    OutlinedTextField(
-        value = busqueda,
-        onValueChange = onBusquedaChange,
-        // Campo de una sola linea.
-        singleLine = true,
-        textStyle = AppTypography.bodyLg,
-        placeholder = { Text(text = placeholder, style = AppTypography.bodyLg.copy(color = TextMuted)) },
-        // Lupa a la izquierda del campo.
-        leadingIcon = {
-            Icon(
-                imageVector = AppIcons.Search,
-                contentDescription = null,
-                tint = TextMuted,
-                modifier = Modifier.size(20.dp)
-            )
-        },
-        // X para limpiar: IconButton da el area tactil de 48 dp.
-        trailingIcon = if (onLimpiar != null && busqueda.isNotEmpty()) {
-            {
-                IconButton(onClick = onLimpiar) {
-                    Icon(
-                        imageVector = AppIcons.Close,
-                        contentDescription = "Limpiar búsqueda",
-                        tint = TextMuted,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-        } else null,
-        shape = AppShapes.medium,
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = Primary,
-            unfocusedBorderColor = BorderField,
-            focusedContainerColor = SurfaceCard,
-            unfocusedContainerColor = SurfaceCard
-        ),
-        modifier = modifier.fillMaxWidth()
-    )
-}
 
 // Una persona (productor o cliente): nombre, "Cédula 123...", "Editar" (opcional) y circulo de seleccion
 @Composable

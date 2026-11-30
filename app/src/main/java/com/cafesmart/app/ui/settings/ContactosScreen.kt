@@ -26,13 +26,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.cafesmart.app.data.model.TipoDocumento
 import com.cafesmart.app.data.purchase.NuevoProductor
+import com.cafesmart.app.ui.components.BarraBusqueda
 import com.cafesmart.app.ui.components.AccionDialogo
 import com.cafesmart.app.ui.components.AppBottomSheet
 import com.cafesmart.app.ui.components.DialogoCafeSmart
 import com.cafesmart.app.ui.components.EstiloAccion
 import com.cafesmart.app.ui.components.AppIcons
 import com.cafesmart.app.ui.components.AvisoSuperior
-import com.cafesmart.app.ui.components.AppTextField
 import com.cafesmart.app.ui.components.EncabezadoPantalla
 import com.cafesmart.app.ui.components.PieDeAccion
 import com.cafesmart.app.ui.screens.purchase.NewProducerForm
@@ -78,11 +78,15 @@ fun ContactosScreen(estado: ContactosUiState, vm: ContactosViewModel, onBack: ()
                 }
             } else {
                 item(key = "buscar") {
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
-                        AppTextField("Buscar un contacto", estado.busqueda, vm::buscar, placeholder = "Nombre o documento")
-                        if (estado.busqueda.isNotEmpty()) {
-                            TextButton(onClick = { vm.buscar("") }) { Text("Limpiar búsqueda", style = AppTypography.buttonLink) }
-                        }
+                    // La barra común de búsqueda (lupa, X y límite de caracteres) bajo la misma etiqueta de antes.
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+                        Text("Buscar un contacto", style = AppTypography.labelField)
+                        BarraBusqueda(
+                            valor = estado.busqueda,
+                            onValueChange = vm::buscar,
+                            placeholder = "Nombre o documento",
+                            onLimpiar = { vm.buscar("") }
+                        )
                     }
                 }
                 when {

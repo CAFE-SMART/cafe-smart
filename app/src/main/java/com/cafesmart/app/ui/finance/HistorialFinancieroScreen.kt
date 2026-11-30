@@ -38,8 +38,8 @@ import com.cafesmart.app.data.finanzas.TipoMovimiento
 import com.cafesmart.app.data.finanzas.mensajeHistorialVacio
 import com.cafesmart.app.data.model.Fecha
 import com.cafesmart.app.ui.components.AppIcons
+import com.cafesmart.app.ui.components.BarraBusqueda
 import com.cafesmart.app.ui.components.EncabezadoPantalla
-import com.cafesmart.app.ui.screens.purchase.ProducerSearchField
 import com.cafesmart.app.ui.theme.AppShapes
 import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.BorderDefault
@@ -74,10 +74,10 @@ fun HistorialFinancieroScreen(
     Column(Modifier.fillMaxSize().background(SurfaceScreen)) {
         EncabezadoPantalla(titulo = "Historial financiero", onBack = onBack)
         // Fija bajo el encabezado (fuera de la lista): mientras se escribe, el campo no sale de la pantalla ni pierde
-        // el foco. Es la misma barra de Compras y Ventas (lupa y X para limpiar).
-        ProducerSearchField(
-            busqueda = estado.busqueda,
-            onBusquedaChange = onBuscar,
+        // el foco. Es la barra común de la app (lupa, X para limpiar y límite de caracteres).
+        BarraBusqueda(
+            valor = estado.busqueda,
+            onValueChange = onBuscar,
             placeholder = "Buscar movimiento",
             onLimpiar = { onBuscar("") },
             modifier = Modifier

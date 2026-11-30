@@ -1,5 +1,6 @@
 package com.cafesmart.app.viewmodel.sale
 
+import com.cafesmart.app.viewmodel.limitarBusqueda
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cafesmart.app.data.inventario.InventoryRepository
@@ -652,7 +653,9 @@ class SaleViewModel(
     }
 
     fun cambiarBusqueda(texto: String) {
-        _uiState.value = _uiState.value.copy(busqueda = texto)
+        val limitado = limitarBusqueda(texto)
+        if (limitado == _uiState.value.busqueda) return
+        _uiState.value = _uiState.value.copy(busqueda = limitado)
     }
 
     fun elegirCliente(cliente: Cliente) {
@@ -677,7 +680,9 @@ class SaleViewModel(
 
     // Hoja "Clientes" (Ver más clientes)
     fun cambiarBusquedaLista(texto: String) {
-        _uiState.value = _uiState.value.copy(busquedaLista = texto)
+        val limitado = limitarBusqueda(texto)
+        if (limitado == _uiState.value.busquedaLista) return
+        _uiState.value = _uiState.value.copy(busquedaLista = limitado)
     }
 
     // Al cerrar la hoja se limpia su buscador y se descarta la modificacion que quedo a medias,

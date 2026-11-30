@@ -1,5 +1,6 @@
 package com.cafesmart.app.viewmodel.contactos
 
+import com.cafesmart.app.viewmodel.limitarBusqueda
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cafesmart.app.data.borradores.BorradorDeOperacion
@@ -259,7 +260,10 @@ class ContactosViewModel(
         cancelarEdicion()
         elegirTipo(destino)
     }
-    fun buscar(texto: String) = _estado.update { it.copy(busqueda = texto) }
+    fun buscar(texto: String) {
+        val limitado = limitarBusqueda(texto)
+        if (limitado != _estado.value.busqueda) _estado.update { it.copy(busqueda = limitado) }
+    }
 
     fun editar(productor: Productor) = _estado.update {
         it.copy(

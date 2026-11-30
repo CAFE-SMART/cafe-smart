@@ -1,5 +1,6 @@
 package com.cafesmart.app.viewmodel.purchase
 
+import com.cafesmart.app.viewmodel.limitarBusqueda
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cafesmart.app.data.inventario.OrigenOcupacion
@@ -381,7 +382,9 @@ class PurchaseViewModel(
     }
 
     fun cambiarBusqueda(texto: String) {
-        _uiState.value = _uiState.value.copy(busqueda = texto)
+        val limitado = limitarBusqueda(texto)
+        if (limitado == _uiState.value.busqueda) return
+        _uiState.value = _uiState.value.copy(busqueda = limitado)
     }
 
     fun elegirProductor(productor: Productor) {
@@ -446,7 +449,9 @@ class PurchaseViewModel(
     // ---------------- Hoja "Productores" ----------------
 
     fun cambiarBusquedaLista(texto: String) {
-        _uiState.value = _uiState.value.copy(busquedaLista = texto)
+        val limitado = limitarBusqueda(texto)
+        if (limitado == _uiState.value.busquedaLista) return
+        _uiState.value = _uiState.value.copy(busquedaLista = limitado)
     }
 
     // Al cerrar la hoja se limpia todo, para que la proxima vez abra desde cero

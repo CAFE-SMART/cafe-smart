@@ -1,5 +1,6 @@
 package com.cafesmart.app.viewmodel.finance
 
+import com.cafesmart.app.viewmodel.limitarBusqueda
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -75,7 +76,7 @@ class HistorialFinancieroViewModel(
             hoy = hoy(),
             filtro = guardado?.get<String>(CLAVE_FILTRO)
                 ?.let { nombre -> FiltroMovimiento.entries.firstOrNull { it.name == nombre } } ?: FiltroMovimiento.TODOS,
-            busqueda = guardado?.get<String>(CLAVE_BUSQUEDA).orEmpty(),
+            busqueda = limitarBusqueda(guardado?.get<String>(CLAVE_BUSQUEDA).orEmpty()),
         )
     )
     val estado: StateFlow<HistorialUiState> = _estado
@@ -93,9 +94,10 @@ class HistorialFinancieroViewModel(
 
     /** Cada letra filtra en memoria lo ya cargado (sin consultar Room) y vuelve a la primera página. */
     fun buscar(texto: String) {
-        if (texto == _estado.value.busqueda) return
-        _estado.update { it.copy(busqueda = texto, limite = MOVIMIENTOS_POR_PAGINA) }
-        guardado?.set(CLAVE_BUSQUEDA, texto)
+        val limitado = limitarBusqueda(texto)
+        if (limitado == _estado.value.busqueda) return
+        _estado.update { it.copy(busqueda = limitado, limite = MOVIMIENTOS_POR_PAGINA) }
+        guardado?.set(CLAVE_BUSQUEDA, limitado)
     }
 
     fun verMas() = _estado.update { it.copy(limite = it.limite + MOVIMIENTOS_POR_PAGINA) }
