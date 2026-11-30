@@ -47,12 +47,20 @@ object GastosValidation {
     fun limpiarValor(texto: String): String = texto.filter { it in '0'..'9' }.take(DIGITOS_MAX_VALOR)
 
     /** Aplica todos los topes de escritura al borrador: el estado nunca guarda texto que no cabe. */
-    fun normalizar(form: GastoFormulario): GastoFormulario = form.copy(
+    fun normalizar(form: GastoFormulario): GastoFormulario = alinearConSecado(form.copy(
         concepto = limitarConcepto(form.concepto),
         descripcion = limitarDescripcion(form.descripcion),
         monto = limpiarValor(form.monto),
         asignaciones = form.asignaciones.mapValues { limpiarValor(it.value) }
-    )
+    ))
+
+    /**
+     * En el flujo de secado (el borrador trae un secadoId) la categoría decide a qué aplica el gasto: con "Secado"
+     * se asocia a ese secado y con cualquier otra queda como gasto general. Fuera de ese flujo no cambia nada.
+     */
+    fun alinearConSecado(form: GastoFormulario): GastoFormulario =
+        if (form.secadoId == null) form
+        else form.copy(aplicaA = if (form.tipo == TipoGasto.SECADO) AplicaGasto.SECADO else AplicaGasto.GENERAL)
 
     // ============================================================
     // 3. MONTO EN PESOS ENTEROS
@@ -104,9 +112,9 @@ object GastosValidation {
         // toSet permite comprobar si cada ID seleccionado sigue en las opciones recibidas.
         val disponiblesIds = disponibles.map { it.id }.toSet()
         // GENERAL no exige sublotes; SUBLOTES exige selección, IDs disponibles y montos positivos.
-        // SECADO se remite a su flujo propio. No se calcula un reparto automático.
+        // SECADO exige el secado al que pertenece (lo trae el flujo de secado). No se calcula un reparto automático.
         val repartoError = when {
-            form.aplicaA == AplicaGasto.SECADO -> "Los gastos de secado se registran desde su propio flujo."
+            form.aplicaA == AplicaGasto.SECADO && form.secadoId == null -> "El gasto de secado necesita el secado al que pertenece."
             form.aplicaA != AplicaGasto.SUBLOTES -> null
             form.asignaciones.isEmpty() -> "Selecciona al menos un sublote."
             form.asignaciones.keys.any { it !in disponiblesIds } -> "Un sublote seleccionado ya no está disponible."
@@ -142,7 +150,9 @@ object GastosValidation {
     fun convertir(form: GastoFormulario, id: Long, disponibles: List<Sublote>): Pair<Gasto, List<GastoSublote>> {
         require(!validar(form, disponibles).hayErrores)
         val gasto = Gasto(id, form.concepto.trim(), form.descripcion.trim(), form.tipo,
-            pesos(form.monto)!!, form.fecha, form.estado, form.aplicaA)
+            pesos(form.monto)!!, form.fecha, form.estado, form.aplicaA,
+            // Solo un gasto de secado lleva secadoId (regla de Gasto: secadoId != null si y solo si aplicaA == SECADO).
+            secadoId = form.secadoId.takeIf { form.aplicaA == AplicaGasto.SECADO })
         // Para un gasto general se devuelve una lista vacía; para sublotes, una relación oficial por asignación.
         val reparto = if (form.aplicaA == AplicaGasto.SUBLOTES) form.asignaciones.map { (sublote, valor) ->
             GastoSublote(id, sublote, pesos(valor)!!)

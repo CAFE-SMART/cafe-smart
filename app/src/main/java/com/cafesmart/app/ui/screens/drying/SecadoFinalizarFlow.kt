@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import com.cafesmart.app.viewmodel.drying.FinalizarSecadoViewModel
 import com.cafesmart.app.viewmodel.drying.SecadosEnCursoViewModel
+import com.cafesmart.app.viewmodel.purchase.formatoDinero
 import com.cafesmart.app.viewmodel.purchase.milisAFecha
 
 // Conectan los ViewModels de los pasos 4 a 6 con sus pantallas (MVVM), igual que SecadoFlow para los pasos 1 a 3:
@@ -80,7 +81,9 @@ fun SecadoStep6Flow(
     onIrAInventario: () -> Unit,
     // Si se llega aqui sin resultado (por ejemplo, la app se recreo), no hay nada que mostrar.
     onSinResultado: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // Suma de los gastos guardados de este secado en pesos; null = no hubo gastos (la linea no aparece).
+    gastosDelSecado: Long? = null
 ) {
     val estado by viewModel.uiState.collectAsState()
     LaunchedEffect(estado.finalizado) { if (!estado.finalizado) onSinResultado() }
@@ -89,6 +92,7 @@ fun SecadoStep6Flow(
         estado = estado,
         onRegistrarNuevo = onRegistrarNuevo,
         onIrAInventario = onIrAInventario,
-        modifier = modifier
+        modifier = modifier,
+        gastosTexto = gastosDelSecado?.let { formatoDinero(it.toDouble()) }
     )
 }

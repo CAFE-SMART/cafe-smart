@@ -4,6 +4,7 @@ package com.cafesmart.app.ui.gastos
 // 1. IMPORTACIONES POR RESPONSABILIDAD
 // ============================================================
 // Fondos, formas, selección y acciones visuales de Compose.
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 // Layouts, distribución del espacio y listas desplazables.
 import androidx.compose.foundation.layout.*
@@ -63,6 +64,8 @@ import com.cafesmart.app.viewmodel.purchase.precioEnPantalla
 fun RegistrarGastoScreen(estado: GastosUiState, onEditar: ((GastoFormulario) -> GastoFormulario) -> Unit,
     onGuardar: () -> Unit, onCancelar: () -> Unit, modifier: Modifier = Modifier,
     onSeleccionarSublotes: () -> Unit = {},
+    // Solo en "Gastos del secado": el secado del que se abre el formulario (tarjeta "Este gasto aplica a" y ejemplos).
+    secado: ResumenSecadoGasto? = null,
     // true solo con el repositorio de demostración (en memoria). Con Room los gastos sí se guardan.
     demostracion: Boolean = false) {
     // Se toma el borrador de presentación y solo se habilita la edición en EDICION.
@@ -73,16 +76,18 @@ fun RegistrarGastoScreen(estado: GastosUiState, onEditar: ((GastoFormulario) -> 
     // El contenedor ocupa el tamaño disponible y respeta barras e IME (teclado).
     // La columna interior usa weight y verticalScroll para desplazar campos manteniendo el encabezado.
     Column(modifier.fillMaxSize().background(SurfaceScreen).safeDrawingPadding().imePadding()) {
-        GastosHeader("Registro de Gastos", { if (habilitado) onCancelar() })
+        GastosHeader(if (secado != null) "Gastos del secado" else "Registro de Gastos", { if (habilitado) onCancelar() })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.s20, vertical = Spacing.s8),
             verticalArrangement = Arrangement.spacedBy(Spacing.s20)) {
             // Topes de escritura de ExpenseRules: el concepto no pasa de 60 caracteres y su contador se ve debajo (12/60).
             AppTextField("Concepto del gasto", form.concepto,
                 { texto -> onEditar { it.copy(concepto = GastosValidation.limitarConcepto(texto)) } },
                 modifier = Modifier.testTag("gastos_concepto"),
-                placeholder = "Ej.: Pago de jornaleros", error = estado.errores.concepto, enabled = habilitado, compact = true,
+                placeholder = if (secado != null) "Ej. Gas para el secado" else "Ej.: Pago de jornaleros",
+                error = estado.errores.concepto, enabled = habilitado, compact = true,
                 helper = "${form.concepto.length}/${GastosValidation.CONCEPTO_MAX_CARACTERES}")
-            GastoDescripcion(form.descripcion, estado.errores.descripcion, habilitado) { texto ->
+            GastoDescripcion(form.descripcion, estado.errores.descripcion, habilitado,
+                if (secado != null) "Ej. Gas usado en el secado de ${secado.kgTexto} de café" else "Detalles adicionales…") { texto ->
                 onEditar { it.copy(descripcion = GastosValidation.limitarDescripcion(texto)) }
             }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -136,7 +141,12 @@ fun RegistrarGastoScreen(estado: GastosUiState, onEditar: ((GastoFormulario) -> 
                 // El control segmentado reutilizado comunica Pagado/Pendiente mediante onEditar.
                 GastosSegmentos(EstadoPago.entries, form.estado, { it.etiqueta }, { estado -> onEditar { it.copy(estado = estado) } }, habilitado)
             }
-            GastoAsociacionSelector(estado, onEditar, habilitado, onSeleccionarSublotes)
+            if (secado == null) {
+                GastoAsociacionSelector(estado, onEditar, habilitado, onSeleccionarSublotes)
+            } else if (form.tipo == TipoGasto.SECADO) {
+                // Solo con la categoría "Secado": con otra, el gasto queda general y la tarjeta desaparece.
+                GastoAplicaASecado(secado)
+            }
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                 ContinueButton("Guardar gasto", { teclado?.hide(); onGuardar() }, habilitado)
                 TextButton(onClick = onCancelar, enabled = habilitado, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
@@ -150,9 +160,24 @@ fun RegistrarGastoScreen(estado: GastosUiState, onEditar: ((GastoFormulario) -> 
     }
 }
 
+/** "Este gasto aplica a": el secado del que se abrió el formulario. Solo se lee, no se reparte nada. */
+@Composable
+private fun GastoAplicaASecado(secado: ResumenSecadoGasto) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+        Text("Este gasto aplica a", style = AppTypography.labelField)
+        Surface(shape = AppShapes.medium, color = SurfaceCard, border = BorderStroke(1.dp, BorderDefault),
+            modifier = Modifier.fillMaxWidth().testTag("gastos_aplica_a_secado")) {
+            Column(Modifier.padding(Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                Text(secado.titulo, style = AppTypography.titleCard)
+                Text(secado.detalle, style = AppTypography.bodyMd)
+            }
+        }
+    }
+}
+
 /** El máximo ya existe en ExpenseRules. El campo acota su alto y conserva scroll interno. */
 @Composable
-private fun GastoDescripcion(valor: String, error: String?, habilitado: Boolean, onChange: (String) -> Unit) {
+private fun GastoDescripcion(valor: String, error: String?, habilitado: Boolean, ejemplo: String, onChange: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
         Text("Descripción breve", style = AppTypography.labelField)
         OutlinedTextField(
@@ -160,7 +185,7 @@ private fun GastoDescripcion(valor: String, error: String?, habilitado: Boolean,
             modifier = Modifier.fillMaxWidth().testTag("gastos_descripcion"),
             textStyle = AppTypography.bodyLg, minLines = 3, maxLines = 4,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-            placeholder = { Text("Detalles adicionales…", color = TextMuted) },
+            placeholder = { Text(ejemplo, color = TextMuted) },
             isError = error != null, shape = AppShapes.medium,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = TextPrimary, unfocusedTextColor = TextPrimary,

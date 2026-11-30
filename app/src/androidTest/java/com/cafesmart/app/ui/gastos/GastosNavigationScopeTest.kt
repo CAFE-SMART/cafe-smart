@@ -55,6 +55,9 @@ class GastosNavigationScopeTest {
             override suspend fun register(email: String, password: String, displayName: String): AuthResult =
                 error("Esta prueba no debe registrar cuentas")
 
+            override suspend fun signInWithGoogle(idToken: String): AuthResult =
+                error("Esta prueba no debe usar Google")
+
             override suspend fun sendPasswordReset(email: String): AuthResult =
                 error("Esta prueba no debe pedir enlaces de recuperación")
 

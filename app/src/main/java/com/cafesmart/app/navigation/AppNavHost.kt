@@ -2,6 +2,11 @@ package com.cafesmart.app.navigation
 
 import androidx.compose.runtime.saveable.rememberSaveable
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import com.cafesmart.app.R
+import com.cafesmart.app.data.auth.AuthError
+import com.cafesmart.app.data.auth.ProveedorTokenGoogleCredentialManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -91,6 +96,10 @@ import com.cafesmart.app.ui.auth.authErrorDialogData
 import com.cafesmart.app.ui.auth.SIMULAR_ERROR_REGISTRO
 import com.cafesmart.app.ui.home.HomeScreen
 import com.cafesmart.app.ui.gastos.GastosRoute
+import com.cafesmart.app.ui.gastos.rememberGastosViewModelFactory
+import com.cafesmart.app.viewmodel.gastos.GastosViewModel
+import com.cafesmart.app.viewmodel.gastos.paraGasto
+import com.cafesmart.app.viewmodel.gastos.totalGastosDelSecado
 import com.cafesmart.app.ui.gastos.GastosSubloteRoute
 import com.cafesmart.app.ui.screens.PlaceholderAction
 import com.cafesmart.app.ui.screens.PlaceholderScreen
@@ -160,6 +169,19 @@ fun AppNavHost(
     var negocioSinGuardar by remember { mutableStateOf<RegistrationData?>(null) }
     val negociosPendientes = remember { AlmacenNegocioPendiente.de(context) }
     var simulateErrorNext by remember { mutableStateOf(SIMULAR_ERROR_REGISTRO) }
+
+    // "Continuar con Google" (login y registro): abre el selector de cuentas y entra con Firebase. El resultado llega
+    // por authViewModel.events, igual que el login con correo.
+    val iniciarConGoogle: () -> Unit = {
+        val actividad = context.actividad()
+        if (actividad == null) {
+            dialogs.authError = authErrorDialogData(AuthError.GOOGLE_ERROR, AuthOrigin.LOGIN)
+        } else {
+            authViewModel.loginConGoogle(
+                ProveedorTokenGoogleCredentialManager(actividad, context.getString(R.string.default_web_client_id))
+            )
+        }
+    }
 
     // Procesa el registro en modo demostración (sin backend).
     lateinit var processRegistration: (RegistrationData) -> Unit
@@ -381,9 +403,7 @@ fun AppNavHost(
                     authViewModel.goToRegister()
                     navController.navigate(Routes.REGISTER_STEP1) { launchSingleTop = true }
                 },
-                onGoogle = {
-                    dialogs.info = "El inicio de sesión con Google está pendiente de integración."
-                },
+                onGoogle = iniciarConGoogle,
                 onForgotPassword = { navController.navigateTo(Routes.FORGOT_PASSWORD) },
                 onHelp = { dialogs.help = AuthHelpContext.LOGIN },
                 onSupport = { dialogs.active = AuthAuxDialog.SUPPORT },
@@ -452,9 +472,7 @@ fun AppNavHost(
                     navController.popBackStack()
                 },
                 onCreateAccount = { authViewModel.submitRegistration(processRegistration) },
-                onGoogle = {
-                    dialogs.info = "El inicio de sesión con Google está pendiente de integración."
-                },
+                onGoogle = iniciarConGoogle,
                 onHelp = { dialogs.help = AuthHelpContext.REGISTER_STEP_2 },
                 onSupport = { dialogs.active = AuthAuxDialog.SUPPORT }
             )
@@ -899,7 +917,7 @@ fun AppNavHost(
             SecadoStep5Flow(
                 viewModel = vm,
                 enCurso = enCurso,
-                // El paso 5 NO sale de la pila: el paso 6 usa su ViewModel. Con gastos va al paso 7 (placeholder).
+                // El paso 5 NO sale de la pila: el paso 6 usa su ViewModel. Con gastos va al paso 7 (gastos del secado).
                 onConfirmado = { huboGastos ->
                     navController.navigateTo(if (huboGastos) Routes.DRYING_STEP7 else Routes.DRYING_STEP6)
                 },
@@ -909,8 +927,17 @@ fun AppNavHost(
         composable(Routes.DRYING_STEP6) { entrada ->
             // "Atrás" del sistema lleva al inicio, no a los pasos anteriores del secado.
             BackHandler { navController.popBackStack(Routes.HOME, inclusive = false) }
+            val finalizar = rememberFinalizarSecadoViewModel(navController, entrada, secadoRepositorio)
+            // Los gastos que se guardaron para este secado (el ViewModel de Gastos es el de HOME, como en sus rutas).
+            val gastosVm: GastosViewModel = viewModel(
+                viewModelStoreOwner = remember(entrada) { navController.getBackStackEntry(Routes.HOME) },
+                factory = rememberGastosViewModelFactory()
+            )
+            val gastos by gastosVm.uiState.collectAsState()
+            val estadoFinalizar by finalizar.uiState.collectAsState()
             SecadoStep6Flow(
-                viewModel = rememberFinalizarSecadoViewModel(navController, entrada, secadoRepositorio),
+                viewModel = finalizar,
+                gastosDelSecado = totalGastosDelSecado(gastos.gastos, estadoFinalizar.resultado?.secado?.id),
                 onRegistrarNuevo = {
                     navController.navigate(Routes.DRYING_STEP1) {
                         popUpTo(Routes.HOME)
@@ -924,7 +951,18 @@ fun AppNavHost(
                 onSinResultado = { navController.popBackStack(Routes.HOME, inclusive = false) }
             )
         }
-        composable(Routes.DRYING_STEP7) { NavPlaceholder(navController, "Secado · Paso 7 · Gastos del secado", Routes.DRYING_STEP7, true, "Guardar gasto" to Routes.DRYING_STEP6) }
+        composable(Routes.DRYING_STEP7) { entrada ->
+            // El secado ya se finalizo en el paso 5 (su ViewModel sigue en la pila): de el salen la tarjeta y el id.
+            val finalizar = rememberFinalizarSecadoViewModel(navController, entrada, secadoRepositorio)
+            val estadoFinalizar by finalizar.uiState.collectAsState()
+            val resumen = estadoFinalizar.resultado?.paraGasto()
+            if (resumen != null) {
+                GastosRoute(navController, entrada, registro = true, secado = resumen)
+            } else {
+                // Sin resultado (por ejemplo, la app se recreo) no hay secado al que asociar el gasto: al inicio.
+                LaunchedEffect(Unit) { navController.popBackStack(Routes.HOME, inclusive = false) }
+            }
+        }
 
         // ── Gastos ──────────────────────────────────────────
         composable(Routes.EXPENSES) { backStackEntry ->
@@ -1241,6 +1279,16 @@ private fun rememberFinalizarSecadoViewModel(
 ): FinalizarSecadoViewModel {
     val entradaPaso5 = remember(entrada) { navController.getBackStackEntry(Routes.DRYING_STEP5) }
     return viewModel(entradaPaso5) { FinalizarSecadoViewModel(repositorio, SIN_SECADO) }
+}
+
+/** La Activity que contiene este contexto (Credential Manager la necesita para abrir el selector de Google). */
+private fun Context.actividad(): Activity? {
+    var actual: Context? = this
+    while (actual is ContextWrapper) {
+        if (actual is Activity) return actual
+        actual = actual.baseContext
+    }
+    return null
 }
 
 /** Navega a una ruta sin duplicarla en la cima de la pila. */

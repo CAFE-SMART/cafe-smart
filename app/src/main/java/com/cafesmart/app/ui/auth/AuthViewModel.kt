@@ -18,6 +18,8 @@ import com.cafesmart.app.data.auth.AuthError
 import com.cafesmart.app.data.auth.AuthRepository
 import com.cafesmart.app.data.auth.AuthResult
 import com.cafesmart.app.data.auth.FirebaseAuthRepository
+import com.cafesmart.app.data.auth.ProveedorTokenGoogle
+import com.cafesmart.app.data.auth.ResultadoTokenGoogle
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -612,6 +614,27 @@ class AuthViewModel(
                     is AuthResult.Failure -> AuthEvent.LoginFailed(resultado.error)
                 }
             )
+        }
+    }
+
+    /**
+     * Entra con Google: pide el token al [proveedor] (no se guarda, porque necesita la Activity) y con él inicia
+     * sesión en Firebase. Si la persona cierra el selector no pasa nada (sin error). Una cuenta nueva entra igual.
+     */
+    fun loginConGoogle(proveedor: ProveedorTokenGoogle) {
+        if (_state.value.isSubmitting) return
+        _state.value = _state.value.copy(isSubmitting = true, requestError = null)
+        viewModelScope.launch {
+            val evento: AuthEvent? = when (val token = proveedor.obtenerIdToken()) {
+                is ResultadoTokenGoogle.Token -> when (val resultado = repository.signInWithGoogle(token.idToken)) {
+                    AuthResult.Success -> AuthEvent.LoggedIn
+                    is AuthResult.Failure -> AuthEvent.LoginFailed(resultado.error)
+                }
+                ResultadoTokenGoogle.Cancelado -> null
+                is ResultadoTokenGoogle.Falla -> AuthEvent.LoginFailed(token.error)
+            }
+            _state.value = _state.value.copy(isSubmitting = false)
+            evento?.let { _events.send(it) }
         }
     }
 

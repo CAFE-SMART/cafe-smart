@@ -62,6 +62,10 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.analytics)
     implementation(libs.firebase.auth)
+    // Iniciar sesión con Google: Credential Manager + el token de Google que valida Firebase Auth.
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
     // Room: base de datos local (Negocio, Productor, Compra, Lote y Sublote).
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

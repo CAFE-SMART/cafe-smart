@@ -3,6 +3,7 @@ package com.cafesmart.app.data.auth
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
+import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.UserProfileChangeRequest
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.resume
@@ -19,6 +20,8 @@ sealed interface AuthResult {
 interface AuthRepository {
     suspend fun signIn(email: String, password: String): AuthResult
     suspend fun register(email: String, password: String, displayName: String): AuthResult
+    /** Entra a Firebase con el idToken que entregó Google. Si la cuenta no existe, Firebase la crea. */
+    suspend fun signInWithGoogle(idToken: String): AuthResult
     /** Pide a Firebase que envíe al correo el enlace para crear una contraseña nueva. */
     suspend fun sendPasswordReset(email: String): AuthResult
     fun signOut()
@@ -45,6 +48,10 @@ class FirebaseAuthRepository : AuthRepository {
             } catch (_: Exception) {
             }
         }
+
+    override suspend fun signInWithGoogle(idToken: String): AuthResult =
+        // El token no se escribe en logs ni en errores: intentar() solo conserva el código del error.
+        intentar { auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await() }
 
     override suspend fun sendPasswordReset(email: String): AuthResult =
         intentar(::authErrorRecuperacionDesdeCodigo) {
