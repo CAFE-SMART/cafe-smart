@@ -1,5 +1,7 @@
 package com.cafesmart.app.ui.screens.drying
 
+import com.cafesmart.app.ui.components.TarjetaFecha
+import com.cafesmart.app.ui.components.EtiquetaCalidad
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement

@@ -1,5 +1,6 @@
 package com.cafesmart.app.ui.screens.drying
 
+import com.cafesmart.app.ui.components.EtiquetaCalidad
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -84,48 +85,6 @@ fun EncabezadoSecado(
     }
 }
 
-// Pastilla de una calidad con su punto de color ("Calidad buena" o solo "Buena")
-@Composable
-fun EtiquetaCalidad(calidad: Calidad, texto: String) {
-    val (fondo, punto, color) = when (calidad) {
-        Calidad.BUENA -> Triple(SuccessBg, SuccessDot, SuccessText)
-        Calidad.REGULAR -> Triple(WarningBg, WarningDot, WarningText)
-        Calidad.MALA -> Triple(ErrorBg, ErrorDot, ErrorText)
-    }
-    Row(
-        modifier = Modifier
-            .background(fondo, CircleShape)
-            .padding(horizontal = Spacing.s12, vertical = Spacing.s6),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(modifier = Modifier.size(8.dp).background(punto, CircleShape))
-        Spacer(modifier = Modifier.width(Spacing.s6))
-        Text(text = texto, style = AppTypography.pill.copy(color = color))
-    }
-}
-
-// Casilla cuadrada: vacia, con ✓ (marcada) o con "-" (algunos elegidos).
-@Composable
-fun Casilla(marcada: Boolean, aMedias: Boolean = false) {
-    if (marcada || aMedias) {
-        Box(
-            modifier = Modifier
-                .size(24.dp)
-                .background(Primary, AppShapes.small),
-            contentAlignment = Alignment.Center
-        ) {
-            if (marcada) {
-                Icon(imageVector = AppIcons.Check, contentDescription = null, tint = OnPrimary, modifier = Modifier.size(16.dp))
-            } else {
-                // La raya del "-"
-                Box(modifier = Modifier.size(width = 12.dp, height = 2.dp).background(OnPrimary, CircleShape))
-            }
-        }
-    } else {
-        Box(modifier = Modifier.size(24.dp).border(1.5.dp, BorderField, AppShapes.small))
-    }
-}
-
 // Tarjeta "Resumen del secado" de los pasos 2 y 3: tipo, calidades, sublotes, (fecha de inicio en el paso 3)
 // y, en la fila azul de abajo, los kg. etiquetaKg es "Cantidad a secar" (paso 2) o "En secado" (paso 3).
 @Composable
@@ -186,31 +145,6 @@ fun FilaFinalAzul(etiqueta: String, valor: String) {
             modifier = Modifier.weight(1f)
         )
         Text(text = valor, style = AppTypography.titleScreen.copy(color = PrimaryDark))
-    }
-}
-
-// Tarjeta con el icono de calendario, una fecha y "Cambiar" (inicio en el paso 2, finalizacion en el paso 5)
-@Composable
-fun TarjetaFecha(etiqueta: String, fecha: String, onCambiar: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(SurfaceCard, AppShapes.medium)
-            .border(1.dp, BorderDefault, AppShapes.medium)
-            .padding(start = Spacing.s16, top = Spacing.s8, end = Spacing.s4, bottom = Spacing.s8),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s12)
-    ) {
-        Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-            Icon(imageVector = AppIcons.Calendar, contentDescription = null, tint = Primary, modifier = Modifier.size(20.dp))
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = etiqueta, style = AppTypography.caption)
-            Text(text = fecha, style = AppTypography.valueStrong)
-        }
-        TextButton(onClick = onCambiar) {
-            Text(text = "Cambiar", style = AppTypography.buttonLink)
-        }
     }
 }
 

@@ -1,5 +1,6 @@
 package com.cafesmart.app.ui.inventory
 
+import com.cafesmart.app.ui.components.EtiquetaCalidad
 import com.cafesmart.app.ui.theme.TextSecondary
 import com.cafesmart.app.ui.theme.TextPrimary
 import com.cafesmart.app.ui.theme.DividerOnBlue
@@ -121,7 +122,7 @@ private fun ResumenGrupo(g: GrupoSublotes) {
                     // Encabezado para TalkBack: permite saltar entre secciones.
                     Text("Café ${g.tipo.etiqueta.lowercase()}", style = AppTypography.titleModal.copy(fontSize = 20.sp),
                         modifier = Modifier.semantics { heading() })
-                    EtiquetaCalidad(g.calidad, "Calidad ${g.calidad.etiqueta.lowercase()}")
+                    EtiquetaCalidad(g.calidad, "Calidad ${g.calidad.etiqueta.lowercase()}", rellenoHorizontal = 10.dp)
                 }
             }
             HorizontalDivider(color = DividerOnBlue)

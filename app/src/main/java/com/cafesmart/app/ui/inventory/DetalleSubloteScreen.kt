@@ -1,5 +1,6 @@
 package com.cafesmart.app.ui.inventory
 
+import com.cafesmart.app.ui.components.EtiquetaCalidad
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -321,7 +322,7 @@ private fun Resumen(d: DetalleSublote) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s6)) {
                 Text(d.codigo, style = AppTypography.displayValor, modifier = Modifier.testTag("detalle_sublote_codigo"))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-                    EtiquetaCalidad(d.calidadTipo, "Calidad ${d.calidad.lowercase()}")
+                    EtiquetaCalidad(d.calidadTipo, "Calidad ${d.calidad.lowercase()}", rellenoHorizontal = 10.dp)
                     Text("Café ${d.tipo.lowercase()}", style = AppTypography.bodyMd)
                 }
             }
@@ -410,26 +411,6 @@ internal fun Metrica(titulo: String, valor: String, nota: String?, modifier: Mod
     }
 }
 
-// Etiqueta con punto de color según la calidad: buena (verde), regular (ámbar) y mala (rojo).
-@Composable
-internal fun EtiquetaCalidad(calidad: Calidad, texto: String) {
-    val (fondo, punto, letra) = when (calidad) {
-        Calidad.BUENA -> Triple(SuccessBg, SuccessDot, SuccessText)
-        Calidad.REGULAR -> Triple(WarningBg, WarningDot, WarningText)
-        Calidad.MALA -> Triple(ErrorBg, ErrorDot, ErrorText)
-    }
-    Surface(shape = CircleShape, color = fondo) {
-        Row(
-            Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Box(Modifier.size(8.dp).background(punto, CircleShape))
-            Text(texto, style = AppTypography.pill, color = letra)
-        }
-    }
-}
-
 @Composable
 private fun InformacionBasica(d: DetalleSublote) {
     Tarjeta {
@@ -437,7 +418,7 @@ private fun InformacionBasica(d: DetalleSublote) {
         HorizontalDivider(color = BorderDefault)
         FilaDato(AppIcons.Sprout, "Tipo de café") { Valor(d.tipo) }
         HorizontalDivider(color = BorderDefault)
-        FilaDato(IconoDetEstrella, "Calidad") { EtiquetaCalidad(d.calidadTipo, d.calidad) }
+        FilaDato(IconoDetEstrella, "Calidad") { EtiquetaCalidad(d.calidadTipo, d.calidad, rellenoHorizontal = 10.dp) }
         HorizontalDivider(color = BorderDefault)
         FilaDato(IconoDetPeso, "Peso inicial") { Valor(d.pesoInicial, "detalle_sublote_peso_inicial") }
         HorizontalDivider(color = BorderDefault)

@@ -1,5 +1,6 @@
 package com.cafesmart.app.ui.screens.drying
 
+import com.cafesmart.app.ui.components.TarjetaFecha
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

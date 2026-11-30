@@ -1,5 +1,6 @@
 package com.cafesmart.app.ui.screens.purchase
 
+import com.cafesmart.app.ui.components.TarjetaFecha
 import com.cafesmart.app.ui.components.CalendarioCafeSmart
 import com.cafesmart.app.viewmodel.limites.ayudaPrecioKg
 import androidx.compose.foundation.BorderStroke
@@ -145,7 +146,7 @@ fun PurchaseStep2Screen(
                     Text(text = mensajeAgregar, style = AppTypography.helper)
                 }
 
-                TarjetaFecha(fechaTexto = estado.fechaTexto, onCambiar = { mostrarCalendario = true })
+                TarjetaFecha(etiqueta = "Fecha de compra", fecha = estado.fechaTexto, onCambiar = { mostrarCalendario = true })
 
                 // Gris mientras no hay totales; azul cuando ya hay valores.
                 BloqueDeTotales(
@@ -389,30 +390,6 @@ private fun BotonAgregarCafe(enabled: Boolean, onClick: () -> Unit) {
         Icon(imageVector = AppIcons.Plus, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
         Spacer(modifier = Modifier.width(Spacing.s8))
         Text(text = "Agregar otro café", style = AppTypography.buttonLink.copy(color = color))
-    }
-}
-
-// Tarjeta de la fecha: icono, "Fecha de compra", la fecha y el enlace "Cambiar"
-@Composable
-private fun TarjetaFecha(fechaTexto: String, onCambiar: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(SurfaceCard, AppShapes.medium)
-            .border(1.dp, BorderDefault, AppShapes.medium)
-            .padding(start = Spacing.s16, top = Spacing.s8, bottom = Spacing.s8, end = Spacing.s4),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(imageVector = AppIcons.Calendar, contentDescription = null, tint = Primary, modifier = Modifier.size(22.dp))
-        Spacer(modifier = Modifier.width(Spacing.s12))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = "Fecha de compra", style = AppTypography.caption)
-            // El ViewModel entrega el texto listo, por ejemplo "Hoy, 2 de junio de 2026".
-            Text(text = fechaTexto, style = AppTypography.valueStrong)
-        }
-        TextButton(onClick = onCambiar) {
-            Text(text = "Cambiar", style = AppTypography.buttonLink)
-        }
     }
 }
 

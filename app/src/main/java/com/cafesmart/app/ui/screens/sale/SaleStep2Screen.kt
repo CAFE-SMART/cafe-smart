@@ -1,5 +1,8 @@
 package com.cafesmart.app.ui.screens.sale
 
+import com.cafesmart.app.ui.components.TarjetaSeleccionarTodo
+import com.cafesmart.app.ui.components.Casilla
+import com.cafesmart.app.ui.components.EtiquetaCalidad
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -202,50 +205,6 @@ private fun SelectorTipoCafe(tipos: List<TipoCafe>, elegido: TipoCafe, onTipoCaf
     }
 }
 
-// Casilla cuadrada: vacia, con ✓ (marcada) o con "-" (algunos elegidos).
-@Composable
-private fun Casilla(marcada: Boolean, aMedias: Boolean = false) {
-    if (marcada || aMedias) {
-        Box(
-            modifier = Modifier
-                .size(24.dp)
-                .background(Primary, AppShapes.small),
-            contentAlignment = Alignment.Center
-        ) {
-            if (marcada) {
-                Icon(imageVector = AppIcons.Check, contentDescription = null, tint = OnPrimary, modifier = Modifier.size(16.dp))
-            } else {
-                // La raya del "-"
-                Box(modifier = Modifier.size(width = 12.dp, height = 2.dp).background(OnPrimary, CircleShape))
-            }
-        }
-    } else {
-        Box(modifier = Modifier.size(24.dp).border(1.5.dp, BorderField, AppShapes.small))
-    }
-}
-
-@Composable
-private fun TarjetaSeleccionarTodo(texto: String, marcada: Boolean, aMedias: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = AppShapes.medium,
-        color = SurfaceCard,
-        border = BorderStroke(1.dp, BorderDefault),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(Spacing.s16),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = "Seleccionar todo", style = AppTypography.titleCard)
-                Text(text = texto, style = AppTypography.bodyMd)
-            }
-            Casilla(marcada = marcada, aMedias = aMedias)
-        }
-    }
-}
-
 // Etiqueta de una calidad con su resumen, los sublotes y, si hay alguno elegido, el precio de esa calidad.
 @Composable
 private fun GrupoDeCalidad(
@@ -277,26 +236,6 @@ private fun GrupoDeCalidad(
             )
         }
         grupo.precio?.let { TarjetaPrecio(precio = it, onPrecioChange = { texto -> onPrecioChange(grupo.calidad, texto) }) }
-    }
-}
-
-// Pastilla "Calidad buena" con su punto de color (solo apariencia)
-@Composable
-private fun EtiquetaCalidad(calidad: Calidad, texto: String) {
-    val (fondo, punto, color) = when (calidad) {
-        Calidad.BUENA -> Triple(SuccessBg, SuccessDot, SuccessText)
-        Calidad.REGULAR -> Triple(WarningBg, WarningDot, WarningText)
-        Calidad.MALA -> Triple(ErrorBg, ErrorDot, ErrorText)
-    }
-    Row(
-        modifier = Modifier
-            .background(fondo, CircleShape)
-            .padding(horizontal = Spacing.s12, vertical = Spacing.s6),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(modifier = Modifier.size(8.dp).background(punto, CircleShape))
-        Spacer(modifier = Modifier.width(Spacing.s6))
-        Text(text = texto, style = AppTypography.pill.copy(color = color))
     }
 }
 

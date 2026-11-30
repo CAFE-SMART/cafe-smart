@@ -1,5 +1,8 @@
 package com.cafesmart.app.ui.screens.drying
 
+import com.cafesmart.app.ui.components.TarjetaSeleccionarTodo
+import com.cafesmart.app.ui.components.Casilla
+import com.cafesmart.app.ui.components.EtiquetaCalidad
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -156,28 +159,6 @@ private fun AvisoSoloVerde() {
                 style = AppTypography.bodyMd,
                 modifier = Modifier.weight(1f)
             )
-        }
-    }
-}
-
-@Composable
-private fun TarjetaSeleccionarTodo(texto: String, marcada: Boolean, aMedias: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = AppShapes.medium,
-        color = SurfaceCard,
-        border = BorderStroke(1.dp, BorderDefault),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(Spacing.s16),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = "Seleccionar todo", style = AppTypography.titleCard)
-                Text(text = texto, style = AppTypography.bodyMd)
-            }
-            Casilla(marcada = marcada, aMedias = aMedias)
         }
     }
 }
