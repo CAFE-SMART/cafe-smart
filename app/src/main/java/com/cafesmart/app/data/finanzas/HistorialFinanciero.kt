@@ -1,7 +1,9 @@
 package com.cafesmart.app.data.finanzas
 
 import com.cafesmart.app.data.model.Fecha
+import com.cafesmart.app.viewmodel.contactos.normalizarBusqueda
 import com.cafesmart.app.viewmodel.finance.calcularUtilidad
+import com.cafesmart.app.viewmodel.purchase.formatoMiles
 
 // Historial financiero (Figma "Finanzas · Historial financiero"): compras, ventas y gastos en una sola lista,
 // de lo más reciente a lo más antiguo, con filtro por tipo y agrupada por día. Todo es lógica pura (sin Android).
@@ -73,6 +75,39 @@ fun armarMovimientos(
 /** Deja solo los movimientos del tipo elegido; con "Todos" devuelve la lista completa. */
 fun filtrarMovimientos(movimientos: List<MovimientoFinanciero>, filtro: FiltroMovimiento): List<MovimientoFinanciero> =
     if (filtro.tipo == null) movimientos else movimientos.filter { it.tipo == filtro.tipo }
+
+/**
+ * Texto en el que se busca un movimiento, ya normalizado (minúsculas y sin tildes): lo que muestra su fila (tipo,
+ * productor, cliente o concepto, detalle con el café y el monto con su formato "$ 280.000") más la fecha como
+ * "30/11/2026" y "30 de noviembre de 2026". No agrega datos que la fila no tenga.
+ */
+fun textoBuscable(m: MovimientoFinanciero): String {
+    val monto = kotlin.math.abs(m.montoPesos)
+    val f = m.fecha
+    return normalizarBusqueda(
+        listOf(
+            m.titulo, m.detalle,
+            "$ ${formatoMiles(monto)}", "$${formatoMiles(monto)}", monto.toString(),
+            "%02d/%02d/%04d".format(f.dia, f.mes, f.anio), "${f.dia}/${f.mes}/${f.anio}",
+            "${f.dia} de ${MESES[f.mes - 1]} de ${f.anio}",
+        ).joinToString(" | ")
+    )
+}
+
+/**
+ * Deja los movimientos cuyo texto contiene la búsqueda (parcial, sin importar mayúsculas ni tildes), en el mismo
+ * orden. [textos] es [textoBuscable] de cada movimiento, calculado una vez al cargar; si no corresponde a la lista,
+ * se calcula aquí.
+ */
+fun buscarMovimientos(movimientos: List<MovimientoFinanciero>, textos: List<String>, busqueda: String): List<MovimientoFinanciero> {
+    val consulta = normalizarBusqueda(busqueda)
+    if (consulta.isEmpty()) return movimientos
+    val indice = if (textos.size == movimientos.size) textos else movimientos.map(::textoBuscable)
+    return movimientos.filterIndexed { i, _ -> indice[i].contains(consulta) }
+}
+
+const val HISTORIAL_SIN_COINCIDENCIAS = "No encontramos movimientos"
+const val HISTORIAL_SIN_COINCIDENCIAS_AYUDA = "Intenta buscar con otras palabras"
 
 /** Agrupa por día (en el orden en que vienen) y le pone a cada día su título. */
 fun agruparPorDia(movimientos: List<MovimientoFinanciero>, hoy: Fecha): List<GrupoDia> =

@@ -25,16 +25,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.cafesmart.app.data.finanzas.FiltroMovimiento
+import com.cafesmart.app.data.finanzas.HISTORIAL_SIN_COINCIDENCIAS
+import com.cafesmart.app.data.finanzas.HISTORIAL_SIN_COINCIDENCIAS_AYUDA
 import com.cafesmart.app.data.finanzas.MovimientoFinanciero
 import com.cafesmart.app.data.finanzas.TipoMovimiento
 import com.cafesmart.app.data.finanzas.mensajeHistorialVacio
 import com.cafesmart.app.data.model.Fecha
 import com.cafesmart.app.ui.components.AppIcons
 import com.cafesmart.app.ui.components.EncabezadoPantalla
+import com.cafesmart.app.ui.screens.purchase.ProducerSearchField
 import com.cafesmart.app.ui.theme.AppShapes
 import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.BorderDefault
@@ -53,8 +58,9 @@ import com.cafesmart.app.ui.theme.TextPrimary
 import com.cafesmart.app.viewmodel.finance.HistorialUiState
 import com.cafesmart.app.viewmodel.purchase.formatoMiles
 
-// Pantalla "Finanzas · Historial financiero" (Figma, sección NUEVAS de Flujos): filtro por tipo arriba, los
-// movimientos agrupados por día y "Ver más movimientos" al final. Sin estado propio: recibe el estado y avisa con callbacks.
+// Pantalla "Finanzas · Historial financiero" (Figma, sección NUEVAS de Flujos): «Buscar movimiento» y el filtro por tipo
+// arriba, los movimientos agrupados por día y "Ver más movimientos" al final. Sin estado propio: recibe el estado y
+// avisa con callbacks.
 
 @Composable
 fun HistorialFinancieroScreen(
@@ -63,15 +69,27 @@ fun HistorialFinancieroScreen(
     onFiltro: (FiltroMovimiento) -> Unit,
     onVerMas: () -> Unit,
     onReintentar: () -> Unit,
+    onBuscar: (String) -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize().background(SurfaceScreen)) {
         EncabezadoPantalla(titulo = "Historial financiero", onBack = onBack)
+        // Fija bajo el encabezado (fuera de la lista): mientras se escribe, el campo no sale de la pantalla ni pierde
+        // el foco. Es la misma barra de Compras y Ventas (lupa y X para limpiar).
+        ProducerSearchField(
+            busqueda = estado.busqueda,
+            onBusquedaChange = onBuscar,
+            placeholder = "Buscar movimiento",
+            onLimpiar = { onBuscar("") },
+            modifier = Modifier
+                .padding(start = Spacing.s20, end = Spacing.s20, top = Spacing.s16)
+                .testTag("historial_buscar")
+        )
         // LazyColumn: el historial crece con cada compra, venta y gasto (y con "Ver más"); solo se componen las filas
         // que se ven y las que están por entrar. Los grupos se calculan una vez por estado, no en cada recomposición.
         val grupos = remember(estado) { estado.grupos }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = Spacing.s20, end = Spacing.s20, top = Spacing.s16, bottom = Spacing.s28),
+            contentPadding = PaddingValues(start = Spacing.s20, end = Spacing.s20, top = Spacing.s12, bottom = Spacing.s28),
             verticalArrangement = Arrangement.spacedBy(Spacing.s12)
         ) {
             item(key = "filtro", contentType = "filtro") {
@@ -89,6 +107,21 @@ fun HistorialFinancieroScreen(
                         TextButton(onClick = onReintentar) {
                             Text("Reintentar", style = AppTypography.buttonLink.copy(color = Primary))
                         }
+                    }
+                }
+                // Hay movimientos, pero ninguno coincide con lo buscado: no es lo mismo que un historial vacío.
+                estado.sinCoincidencias -> item(key = "sin_coincidencias") {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.s28)
+                    ) {
+                        Text(HISTORIAL_SIN_COINCIDENCIAS, style = AppTypography.labelField, textAlign = TextAlign.Center)
+                        Text(
+                            HISTORIAL_SIN_COINCIDENCIAS_AYUDA,
+                            style = AppTypography.bodyMd.copy(color = TextMuted),
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
                 estado.filtrados.isEmpty() -> item(key = "vacio") {

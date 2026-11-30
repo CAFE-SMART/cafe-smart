@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -167,12 +168,15 @@ fun ListaPersonas(
 
 const val PLACEHOLDER_BUSQUEDA = "Buscar por nombre, cédula o NIT"
 
-// Barra de busqueda: la usan las tarjetas "Productor registrado" y "Cliente registrado" y sus hojas
+// Barra de busqueda: la usan las tarjetas "Productor registrado" y "Cliente registrado", sus hojas y el Historial
+// financiero. Con [onLimpiar] muestra una X para borrar el texto (solo si hay algo escrito); sin el, queda como antes.
 @Composable
 fun ProducerSearchField(
     busqueda: String,
     onBusquedaChange: (String) -> Unit,
-    placeholder: String = PLACEHOLDER_BUSQUEDA
+    placeholder: String = PLACEHOLDER_BUSQUEDA,
+    onLimpiar: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
 ) {
     OutlinedTextField(
         value = busqueda,
@@ -190,6 +194,19 @@ fun ProducerSearchField(
                 modifier = Modifier.size(20.dp)
             )
         },
+        // X para limpiar: IconButton da el area tactil de 48 dp.
+        trailingIcon = if (onLimpiar != null && busqueda.isNotEmpty()) {
+            {
+                IconButton(onClick = onLimpiar) {
+                    Icon(
+                        imageVector = AppIcons.Close,
+                        contentDescription = "Limpiar búsqueda",
+                        tint = TextMuted,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        } else null,
         shape = AppShapes.medium,
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = Primary,
@@ -197,7 +214,7 @@ fun ProducerSearchField(
             focusedContainerColor = SurfaceCard,
             unfocusedContainerColor = SurfaceCard
         ),
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     )
 }
 

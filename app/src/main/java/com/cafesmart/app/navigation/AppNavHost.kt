@@ -1291,7 +1291,11 @@ fun AppNavHost(
         // pidió la clave propia; no hay otra entrada.
         composable(Routes.FINANCE_HISTORY) {
             val historialViewModel: HistorialFinancieroViewModel = viewModel {
-                HistorialFinancieroViewModel(FinanzasLocal(OrigenFinancieroRoom.de(context), ::fechaDeHoy), ::fechaDeHoy)
+                HistorialFinancieroViewModel(
+                    repositorio = FinanzasLocal(OrigenFinancieroRoom.de(context), ::fechaDeHoy),
+                    guardado = createSavedStateHandle(),
+                    hoy = ::fechaDeHoy
+                )
             }
             val historial by historialViewModel.estado.collectAsState()
             HistorialFinancieroScreen(
@@ -1299,7 +1303,8 @@ fun AppNavHost(
                 onBack = { navController.popBackStack() },
                 onFiltro = historialViewModel::cambiarFiltro,
                 onVerMas = historialViewModel::verMas,
-                onReintentar = historialViewModel::reintentar
+                onReintentar = historialViewModel::reintentar,
+                onBuscar = historialViewModel::buscar
             )
         }
 
