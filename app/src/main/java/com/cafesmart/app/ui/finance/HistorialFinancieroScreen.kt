@@ -229,17 +229,24 @@ private fun FilaMovimiento(movimiento: MovimientoFinanciero) {
         Box(Modifier.size(40.dp).background(ButtonSoft, AppShapes.medium), contentAlignment = Alignment.Center) {
             Icon(iconoDe(movimiento.tipo), contentDescription = null, tint = Primary, modifier = Modifier.size(20.dp))
         }
+        val suma = movimiento.montoPesos > 0
+        val monto: @Composable () -> Unit = {
+            Text(
+                text = (if (suma) "+ " else "− ") + "$ " + formatoMiles(kotlin.math.abs(movimiento.montoPesos)),
+                style = AppTypography.valueStrong.copy(color = if (suma) SuccessText else TextPrimary)
+            )
+        }
+        // Con letra grande (más de 1,3, mismo criterio que el Resumen financiero) el monto va debajo del texto: al lado
+        // dejaba tan poco ancho que las palabras se partían («regist-rar»).
+        val montoDebajo = LocalDensity.current.fontScale > 1.3f
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(movimiento.titulo, style = AppTypography.labelField)
             if (movimiento.detalle.isNotEmpty()) {
                 Text(movimiento.detalle, style = AppTypography.helper.copy(color = TextMuted))
             }
+            if (montoDebajo) monto()
         }
-        val suma = movimiento.montoPesos > 0
-        Text(
-            text = (if (suma) "+ " else "− ") + "$ " + formatoMiles(kotlin.math.abs(movimiento.montoPesos)),
-            style = AppTypography.valueStrong.copy(color = if (suma) SuccessText else TextPrimary)
-        )
+        if (!montoDebajo) monto()
     }
 }
 
