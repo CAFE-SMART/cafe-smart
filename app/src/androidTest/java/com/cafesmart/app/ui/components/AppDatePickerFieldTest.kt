@@ -112,11 +112,12 @@ class AppDatePickerFieldTest {
 
 /**
  * Un día del calendario de Material: botón cuyo texto o descripción trae ese número de día ("jueves, 6 de noviembre
- * de 2026"). El año se quita antes de buscar para que "2026" no cuente como día 6.
+ * de 2026"). El año se quita antes de buscar para que "2026" no cuente como día 6, y un número pegado a "/" no
+ * cuenta, para que el campo "05/11/2026" no pase por el día 11.
  */
 fun diaDelCalendario(dia: Int): SemanticsMatcher = SemanticsMatcher("día $dia del calendario") { nodo ->
     val textos = (nodo.config.getOrElse(SemanticsProperties.Text) { emptyList() }.map { it.text } +
         nodo.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() }).joinToString(" ")
     nodo.config.getOrNull(SemanticsProperties.Role) == Role.Button &&
-        Regex("(^|\\D)$dia(\\D|$)").containsMatchIn(textos.replace(Regex("\\d{4}"), " "))
+        Regex("(^|[^\\d/])$dia([^\\d/]|$)").containsMatchIn(textos.replace(Regex("\\d{4}"), " "))
 }
