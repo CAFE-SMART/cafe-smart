@@ -93,6 +93,7 @@ import com.cafesmart.app.ui.auth.RegistrationData
 import com.cafesmart.app.ui.auth.RegistrationFailure
 import com.cafesmart.app.ui.auth.RegistrationSuccessScreen
 import com.cafesmart.app.ui.auth.authErrorDialogData
+import com.cafesmart.app.ui.auth.avisandoCancelacion
 import com.cafesmart.app.ui.auth.SIMULAR_ERROR_REGISTRO
 import com.cafesmart.app.ui.home.HomeScreen
 import com.cafesmart.app.ui.gastos.GastosRoute
@@ -177,8 +178,10 @@ fun AppNavHost(
         if (actividad == null) {
             dialogs.authError = authErrorDialogData(AuthError.GOOGLE_ERROR, AuthOrigin.LOGIN)
         } else {
+            // Si la persona cierra el selector no llega ningún evento: se apaga aquí la pantalla de carga.
             authViewModel.loginConGoogle(
                 ProveedorTokenGoogleCredentialManager(actividad, context.getString(R.string.default_web_client_id))
+                    .avisandoCancelacion { cargandoCuenta = false }
             )
         }
     }
