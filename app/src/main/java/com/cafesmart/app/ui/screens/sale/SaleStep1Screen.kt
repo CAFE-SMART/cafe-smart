@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,7 @@ import com.cafesmart.app.ui.screens.purchase.CamposPersona
 import com.cafesmart.app.ui.screens.purchase.ProducerRow
 import com.cafesmart.app.ui.screens.purchase.PurchaseBottomBar
 import com.cafesmart.app.ui.screens.purchase.PurchaseHeader
+import com.cafesmart.app.ui.screens.purchase.PURCHASE_STEPS
 import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.CafesmartTheme
 import com.cafesmart.app.ui.theme.ErrorText
@@ -65,7 +67,8 @@ fun SaleStep1Screen(
     onTelefonoChange: (String) -> Unit,
     onContinuar: () -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onReintentarSublote: () -> Unit = {},
 ) {
     // Estado visual: si la hoja "Clientes" esta abierta
     var mostrarLista by rememberSaveable { mutableStateOf(false) }
@@ -89,7 +92,9 @@ fun SaleStep1Screen(
                 paso = 1,
                 pregunta = "¿A quién le vendes?",
                 onBack = onBack,
-                titulo = "Registro de venta"
+                titulo = "Registro de venta",
+                // Desde el detalle de un sublote la venta tiene 2 pasos; la venta normal, 3.
+                pasos = if (estado.subloteDeInventarioId != null) 2 else PURCHASE_STEPS
             )
 
             Column(
@@ -174,6 +179,9 @@ fun SaleStep1Screen(
                 )
             }
             PendingMessage(mensaje = estado.mensajePendientePaso1)
+            if (estado.cargaSublote == com.cafesmart.app.viewmodel.sale.CargaSubloteVenta.ERROR) {
+                TextButton(onClick = onReintentarSublote) { Text("Reintentar consulta") }
+            }
             ContinueButton(
                 text = "Continuar",
                 // El boton solo se activa cuando el ViewModel lo permite, y no mientras se guarda el cliente.
