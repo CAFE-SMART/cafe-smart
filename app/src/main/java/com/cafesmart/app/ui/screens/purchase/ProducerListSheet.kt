@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -115,7 +115,8 @@ private fun ListaProductores(
         onBusquedaChange = onBusquedaChange,
         mensajeSinResultados = estado.mensajeSinResultadosLista
     ) {
-        items(estado.productoresEnLista) { fila ->
+        // Clave estable: el id de Room (o la posición si aún no tiene id), así una fila no toma el estado de otra.
+        itemsIndexed(estado.productoresEnLista, key = { i, f -> f.productor.id.takeIf { it != 0L } ?: "pos-$i" }, contentType = { _, _ -> "persona" }) { _, fila ->
             ProducerRow(
                 nombre = fila.nombre,
                 documento = fila.documento,

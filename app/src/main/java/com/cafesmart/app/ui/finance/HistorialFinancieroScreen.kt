@@ -12,14 +12,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -64,43 +66,61 @@ fun HistorialFinancieroScreen(
 ) {
     Column(Modifier.fillMaxSize().background(SurfaceScreen)) {
         EncabezadoPantalla(titulo = "Historial financiero", onBack = onBack)
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(start = Spacing.s20, end = Spacing.s20, top = Spacing.s16, bottom = Spacing.s28),
-            verticalArrangement = Arrangement.spacedBy(Spacing.s16)
+        // LazyColumn: el historial crece con cada compra, venta y gasto (y con "Ver más"); solo se componen las filas
+        // que se ven y las que están por entrar. Los grupos se calculan una vez por estado, no en cada recomposición.
+        val grupos = remember(estado) { estado.grupos }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = Spacing.s20, end = Spacing.s20, top = Spacing.s16, bottom = Spacing.s28),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s12)
         ) {
-            FiltroDeMovimientos(estado.filtro, onFiltro)
+            item(key = "filtro", contentType = "filtro") {
+                FiltroDeMovimientos(estado.filtro, onFiltro, Modifier.padding(bottom = Spacing.s4))
+            }
             when {
-                estado.cargando -> Box(Modifier.fillMaxWidth().padding(Spacing.s28), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = Primary)
-                }
-                estado.error != null -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    Text(estado.error, style = AppTypography.bodyMd.copy(color = ErrorText))
-                    TextButton(onClick = onReintentar) {
-                        Text("Reintentar", style = AppTypography.buttonLink.copy(color = Primary))
+                estado.cargando -> item(key = "cargando") {
+                    Box(Modifier.fillMaxWidth().padding(Spacing.s28), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = Primary)
                     }
                 }
-                estado.filtrados.isEmpty() -> Text(
-                    text = mensajeHistorialVacio(estado.filtro),
-                    style = AppTypography.bodyMd,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(SurfaceSelected, AppShapes.medium)
-                        .border(BorderStroke(1.dp, BorderSelectedSoft), AppShapes.medium)
-                        .padding(Spacing.s16)
-                )
+                estado.error != null -> item(key = "error") {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                        Text(estado.error, style = AppTypography.bodyMd.copy(color = ErrorText))
+                        TextButton(onClick = onReintentar) {
+                            Text("Reintentar", style = AppTypography.buttonLink.copy(color = Primary))
+                        }
+                    }
+                }
+                estado.filtrados.isEmpty() -> item(key = "vacio") {
+                    Text(
+                        text = mensajeHistorialVacio(estado.filtro),
+                        style = AppTypography.bodyMd,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(SurfaceSelected, AppShapes.medium)
+                            .border(BorderStroke(1.dp, BorderSelectedSoft), AppShapes.medium)
+                            .padding(Spacing.s16)
+                    )
+                }
                 else -> {
-                    estado.grupos.forEach { grupo ->
-                        Text(grupo.etiqueta, style = AppTypography.labelSection.copy(color = TextMuted))
-                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-                            grupo.movimientos.forEach { FilaMovimiento(it) }
+                    grupos.forEach { grupo ->
+                        item(key = "dia-${grupo.etiqueta}", contentType = "dia") {
+                            Text(
+                                grupo.etiqueta,
+                                style = AppTypography.labelSection.copy(color = TextMuted),
+                                modifier = Modifier.padding(top = Spacing.s4)
+                            )
+                        }
+                        // La clave junta el día y la posición: un movimiento no tiene id propio en el historial.
+                        itemsIndexed(grupo.movimientos, key = { i, _ -> "mov-${grupo.etiqueta}-$i" }, contentType = { _, _ -> "movimiento" }) { _, movimiento ->
+                            FilaMovimiento(movimiento)
                         }
                     }
                     if (estado.hayMas) {
-                        TextButton(onClick = onVerMas) {
-                            Text("Ver más movimientos", style = AppTypography.buttonLink.copy(color = Primary))
+                        item(key = "ver_mas") {
+                            TextButton(onClick = onVerMas) {
+                                Text("Ver más movimientos", style = AppTypography.buttonLink.copy(color = Primary))
+                            }
                         }
                     }
                 }
@@ -111,8 +131,8 @@ fun HistorialFinancieroScreen(
 
 // Cuatro opciones del mismo ancho; la activa va con borde y fondo azules (como el Figma).
 @Composable
-private fun FiltroDeMovimientos(actual: FiltroMovimiento, onFiltro: (FiltroMovimiento) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+private fun FiltroDeMovimientos(actual: FiltroMovimiento, onFiltro: (FiltroMovimiento) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
         FiltroMovimiento.entries.forEach { filtro ->
             val activo = filtro == actual
             Box(

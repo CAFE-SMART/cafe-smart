@@ -13,8 +13,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -71,47 +74,66 @@ fun SecadoStep1Screen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val desplazamiento = rememberScrollState()
+    // LazyColumn: con muchos sublotes verdes solo se componen las tarjetas que se ven (y las próximas).
+    // Lo elegido vive en el ViewModel, así que nada se pierde al salir una tarjeta de la pantalla.
+    val lista = rememberLazyListState()
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(SurfaceScreen)
     ) {
-        Column(
+        LazyColumn(
+            state = lista,
             modifier = Modifier
                 .weight(1f)
                 // Barrita a la derecha: avisa que la lista sigue hacia abajo cuando hay varios sublotes.
-                .barraDeDesplazamiento(desplazamiento)
-                .verticalScroll(desplazamiento)
+                .barraDeDesplazamiento(lista),
+            contentPadding = PaddingValues(bottom = Spacing.s16),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s12)
         ) {
-            EncabezadoSecado(paso = 1, pregunta = "¿Qué café vas a secar?", onBack = onBack)
+            item(key = "encabezado") {
+                EncabezadoSecado(paso = 1, pregunta = "¿Qué café vas a secar?", onBack = onBack)
+            }
+            item(key = "aviso_verde") {
+                Box(Modifier.padding(start = Spacing.s20, end = Spacing.s20, top = Spacing.s4)) { AvisoSoloVerde() }
+            }
 
-            Column(
-                modifier = Modifier.padding(horizontal = Spacing.s20, vertical = Spacing.s16),
-                verticalArrangement = Arrangement.spacedBy(Spacing.s12)
-            ) {
-                AvisoSoloVerde()
-
-                val mensajeSinCafe = estado.mensajeSinCafe
-                if (mensajeSinCafe != null) {
+            val mensajeSinCafe = estado.mensajeSinCafe
+            if (mensajeSinCafe != null) {
+                item(key = "sin_cafe") {
                     Text(
                         text = mensajeSinCafe,
                         style = AppTypography.bodyMd,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = Spacing.s20)
+                            .padding(horizontal = Spacing.s20, vertical = Spacing.s20)
                     )
-                } else {
-                    TarjetaSeleccionarTodo(
-                        texto = estado.textoSeleccionarTodo,
-                        marcada = estado.todosElegidos,
-                        aMedias = estado.algunosElegidos,
-                        onClick = onAlternarTodos
-                    )
-                    estado.grupos.forEach { grupo ->
-                        GrupoDeCalidad(grupo = grupo, onAlternarSublote = onAlternarSublote, onCambiar = onCambiar)
+                }
+            } else {
+                item(key = "seleccionar_todo") {
+                    Box(Modifier.padding(horizontal = Spacing.s20)) {
+                        TarjetaSeleccionarTodo(
+                            texto = estado.textoSeleccionarTodo,
+                            marcada = estado.todosElegidos,
+                            aMedias = estado.algunosElegidos,
+                            onClick = onAlternarTodos
+                        )
+                    }
+                }
+                estado.grupos.forEach { grupo ->
+                    item(key = "calidad-${grupo.calidad.name}", contentType = "calidad") {
+                        EncabezadoGrupo(grupo, Modifier.padding(start = Spacing.s20, end = Spacing.s20, top = Spacing.s4))
+                    }
+                    items(grupo.sublotes, key = { "sublote-${it.sublote.sublote.id}" }, contentType = { "sublote" }) { fila ->
+                        Box(Modifier.padding(horizontal = Spacing.s20)) {
+                            TarjetaSublote(
+                                fila = fila,
+                                onClick = { onAlternarSublote(fila.sublote) },
+                                onCambiar = { onCambiar(fila.sublote.sublote.id) }
+                            )
+                        }
                     }
                 }
             }
@@ -163,29 +185,16 @@ private fun AvisoSoloVerde() {
     }
 }
 
-// Etiqueta de una calidad con su resumen y sus sublotes
+// Etiqueta de una calidad con su resumen ("Calidad buena · 2 sublotes · 200 kg"); sus sublotes van debajo.
 @Composable
-private fun GrupoDeCalidad(
-    grupo: GrupoSecado,
-    onAlternarSublote: (SubloteConLote) -> Unit,
-    onCambiar: (Long) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-        Row(
-            modifier = Modifier.padding(top = Spacing.s4),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s8)
-        ) {
-            EtiquetaCalidad(calidad = grupo.calidad, texto = grupo.etiqueta)
-            Text(text = grupo.resumen, style = AppTypography.bodyMd)
-        }
-        grupo.sublotes.forEach { fila ->
-            TarjetaSublote(
-                fila = fila,
-                onClick = { onAlternarSublote(fila.sublote) },
-                onCambiar = { onCambiar(fila.sublote.sublote.id) }
-            )
-        }
+private fun EncabezadoGrupo(grupo: GrupoSecado, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s8)
+    ) {
+        EtiquetaCalidad(calidad = grupo.calidad, texto = grupo.etiqueta)
+        Text(text = grupo.resumen, style = AppTypography.bodyMd)
     }
 }
 

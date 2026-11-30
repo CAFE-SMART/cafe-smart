@@ -11,9 +11,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -81,36 +82,41 @@ fun SecadoStep4Screen(
     ) {
         EncabezadoPantalla(titulo = "Secados en curso", onBack = onBack)
 
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.s20, vertical = Spacing.s16),
+        // LazyColumn: una tarjeta por secado en curso; solo se componen las que se ven (y las próximas).
+        val tarjetas = estado.tarjetas
+        val elegidoId = estado.elegido?.secado?.id
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(horizontal = Spacing.s20, vertical = Spacing.s16),
             verticalArrangement = Arrangement.spacedBy(Spacing.s12)
         ) {
             val mensajeVacio = estado.mensajeSinSecados
             if (mensajeVacio != null) {
-                Text(
-                    text = TITULO_SIN_SECADOS_EN_CURSO,
-                    style = AppTypography.titleCard,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = Spacing.s48)
-                )
-                Text(
-                    text = mensajeVacio,
-                    style = AppTypography.bodyMd,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                ContinueButton(text = "Iniciar secado", onClick = onIniciarSecado)
+                item(key = "vacio_titulo") {
+                    Text(
+                        text = TITULO_SIN_SECADOS_EN_CURSO,
+                        style = AppTypography.titleCard,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = Spacing.s48)
+                    )
+                }
+                item(key = "vacio_mensaje") {
+                    Text(
+                        text = mensajeVacio,
+                        style = AppTypography.bodyMd,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                item(key = "vacio_boton") { ContinueButton(text = "Iniciar secado", onClick = onIniciarSecado) }
             }
-            estado.tarjetas.forEach { tarjeta ->
+            items(tarjetas, key = { it.detalle.secado.id }) { tarjeta ->
                 TarjetaSecadoEnCurso(
                     tarjeta = tarjeta,
                     // Con una sola tarjeta el Figma no la resalta; con varias se ve cual esta elegida.
-                    resaltada = estado.tarjetas.size > 1 && tarjeta.detalle.secado.id == estado.elegido?.secado?.id,
+                    resaltada = tarjetas.size > 1 && tarjeta.detalle.secado.id == elegidoId,
                     onClick = { onElegir(tarjeta.detalle.secado.id) }
                 )
             }
