@@ -225,4 +225,17 @@ class ContactosTest {
         assertEquals(listOf(1L), ventas.clientes.map { it.id })
         assertEquals(1, ventas.ventas.size)
     }
+
+    @Test fun laBusquedaSeQuedaEnCienCaracteresYSigueBuscando() {
+        val vm = ContactosViewModel(repo, ventas)
+        vm.elegirTipo(TipoContacto.CLIENTES)
+        vm.buscar("t".repeat(1_000))
+        assertEquals(100, vm.estado.value.busqueda.length)
+        assertTrue(vm.estado.value.visibles.isEmpty())
+        // Documento y nombre compuesto, después de llegar al límite.
+        vm.buscar("900111")
+        assertEquals(listOf("Trilladora Norte"), vm.estado.value.visibles.map { it.nombre })
+        vm.buscar("trilladora norte")
+        assertEquals(1, vm.estado.value.visibles.size)
+    }
 }
