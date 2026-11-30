@@ -96,6 +96,8 @@ import com.cafesmart.app.viewmodel.inventory.detallePeso
 import com.cafesmart.app.viewmodel.inventory.etiquetaEstadoBodega
 import com.cafesmart.app.viewmodel.inventory.formatoBultos
 import com.cafesmart.app.viewmodel.inventory.formatoPorcentaje
+import com.cafesmart.app.viewmodel.inventory.mensajeExcesoCapacidad
+import com.cafesmart.app.viewmodel.inventory.porcentajeVisible
 import com.cafesmart.app.viewmodel.inventory.formatoSublotes
 import com.cafesmart.app.viewmodel.inventory.resumirInventario
 import com.cafesmart.app.viewmodel.purchase.formatoKg
@@ -220,6 +222,15 @@ internal fun ResumenBodega(resumen: ResumenInventario, onAjustarBodega: () -> Un
             AnilloCapacidad(porcentaje = resumen.ocupacion.porcentaje, color = colorEstado, sinCapacidad = resumen.capacidadKg <= 0)
         }
 
+        // Solo con exceso real: el anillo se queda en 100 % y aquí se dice cuánto sobra.
+        mensajeExcesoCapacidad(resumen.totalKg, resumen.capacidadKg)?.let { exceso ->
+            Text(
+                text = exceso,
+                style = AppTypography.bodyMd.copy(color = colorEstado, fontWeight = FontWeight.SemiBold),
+                modifier = Modifier.testTag("inventario_exceso_capacidad")
+            )
+        }
+
         HorizontalDivider(color = BorderDefault)
 
         Row(
@@ -260,10 +271,10 @@ private fun colorDelEstado(estado: EstadoBodega): Color = when (estado) {
 }
 
 // Anillo de 84 dp: pista gris y arco de color que empieza arriba y avanza en sentido horario.
-// El arco se limita a 100 %, pero el número muestra el porcentaje real (puede pasar de 100).
+// El arco y el número se limitan a 100 %; el exceso se cuenta en kg debajo (mensajeExcesoCapacidad).
 @Composable
 private fun AnilloCapacidad(porcentaje: Double, color: Color, modifier: Modifier = Modifier, sinCapacidad: Boolean = false) {
-    val texto = if (sinCapacidad) "—" else formatoPorcentaje(porcentaje)
+    val texto = if (sinCapacidad) "—" else formatoPorcentaje(porcentajeVisible(porcentaje))
     Box(
         modifier = modifier
             .size(84.dp)
@@ -288,7 +299,7 @@ private fun AnilloCapacidad(porcentaje: Double, color: Color, modifier: Modifier
                 style = Stroke(width = grosor)
             )
             // Progreso: -90° es arriba (las 12 en punto).
-            val barrido = (porcentaje.coerceIn(0.0, 100.0) / 100.0 * 360.0).toFloat()
+            val barrido = (porcentajeVisible(porcentaje) / 100.0 * 360.0).toFloat()
             if (barrido > 0f) {
                 drawArc(
                     color = color,
