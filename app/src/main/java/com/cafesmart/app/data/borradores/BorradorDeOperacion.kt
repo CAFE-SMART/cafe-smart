@@ -34,7 +34,11 @@ class AlmacenBorradoresMemoria : AlmacenBorradores {
 }
 
 /** Tipos de operación con borrador. */
-enum class TipoOperacion(val prefijo: String) { COMPRA("compra"), VENTA("venta"), CONTACTO("contacto") }
+enum class TipoOperacion(val prefijo: String) {
+    COMPRA("compra"), VENTA("venta"), CONTACTO("contacto"),
+    // Secado tiene dos: empezar uno (pasos 1 y 2) y finalizar uno que ya está en Room (pasos 5 y 7).
+    SECADO_INICIO("secado_inicio"), SECADO_FIN("secado_fin"),
+}
 
 /**
  * "compra:<uid>" o "compra:sin_sesion". El uid identifica la cuenta, no es un secreto. En la variante de demostración
