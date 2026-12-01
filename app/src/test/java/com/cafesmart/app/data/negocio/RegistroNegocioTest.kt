@@ -12,7 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.fail
 import org.junit.Test
 
-// Registro del negocio y bodega inicial (EMP y BOD): se guarda lo escrito al crear la cuenta, con 3.000 kg; si falla,
+// Registro del negocio y bodega inicial (EMP y BOD): se guarda lo escrito al crear la cuenta, con la bodega sin configurar (0 kg); si falla,
 // queda pendiente y se completa sin duplicar; nunca se pisa una capacidad ya configurada ni otra cuenta.
 class RegistroNegocioTest {
 
@@ -39,13 +39,13 @@ class RegistroNegocioTest {
     private val pendientes = Pendientes()
     private val compraventa = NegocioPendiente("Café La Esperanza", BusinessType.COMPRAVENTA.name, "3001234567")
 
-    @Test fun emp01_bod01_registroGuardaElNegocioConBodegaDe3000() = runBlocking {
+    @Test fun emp01_bod01_registroGuardaElNegocioConBodegaSinConfigurar() = runBlocking {
         registrarNegocio("u1", compraventa, negocios, pendientes, 10L)
         val n = negocios.datos.value.getValue("u1")
         assertEquals("Café La Esperanza", n.nombre)
         assertEquals("COMPRAVENTA", n.tipo)
         assertEquals("3001234567", n.telefono)
-        assertEquals(3_000.0, n.capacidadBodegaKg, 0.0)
+        assertEquals(0.0, n.capacidadBodegaKg, 0.0)
         assertNull(pendientes.leer("u1"))
     }
 
@@ -70,14 +70,14 @@ class RegistroNegocioTest {
         pendientes.guardar("u1", compraventa)
         val n = asegurarNegocio("u1", negocios, pendientes, 5L)
         assertEquals("Café La Esperanza", n?.nombre)
-        assertEquals(3_000.0, n!!.capacidadBodegaKg, 0.0)
+        assertEquals(0.0, n!!.capacidadBodegaKg, 0.0)
         assertNull(pendientes.leer("u1"))
     }
 
-    @Test fun bod08_cuentaExistenteSinCapacidadRecibe3000UnaVez() = runBlocking {
+    @Test fun bod08_cuentaExistenteSinCapacidadSigueSinConfigurar() = runBlocking {
         negocios.guardar(NegocioEntity("u1", "Viejo", "COMPRAVENTA", "300", creadoEn = 1L))   // capacidad 0
         asegurarNegocio("u1", negocios, pendientes, 2L)
-        assertEquals(3_000.0, negocios.datos.value.getValue("u1").capacidadBodegaKg, 0.0)
+        assertEquals(0.0, negocios.datos.value.getValue("u1").capacidadBodegaKg, 0.0)         // no se inventa una capacidad
         assertEquals("Viejo", negocios.datos.value.getValue("u1").nombre)
         val antes = negocios.guardados
         repeat(3) { asegurarNegocio("u1", negocios, pendientes, 3L) }                          // BOD-15
@@ -108,11 +108,9 @@ class RegistroNegocioTest {
         assertNotNull(negocios.datos.value["u1"])
     }
 
-    // BOD-13: con la bodega inicial de 3.000 kg y 600 kg guardados, la ocupación es 20 % y quedan 2.400 kg.
-    @Test fun bod13_ocupacionCon600KgSobre3000() {
-        val o = com.cafesmart.app.viewmodel.inventory.calcularOcupacionBodega(600.0, CAPACIDAD_BODEGA_PREDETERMINADA_KG)
-        assertEquals(20.0, o.porcentaje, 1e-9)
-        assertEquals(com.cafesmart.app.viewmodel.inventory.EstadoBodega.NORMAL, o.estado)
-        assertEquals(2_400.0, CAPACIDAD_BODEGA_PREDETERMINADA_KG - 600.0, 0.0)
+    // BOD-13: con la bodega sin configurar (capacidad 0) la ocupación es "sin configurar", no 0 % ni "normal".
+    @Test fun bod13_bodegaSinConfigurarEsEstadoPropio() {
+        val o = com.cafesmart.app.viewmodel.inventory.calcularOcupacionBodega(600.0, 0.0)
+        assertEquals(com.cafesmart.app.viewmodel.inventory.EstadoBodega.SIN_CAPACIDAD, o.estado)
     }
 }

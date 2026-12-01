@@ -27,7 +27,7 @@ App Android (Kotlin + Jetpack Compose) que digitaliza compra, inventario, secado
 - `docs/skills-globales/`: skills útiles en cualquier proyecto (se copian a `~/.claude/skills/`).
 
 ## Datos que se confunden
-- **Capacidad de bodega** (propuesta en el PR de cierre del ciclo 3, pendiente de revisión del equipo): un negocio nuevo empieza con **3.000 kg** (`CAPACIDAD_BODEGA_PREDETERMINADA_KG`); una cuenta antigua con capacidad 0 pasa a 3.000 kg una sola vez al iniciar sesión (`asegurarNegocio`); una capacidad personalizada (5.000, 2.500...) nunca se sobrescribe. **Capacidad 0** solo queda si la cuenta no tiene negocio en el teléfono = "sin configurar" (estado propio). **Kg en 0 con capacidad** = bodega vacía (normal).
+- **Capacidad de bodega 0** = "sin configurar" (estado propio). **Kg en 0 con capacidad** = bodega vacía (normal).
 - Umbrales de bodega: menos de 80 % normal; 80 a menos de 90 % amarillo sin mensajes; 90 % o más rojo. Nunca bloquea una compra.
 - Utilidad = ingresos − costo de compra − gastos (los gastos **restan**), en pesos enteros.
 - Un bulto = 40,7 kg (valor inicial; se configurará en Ajustes).

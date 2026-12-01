@@ -1,7 +1,6 @@
 package com.cafesmart.app.viewmodel.settings
 
 import com.cafesmart.app.data.local.NegocioEntity
-import com.cafesmart.app.data.negocio.CAPACIDAD_BODEGA_PREDETERMINADA_KG
 import com.cafesmart.app.ui.auth.BusinessType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -56,11 +55,7 @@ class NegocioInfoRulesTest {
     @Test fun sinNegocioPrevioSeCreaComoEnElRegistro() {
         val n = negocioAGuardar("u1", valido.copy(nombre = " Café ", telefono = " 3001234567 "), null, ahora = 99L)
         assertEquals(
-            // Capacidad inicial propuesta (3.000 kg), la misma que deja el registro.
-            NegocioEntity(
-                uid = "u1", nombre = "Café", tipo = "COMPRAVENTA", telefono = "3001234567",
-                capacidadBodegaKg = CAPACIDAD_BODEGA_PREDETERMINADA_KG, creadoEn = 99L,
-            ),
+            NegocioEntity(uid = "u1", nombre = "Café", tipo = "COMPRAVENTA", telefono = "3001234567", creadoEn = 99L),
             n
         )
     }

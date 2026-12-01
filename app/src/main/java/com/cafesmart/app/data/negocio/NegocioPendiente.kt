@@ -42,7 +42,7 @@ class AlmacenNegocioPendientePreferencias(context: Context) : AlmacenNegocioPend
 }
 
 /**
- * Guarda en Room el negocio del registro, con la bodega en [CAPACIDAD_BODEGA_PREDETERMINADA_KG]. Primero deja los
+ * Guarda en Room el negocio del registro (la bodega queda sin configurar, capacidad 0). Primero deja los
  * datos como pendientes; si Room falla, la excepción sube y los pendientes se conservan para reintentar.
  * Es idempotente: el negocio tiene el uid como clave, así que reintentar no lo duplica.
  */
@@ -63,8 +63,8 @@ suspend fun registrarNegocio(
 }
 
 /**
- * Al iniciar sesión: completa un registro pendiente y pone la bodega en 3.000 kg si nunca se configuró (capacidad 0).
- * No cambia una capacidad ya configurada ni los datos editados en Ajustes; no inventa un negocio sin datos.
+ * Al iniciar sesión: completa un registro pendiente. No cambia la capacidad de la bodega (la configura la persona en
+ * Ajustes) ni los datos editados allí; no inventa un negocio sin datos.
  * Se puede llamar muchas veces: después de la primera no hace nada.
  * @return el negocio que quedó guardado, o null si la cuenta todavía no tiene negocio en este teléfono.
  */
@@ -83,7 +83,5 @@ suspend fun asegurarNegocio(
         return nuevo
     }
     pendientes.borrar(uid)
-    val conBodega = conCapacidadInicial(actual) ?: return actual
-    negocios.guardar(conBodega)
-    return conBodega
+    return actual
 }
