@@ -1322,7 +1322,7 @@ fun AppNavHost(
             )
         }
 
-        // Historiales de compras y de ventas: lo guardado en Room. Se vuelve a leer cada vez que se entra.
+        // Historiales de compras y de ventas: lo guardado en Room. Cada vez que se entra se crea un ViewModel nuevo, que lee en su init.
         listOf(
             Routes.PURCHASE_HISTORY to TipoOperacionHistorial.COMPRA,
             Routes.SALES_HISTORY to TipoOperacionHistorial.VENTA,
@@ -1332,7 +1332,6 @@ fun AppNavHost(
                     HistorialOperacionesViewModel(tipo, HistorialOperacionesRepository.de(context), createSavedStateHandle())
                 }
                 val operaciones by historialViewModel.estado.collectAsState()
-                LaunchedEffect(Unit) { historialViewModel.cargar() }
                 HistorialOperacionesScreen(
                     estado = operaciones,
                     onBack = { navController.popBackStack() },

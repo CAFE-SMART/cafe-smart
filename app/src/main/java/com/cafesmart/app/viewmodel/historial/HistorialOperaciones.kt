@@ -3,6 +3,8 @@ package com.cafesmart.app.viewmodel.historial
 import com.cafesmart.app.data.finanzas.diasEntre
 import com.cafesmart.app.data.finanzas.etiquetaDeDia
 import com.cafesmart.app.data.historial.DatosHistorial
+import com.cafesmart.app.data.local.CompraEntity
+import com.cafesmart.app.data.local.VentaEntity
 import com.cafesmart.app.data.model.Calidad
 import com.cafesmart.app.data.model.Fecha
 import com.cafesmart.app.data.model.TipoCafe
@@ -88,7 +90,7 @@ fun armarCompras(datos: DatosHistorial): List<OperacionHistorial> {
     val nombres = nombresDeSublotes(datos)
     val porCompra = datos.sublotes.filter { it.compraId != null }.groupBy { it.compraId }
     return datos.compras
-        .sortedWith(compareByDescending<com.cafesmart.app.data.local.CompraEntity> { it.fecha }.thenByDescending { it.id })
+        .sortedWith(compareByDescending<CompraEntity> { it.fecha }.thenByDescending { it.id })
         .map { compra ->
             val cafes = porCompra[compra.id].orEmpty().sortedBy { it.id }
             val kg = cafes.sumOf { it.pesoInicialKg }
@@ -115,7 +117,7 @@ fun armarVentas(datos: DatosHistorial): List<OperacionHistorial> {
     val nombres = nombresDeSublotes(datos)
     val porVenta = datos.detallesVenta.groupBy { it.ventaId }
     return datos.ventas
-        .sortedWith(compareByDescending<com.cafesmart.app.data.local.VentaEntity> { it.fecha }.thenByDescending { it.id })
+        .sortedWith(compareByDescending<VentaEntity> { it.fecha }.thenByDescending { it.id })
         .map { venta ->
             val items = porVenta[venta.id].orEmpty().sortedBy { it.subloteId }
             val kg = items.sumOf { it.pesoKg }
