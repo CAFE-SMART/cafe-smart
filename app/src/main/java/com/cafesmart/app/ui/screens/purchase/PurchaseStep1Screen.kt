@@ -70,6 +70,7 @@ fun PurchaseStep1Screen(
     onContinuar: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onHistorial: (() -> Unit)? = null,
     // "Configurar ahora" del aviso de capacidad sin configurar: abre Ajustes → Capacidad de bodega.
     onConfigurarCapacidad: () -> Unit = {}
 ) {
@@ -94,7 +95,12 @@ fun PurchaseStep1Screen(
                 .verticalScroll(rememberScrollState())
         ) {
             // Encabezado comun: flecha, titulo, paso y pregunta.
-            PurchaseHeader(paso = 1, pregunta = "¿A quién le compras el café?", onBack = onBack)
+            PurchaseHeader(
+                paso = 1,
+                pregunta = "¿A quién le compras el café?",
+                onBack = onBack,
+                onHistorial = onHistorial
+            )
 
             Column(
                 modifier = Modifier.padding(horizontal = Spacing.s20, vertical = Spacing.s16),

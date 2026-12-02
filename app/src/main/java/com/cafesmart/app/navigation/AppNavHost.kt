@@ -27,6 +27,10 @@ import com.cafesmart.app.data.finanzas.FirebaseConfirmacionCuenta
 import com.cafesmart.app.data.finanzas.fechaDeHoy
 import com.cafesmart.app.ui.finance.AccesoFinancieroScreen
 import com.cafesmart.app.data.inventario.InventoryRepository
+import com.cafesmart.app.data.historial.HistorialOperacionesRepository
+import com.cafesmart.app.ui.historial.HistorialOperacionesScreen
+import com.cafesmart.app.viewmodel.historial.HistorialOperacionesViewModel
+import com.cafesmart.app.viewmodel.historial.TipoOperacionHistorial
 import com.cafesmart.app.data.inventario.OrigenOcupacionRoom
 import com.cafesmart.app.data.sale.VentaRepository
 import com.cafesmart.app.data.local.AppDatabase
@@ -780,6 +784,7 @@ fun AppNavHost(
                 PurchaseFlow(
                     viewModel = purchaseViewModel,
                     onConfigurarCapacidad = { navController.navigateTo(Routes.SETTINGS_WAREHOUSE) },
+                    onHistorial = { navController.navigateTo(Routes.PURCHASE_HISTORY) },
                     onSalir = { navController.popBackStack() },
                     onIrAInventario = {
                         navController.navigate(Routes.INVENTORY) {
@@ -846,7 +851,8 @@ fun AppNavHost(
                         val desdeSublote = estado.subloteDeInventarioId != null
                         navController.navigateTo(if (desdeSublote) Routes.SALE_BATCH_STEP2 else Routes.SALE_STEP2)
                     },
-                    onSalir = { navController.popBackStack() }
+                    onSalir = { navController.popBackStack() },
+                    onHistorial = { navController.navigateTo(Routes.SALES_HISTORY) }
                 )
                 AvisoRecuperacionVenta(estadoVenta.avisoRecuperacion, saleViewModel::ocultarAvisoRecuperacion)
             }
@@ -1314,6 +1320,28 @@ fun AppNavHost(
                 onReintentar = historialViewModel::reintentar,
                 onBuscar = historialViewModel::buscar
             )
+        }
+
+        // Historiales de compras y de ventas: lo guardado en Room. Se vuelve a leer cada vez que se entra.
+        listOf(
+            Routes.PURCHASE_HISTORY to TipoOperacionHistorial.COMPRA,
+            Routes.SALES_HISTORY to TipoOperacionHistorial.VENTA,
+        ).forEach { (ruta, tipo) ->
+            composable(ruta) {
+                val historialViewModel: HistorialOperacionesViewModel = viewModel {
+                    HistorialOperacionesViewModel(tipo, HistorialOperacionesRepository.de(context), createSavedStateHandle())
+                }
+                val operaciones by historialViewModel.estado.collectAsState()
+                LaunchedEffect(Unit) { historialViewModel.cargar() }
+                HistorialOperacionesScreen(
+                    estado = operaciones,
+                    onBack = { navController.popBackStack() },
+                    onPeriodo = historialViewModel::cambiarPeriodo,
+                    onAbrir = historialViewModel::abrir,
+                    onCerrarDetalle = historialViewModel::cerrarDetalle,
+                    onReintentar = historialViewModel::cargar,
+                )
+            }
         }
 
         // Ajustes · Capacidad de bodega: kilos que caben y peso del bulto (Negocio). Se abre desde Ajustes, Inicio e Inventario;

@@ -17,7 +17,8 @@ fun PurchaseFlow(
     onSalir: () -> Unit,
     onIrAInventario: () -> Unit,
     modifier: Modifier = Modifier,
-    onConfigurarCapacidad: () -> Unit = {}
+    onConfigurarCapacidad: () -> Unit = {},
+    onHistorial: (() -> Unit)? = null
 ) {
     // collectAsState observa el StateFlow: cada cambio del estado redibuja la pantalla.
     val estado by viewModel.uiState.collectAsState()
@@ -59,6 +60,7 @@ fun PurchaseFlow(
             // La flecha del paso 1 sale del registro de compra.
             onBack = onSalir,
             onConfigurarCapacidad = onConfigurarCapacidad,
+            onHistorial = onHistorial,
             modifier = modifier
         )
 

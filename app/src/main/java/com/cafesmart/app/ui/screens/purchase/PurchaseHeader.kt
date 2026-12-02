@@ -10,6 +10,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import com.cafesmart.app.ui.inventory.IconoDetReloj
+import com.cafesmart.app.ui.theme.TextPrimary
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -40,7 +47,9 @@ fun PurchaseHeader(
     // Cuántos pasos tiene el flujo: 3 en Compras y en la venta normal, 2 en la venta desde un sublote.
     pasos: Int = PURCHASE_STEPS,
     // modifier permite que quien usa este componente ajuste su tamano o margen.
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // Solo en el paso 1: muestra el reloj que abre el historial (Figma 2026:290 y 2026:221).
+    onHistorial: (() -> Unit)? = null
 ) {
     // Guia de diseno: encabezado de alto 44 con la flecha a la izquierda y el titulo centrado,
     // luego "Paso n de 3" (label/field), la barra y la pregunta (title/screen)
@@ -56,6 +65,11 @@ fun PurchaseHeader(
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             BackArrow(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart))
             Text(text = titulo, style = AppTypography.titleScreen)
+            if (onHistorial != null) {
+                IconButton(onClick = onHistorial, modifier = Modifier.align(Alignment.CenterEnd).testTag("abrir_historial")) {
+                    Icon(IconoDetReloj, contentDescription = "Ver historial", tint = TextPrimary, modifier = Modifier.size(24.dp))
+                }
+            }
         }
         // Spacer deja un espacio vacio entre elementos.
         Spacer(modifier = Modifier.height(Spacing.s16))

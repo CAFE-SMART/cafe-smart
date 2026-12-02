@@ -84,6 +84,8 @@ El resto (Ventas desde un sublote y Secado) son *placeholders* (`NavPlaceholder`
 | Ajustes | `settings_limits` | Límites de entrada (mínimos y máximos de peso, precio y gasto) |
 | Ajustes | `settings_contacts` | Contactos registrados (productores: ver, buscar y editar) |
 | Finanzas | `finance_summary` | Clave financiera y Resumen financiero (Hoy / Esta semana) |
+| Compras | `purchase_history` | Historial de compras con su detalle (reloj del paso 1) |
+| Ventas | `sales_history` | Historial de ventas con los sublotes afectados (reloj del paso 1) |
 | Finanzas | `finance_history` | Historial financiero (compras, ventas y gastos) |
 
 Reglas: nombres en `snake_case`; los argumentos van entre llaves (`{batchId}`) y se arman con los
@@ -269,6 +271,8 @@ En cada pull request el workflow `CI` corre las pruebas y guarda el reporte:
 ### Archivos de prueba
 | Archivo | Qué prueba                                                                                                                                                    | Pruebas |
 |---|---------------------------------------------------------------------------------------------------------------------------------------------------------------|---------|
+| `viewmodel/historial/HistorialOperacionesTest.kt` | Armado, periodos, totales y días de los historiales de compras y ventas | 11 |
+| `viewmodel/historial/HistorialOperacionesViewModelTest.kt` | Detalle, filtro y error al leer el historial | 3 |
 | `data/model/ModeloDatosTest.kt` | Cálculos del modelo de datos (merma del secado, valor en bodega, costos)                                                                                      | 12      |
 | `data/model/ReglasModeloTest.kt` | Validaciones de las entidades (sublotes, gastos, repartos)                                                                                                    | 15      |
 | `purchase/PurchaseRulesTest.kt` | Reglas del registro de compra (productores, peso con punto de miles y coma decimal, precios, total redondeado al peso)                                        | 25      |
