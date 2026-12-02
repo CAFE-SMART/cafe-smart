@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -29,11 +27,15 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.cafesmart.app.ui.components.AppIcons
 import com.cafesmart.app.ui.components.EncabezadoPantalla
 import com.cafesmart.app.ui.finance.IconoDinero
@@ -57,6 +59,7 @@ import com.cafesmart.app.ui.theme.TextPrimary
 import com.cafesmart.app.viewmodel.historial.HistorialOperacionesUiState
 import com.cafesmart.app.viewmodel.historial.OperacionHistorial
 import com.cafesmart.app.viewmodel.historial.PeriodoHistorial
+import com.cafesmart.app.viewmodel.historial.RenglonHistorial
 import com.cafesmart.app.viewmodel.historial.ResumenPeriodo
 import com.cafesmart.app.viewmodel.historial.TipoOperacionHistorial
 import com.cafesmart.app.viewmodel.historial.agruparPorDia
@@ -229,51 +232,85 @@ private fun Fila(operacion: OperacionHistorial, onClick: () -> Unit) {
     }
 }
 
+// Detalle: mismo lenguaje visual que el resumen de la lista (tarjeta azul suave, íconos en cajas, tarjetas blancas con borde).
 @Composable
 private fun DetalleOperacion(operacion: OperacionHistorial, onBack: () -> Unit) {
     val esCompra = operacion.tipo == TipoOperacionHistorial.COMPRA
     EncabezadoPantalla(titulo = if (esCompra) "Detalle de compra" else "Detalle de venta", onBack = onBack)
     LazyColumn(
         Modifier.fillMaxSize().testTag("historial_detalle"),
-        contentPadding = PaddingValues(Spacing.s20),
+        contentPadding = PaddingValues(start = Spacing.s20, end = Spacing.s20, top = Spacing.s16, bottom = Spacing.s28),
         verticalArrangement = Arrangement.spacedBy(Spacing.s12),
     ) {
-        item {
-            Tarjeta {
-                Text(if (esCompra) "Productor" else "Cliente", style = AppTypography.labelSection.copy(color = TextMuted))
-                Text(operacion.contacto, style = AppTypography.titleCard)
-                Text(operacion.fecha, style = AppTypography.bodyMd)
-                Text("Total: ${operacion.kg}", style = AppTypography.bodyMd)
-                Text(operacion.total, style = AppTypography.valueStrong)
-            }
-        }
+        item { CabeceraDetalle(operacion, esCompra) }
         item {
             Text(
                 if (esCompra) "Cafés de la compra" else "Se descontó de estos sublotes",
                 style = AppTypography.labelSection.copy(color = TextMuted),
+                modifier = Modifier.padding(top = Spacing.s8),
             )
         }
-        items(operacion.renglones) { renglon ->
-            Tarjeta {
-                Text(renglon.titulo, style = AppTypography.labelField)
-                Text(renglon.cantidad, style = AppTypography.bodyMd)
-                Text(renglon.subtotal, style = AppTypography.valueStrong)
-            }
-        }
+        items(operacion.renglones) { RenglonDetalle(it) }
     }
 }
 
 @Composable
-private fun Tarjeta(modifier: Modifier = Modifier, contenido: @Composable () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = AppShapes.medium,
-        colors = CardDefaults.cardColors(containerColor = SurfaceCard),
-        border = BorderStroke(1.dp, BorderDefault),
+private fun CabeceraDetalle(operacion: OperacionHistorial, esCompra: Boolean) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(SurfaceSelected, AppShapes.large)
+            .border(BorderStroke(1.dp, BorderSelectedSoft), AppShapes.large)
+            .padding(Spacing.s16),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s12),
     ) {
-        Column(
-            modifier.fillMaxWidth().padding(Spacing.s16),
-            verticalArrangement = Arrangement.spacedBy(Spacing.s4),
-        ) { contenido() }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+            CajaIcono(AppIcons.User, fondo = SurfaceCard, tamano = 44.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(if (esCompra) "Productor" else "Cliente", style = AppTypography.caption.copy(color = TextMuted))
+                Text(operacion.contacto, style = AppTypography.titleCard)
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(DividerOnBlue))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+            Icon(AppIcons.Calendar, contentDescription = null, tint = Primary, modifier = Modifier.size(18.dp))
+            Text(operacion.fecha, style = AppTypography.bodyMd)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+            Icon(AppIcons.Package, contentDescription = null, tint = Primary, modifier = Modifier.size(18.dp))
+            Text("Total: ${operacion.kg}", style = AppTypography.bodyMd)
+        }
+        Text(operacion.total, style = AppTypography.valueStrongBold.copy(fontSize = 28.sp, color = PrimaryDark))
+    }
+}
+
+@Composable
+private fun RenglonDetalle(renglon: RenglonHistorial) {
+    // Con letra grande el subtotal va debajo, igual que el monto en la lista.
+    val subtotalDebajo = LocalDensity.current.fontScale > 1.3f
+    val subtotal: @Composable () -> Unit = { Text(renglon.subtotal, style = AppTypography.valueStrong) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(SurfaceCard, AppShapes.medium)
+            .border(BorderStroke(1.dp, BorderDefault), AppShapes.medium)
+            .padding(Spacing.s16),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
+    ) {
+        CajaIcono(AppIcons.Package, fondo = SurfaceSoft, tamano = 40.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(renglon.titulo, style = AppTypography.labelField)
+            Text(renglon.cantidad, style = AppTypography.helper.copy(color = TextMuted))
+            if (subtotalDebajo) subtotal()
+        }
+        if (!subtotalDebajo) subtotal()
+    }
+}
+
+@Composable
+private fun CajaIcono(icono: ImageVector, fondo: Color, tamano: Dp) {
+    Box(Modifier.size(tamano).background(fondo, AppShapes.medium), contentAlignment = Alignment.Center) {
+        Icon(icono, contentDescription = null, tint = Primary, modifier = Modifier.size(20.dp))
     }
 }
