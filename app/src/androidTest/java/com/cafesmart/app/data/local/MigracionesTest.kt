@@ -107,7 +107,7 @@ class MigracionesTest {
         crearBase(4, ::ventasV4)
         val db = abrirActual()
         try {
-            assertEquals(5, db.openHelper.readableDatabase.version)
+            assertEquals(6, db.openHelper.readableDatabase.version)
             assertEquals(1, db.productorDao().listar().size)
             assertEquals(1, db.compraDao().listar().size)
             assertEquals(listOf(1L, 2L), db.subloteDao().listar().map { it.id })
@@ -159,7 +159,7 @@ class MigracionesTest {
         val db = abrirActual()
         try {
             comprobarDatosV3(db)
-            assertEquals(5, db.openHelper.readableDatabase.version)
+            assertEquals(6, db.openHelper.readableDatabase.version)
             val sql = db.openHelper.writableDatabase
             sql.execSQL("INSERT INTO cliente (id, nombre, documento, tipo_documento, telefono) VALUES (1, 'Cliente QA', '900000001', 'NIT', '')")
             sql.execSQL("INSERT INTO venta (id, cliente_id, fecha, total_recibido) VALUES (1, 1, 1700000100000, 300000)")

@@ -105,6 +105,8 @@ import com.cafesmart.app.ui.screens.sale.SaleStep2Flow
 import com.cafesmart.app.ui.screens.sale.SaleStep3Flow
 import com.cafesmart.app.ui.screens.sale.SaleSuccessFlow
 import com.cafesmart.app.data.model.TipoCafe
+import com.cafesmart.app.data.inventario.AjusteSubloteRepository
+import com.cafesmart.app.ui.inventory.AjusteSubloteRoute
 import com.cafesmart.app.ui.inventory.CalidadesTipoScreen
 import com.cafesmart.app.ui.inventory.DetalleSubloteRoute
 import com.cafesmart.app.ui.inventory.InventoryScreen
@@ -220,6 +222,7 @@ fun AppNavHost(
     // Ventas en Room: el repositorio guarda clientes y ventas; el inventario es el mismo que lee la pantalla Inventario.
     val ventas = remember { VentaRepository.de(context) }
     val inventario = remember { InventoryRepository.de(context) }
+    val ajustesSublote = remember { AjusteSubloteRepository.de(context) }
     // Secado: por ahora el repositorio de ejemplo (en memoria); se cambia por Room cuando exista.
     val secadoRepositorio = remember { SecadoRepository.de(context) }
     val scope = rememberCoroutineScope()
@@ -572,9 +575,21 @@ fun AppNavHost(
                 batchId = batchId,
                 onBack = { navController.popBackStack() },
                 onVerGastos = { navController.navigateTo(Routes.inventoryBatchExpenses(batchId)) },
+                onAjustar = { navController.navigateTo(Routes.inventoryAdjust(batchId)) },
                 onVender = {
                     batchId.toLongOrNull()?.let { navController.navigateTo(Routes.saleStep1DesdeSublote(it)) }
                 },
+            )
+        }
+        composable(
+            route = Routes.INVENTORY_ADJUST,
+            arguments = listOf(navArgument(Routes.ARG_BATCH_ID) { type = NavType.StringType })
+        ) { entry ->
+            AjusteSubloteRoute(
+                inventario = inventario,
+                ajustes = ajustesSublote,
+                batchId = entry.arguments?.getString(Routes.ARG_BATCH_ID).orEmpty(),
+                onBack = { navController.popBackStack() },
             )
         }
         composable(

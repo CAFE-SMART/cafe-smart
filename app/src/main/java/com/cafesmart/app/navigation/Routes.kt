@@ -34,6 +34,7 @@ object Routes {
     const val INVENTORY_LIST = "inventory_list/{$ARG_LOTE_ID}"  // Inventario · Detalle · Lista de sublotes (de un grupo)
     const val ARG_BATCH_ID = "batchId"
     const val INVENTORY_DETAIL = "inventory_detail/{$ARG_BATCH_ID}"                  // Detalle del sublote
+    const val INVENTORY_ADJUST = "inventory_adjust/{$ARG_BATCH_ID}"                  // Ajustar peso y humedad del sublote
     const val INVENTORY_BATCH_EXPENSES = "inventory_batch_expenses/{$ARG_BATCH_ID}"  // Gastos del sublote
 
     // ── Ventas ──────────────────────────────────────────────
@@ -74,5 +75,6 @@ object Routes {
     fun inventoryType(tipo: String) = "inventory_type/$tipo"
     fun inventoryList(loteId: Long) = "inventory_list/$loteId"
     fun inventoryDetail(batchId: String) = "inventory_detail/$batchId"
+    fun inventoryAdjust(batchId: String) = "inventory_adjust/$batchId"
     fun inventoryBatchExpenses(batchId: String) = "inventory_batch_expenses/$batchId"
 }

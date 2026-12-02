@@ -50,4 +50,26 @@ interface SubloteDao {
             "WHERE id = :id",
     )
     suspend fun devolver(id: Long, kg: Double): Int
+
+    /**
+     * Ajuste de peso: deja el peso disponible en [nuevoKg] y devuelve cuántas filas cambió (0 o 1).
+     * 0 significa que el sublote no existe, que [nuevoKg] no es mayor a 0 o que supera el peso disponible
+     * (con la misma tolerancia de 0.0005 kg de [descontar]): el repositorio debe fallar para deshacer la transacción.
+     * Así un ajuste nunca puede subir el peso, aunque otra venta haya bajado el disponible mientras se escribía.
+     */
+    @Query(
+        "UPDATE sublote SET peso_disponible_kg = MIN(peso_disponible_kg, ROUND(:nuevoKg, 3)) " +
+            "WHERE id = :id AND :nuevoKg > 0 AND :nuevoKg <= peso_disponible_kg + 0.0005",
+    )
+    suspend fun ajustarPeso(id: Long, nuevoKg: Double): Int
+
+    /**
+     * Guarda la humedad y el factor de rendimiento medidos. Un valor null conserva el que ya había
+     * (los dos campos son opcionales en el formulario). Devuelve cuántas filas cambió (0 o 1).
+     */
+    @Query(
+        "UPDATE sublote SET humedad_porcentaje = COALESCE(:humedad, humedad_porcentaje), " +
+            "factor_rendimiento = COALESCE(:factor, factor_rendimiento) WHERE id = :id",
+    )
+    suspend fun actualizarCalidad(id: Long, humedad: Double?, factor: Int?): Int
 }

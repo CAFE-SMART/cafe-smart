@@ -68,4 +68,15 @@ val MIGRACION_4_5 = object : Migration(4, 5) {
 }
 
 /** Todas las migraciones, en orden. 3 → 5 encadena las dos. */
-val MIGRACIONES: Array<Migration> = arrayOf(MIGRACION_3_4, MIGRACION_4_5)
+/**
+ * 5 → 6: tabla ajuste_sublote (ajustes de peso y mediciones de humedad del sublote).
+ * Solo agrega una tabla nueva: no toca ninguna fila existente, así que no se pierde nada.
+ */
+val MIGRACION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `ajuste_sublote` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sublote_id` INTEGER NOT NULL, `peso_anterior_kg` REAL NOT NULL, `peso_nuevo_kg` REAL NOT NULL, `humedad_porcentaje` REAL, `factor_rendimiento` INTEGER, `motivo` TEXT, `fecha` INTEGER NOT NULL, FOREIGN KEY(`sublote_id`) REFERENCES `sublote`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_ajuste_sublote_sublote_id` ON `ajuste_sublote` (`sublote_id`)")
+    }
+}
+
+val MIGRACIONES: Array<Migration> = arrayOf(MIGRACION_3_4, MIGRACION_4_5, MIGRACION_5_6)

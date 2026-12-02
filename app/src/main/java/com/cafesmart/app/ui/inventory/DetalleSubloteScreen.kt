@@ -88,6 +88,7 @@ fun DetalleSubloteRoute(
     onBack: () -> Unit,
     onVerGastos: () -> Unit,
     onVender: () -> Unit,
+    onAjustar: () -> Unit = {},
     negocios: NegocioRepository? = null,
     uid: String? = null,
 ) {
@@ -95,7 +96,7 @@ fun DetalleSubloteRoute(
         DetalleSubloteViewModel(inventario, batchId, negocios, uid)
     }
     val estado by modelo.uiState.collectAsState()
-    DetalleSubloteScreen(estado, onBack, onVerGastos, onVender)
+    DetalleSubloteScreen(estado, onBack, onVerGastos, onVender, onAjustar)
 }
 
 @Composable
@@ -104,6 +105,7 @@ fun DetalleSubloteScreen(
     onBack: () -> Unit,
     onVerGastos: () -> Unit,
     onVender: () -> Unit,
+    onAjustar: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize().background(SurfaceScreen).safeDrawingPadding()) {
@@ -119,7 +121,7 @@ fun DetalleSubloteScreen(
                     modifier = Modifier.testTag("detalle_sublote_no_encontrado"),
                 )
             }
-            else -> Contenido(estado.detalle, onVerGastos, onVender, Modifier.weight(1f))
+            else -> Contenido(estado.detalle, onVerGastos, onVender, onAjustar, Modifier.weight(1f))
         }
     }
 }
@@ -129,6 +131,7 @@ private fun Contenido(
     d: DetalleSublote,
     onVerGastos: () -> Unit,
     onVender: () -> Unit,
+    onAjustar: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -143,7 +146,7 @@ private fun Contenido(
             InformacionBasica(d)
             DatosDeCalidad(d)
         }
-        // Pie de acciones del Figma: "Vender sublote" y debajo "Ver gastos". "Ajustar peso" no se dibuja (otra tarjeta).
+        // Pie de acciones del Figma: "Vender sublote" y debajo "Ver gastos". "Ajustar peso" abre "Ajustar sublote" (humedad y peso).
         Surface(color = SurfaceCard) {
             Column(Modifier.fillMaxWidth()) {
                 HorizontalDivider(color = BorderDefault)
@@ -160,6 +163,13 @@ private fun Contenido(
                             Icon(IconoDinero, contentDescription = null, tint = OnPrimary, modifier = Modifier.size(20.dp))
                         },
                     )
+                    OutlinedButton(
+                        onClick = onAjustar,
+                        shape = AppShapes.medium,
+                        border = BorderStroke(1.5.dp, BorderField),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = SurfaceCard, contentColor = PrimaryDark),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("detalle_sublote_ajustar_peso"),
+                    ) { Text("Ajustar peso", style = AppTypography.buttonLink.copy(color = PrimaryDark)) }
                     OutlinedButton(
                         onClick = onVerGastos,
                         shape = AppShapes.medium,
