@@ -54,6 +54,7 @@ import com.cafesmart.app.viewmodel.drying.BOTON_DESCARTAR_CANCELAR_SECADO
 import com.cafesmart.app.viewmodel.drying.CUERPO_CANCELAR_SECADO
 import com.cafesmart.app.viewmodel.drying.SecadoEnCursoEnPantalla
 import com.cafesmart.app.viewmodel.drying.TITULO_CANCELAR_SECADO
+import com.cafesmart.app.viewmodel.drying.TITULO_SIN_SECADOS_EN_CURSO
 import com.cafesmart.app.viewmodel.drying.SecadosEnCursoUiState
 import kotlinx.coroutines.runBlocking
 
@@ -68,7 +69,9 @@ fun SecadoStep4Screen(
     onConfirmarCancelar: () -> Unit,
     onDescartarCancelar: () -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // Estado vacío: lleva a "Iniciar secado" (Paso 1).
+    onIniciarSecado: () -> Unit = {}
 ) {
     Column(
         modifier = modifier
@@ -87,13 +90,20 @@ fun SecadoStep4Screen(
             val mensajeVacio = estado.mensajeSinSecados
             if (mensajeVacio != null) {
                 Text(
-                    text = mensajeVacio,
-                    style = AppTypography.bodyMd,
+                    text = TITULO_SIN_SECADOS_EN_CURSO,
+                    style = AppTypography.titleCard,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = Spacing.s48)
                 )
+                Text(
+                    text = mensajeVacio,
+                    style = AppTypography.bodyMd,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                ContinueButton(text = "Iniciar secado", onClick = onIniciarSecado)
             }
             estado.tarjetas.forEach { tarjeta ->
                 TarjetaSecadoEnCurso(

@@ -2,6 +2,11 @@ package com.cafesmart.app.navigation
 
 import androidx.compose.runtime.saveable.rememberSaveable
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import com.cafesmart.app.R
+import com.cafesmart.app.data.auth.AuthError
+import com.cafesmart.app.data.auth.ProveedorTokenGoogleCredentialManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -79,6 +84,10 @@ import com.cafesmart.app.ui.auth.authErrorDialogData
 import com.cafesmart.app.ui.auth.SIMULAR_ERROR_REGISTRO
 import com.cafesmart.app.ui.home.HomeScreen
 import com.cafesmart.app.ui.gastos.GastosRoute
+import com.cafesmart.app.ui.gastos.rememberGastosViewModelFactory
+import com.cafesmart.app.viewmodel.gastos.GastosViewModel
+import com.cafesmart.app.viewmodel.gastos.paraGasto
+import com.cafesmart.app.viewmodel.gastos.totalGastosDelSecado
 import com.cafesmart.app.ui.gastos.GastosSubloteRoute
 import com.cafesmart.app.ui.screens.PlaceholderAction
 import com.cafesmart.app.ui.screens.PlaceholderScreen
@@ -90,6 +99,7 @@ import com.cafesmart.app.ui.screens.drying.SecadoStep3Flow
 import com.cafesmart.app.ui.screens.drying.SecadoStep4Flow
 import com.cafesmart.app.ui.screens.drying.SecadoStep5Flow
 import com.cafesmart.app.ui.screens.drying.SecadoStep6Flow
+import com.cafesmart.app.ui.screens.sale.SaleBatchStep2Flow
 import com.cafesmart.app.ui.screens.sale.SaleStep1Flow
 import com.cafesmart.app.ui.screens.sale.SaleStep2Flow
 import com.cafesmart.app.ui.screens.sale.SaleStep3Flow
@@ -129,6 +139,19 @@ fun AppNavHost(
     var registrationSuccess by remember { mutableStateOf<RegistrationData?>(null) }
     var pendingRegistration by remember { mutableStateOf<RegistrationData?>(null) }
     var simulateErrorNext by remember { mutableStateOf(SIMULAR_ERROR_REGISTRO) }
+
+    // "Continuar con Google" (login y registro): abre el selector de cuentas y entra con Firebase. El resultado llega
+    // por authViewModel.events, igual que el login con correo.
+    val iniciarConGoogle: () -> Unit = {
+        val actividad = context.actividad()
+        if (actividad == null) {
+            dialogs.authError = authErrorDialogData(AuthError.GOOGLE_ERROR, AuthOrigin.LOGIN)
+        } else {
+            authViewModel.loginConGoogle(
+                ProveedorTokenGoogleCredentialManager(actividad, context.getString(R.string.default_web_client_id))
+            )
+        }
+    }
 
     // Procesa el registro en modo demostración (sin backend).
     lateinit var processRegistration: (RegistrationData) -> Unit
@@ -299,9 +322,7 @@ fun AppNavHost(
                     authViewModel.goToRegister()
                     navController.navigate(Routes.REGISTER_STEP1) { launchSingleTop = true }
                 },
-                onGoogle = {
-                    dialogs.info = "El inicio de sesión con Google está pendiente de integración."
-                },
+                onGoogle = iniciarConGoogle,
                 onForgotPassword = { navController.navigateTo(Routes.FORGOT_PASSWORD) },
                 onHelp = { dialogs.help = AuthHelpContext.LOGIN },
                 onSupport = { dialogs.active = AuthAuxDialog.SUPPORT },
@@ -370,9 +391,7 @@ fun AppNavHost(
                     navController.popBackStack()
                 },
                 onCreateAccount = { authViewModel.submitRegistration(processRegistration) },
-                onGoogle = {
-                    dialogs.info = "El inicio de sesión con Google está pendiente de integración."
-                },
+                onGoogle = iniciarConGoogle,
                 onHelp = { dialogs.help = AuthHelpContext.REGISTER_STEP_2 },
                 onSupport = { dialogs.active = AuthAuxDialog.SUPPORT }
             )
@@ -474,6 +493,7 @@ fun AppNavHost(
                 onOrdenChange = inventoryViewModel::cambiarOrden,
                 onAjustarBodega = { navController.navigateTo(Routes.SETTINGS_WAREHOUSE) },
                 onRegistrarCompra = { navController.navigateTo(Routes.PURCHASE_STEP1) },
+                onSecadoClick = { navController.navigateTo(Routes.DRYING_STEP4) },
                 // La barra inferior manda el nombre de la pestaña.
                 onNavegar = { destino ->
                     when (destino) {
@@ -509,6 +529,7 @@ fun AppNavHost(
                 onTipoClick = { tipoElegido = it },
                 onCalidadClick = { loteId -> navController.navigateTo(Routes.inventoryList(loteId)) },
                 onIniciarSecado = { navController.navigateTo(Routes.DRYING_STEP1) },
+                onSecadoClick = { navController.navigateTo(Routes.DRYING_STEP4) },
                 onOrdenChange = modelo::cambiarOrden,
                 onAjustarBodega = { navController.navigateTo(Routes.SETTINGS_WAREHOUSE) },
                 onNavegar = { destino ->
@@ -551,7 +572,9 @@ fun AppNavHost(
                 batchId = batchId,
                 onBack = { navController.popBackStack() },
                 onVerGastos = { navController.navigateTo(Routes.inventoryBatchExpenses(batchId)) },
-                onVender = { navController.navigateTo(Routes.saleBatchStep1(batchId)) },
+                onVender = {
+                    batchId.toLongOrNull()?.let { navController.navigateTo(Routes.saleStep1DesdeSublote(it)) }
+                },
             )
         }
         composable(
@@ -562,26 +585,22 @@ fun AppNavHost(
         }
 
         // ── Venta desde un sublote ──────────────────────────
-        composable(
-            route = Routes.SALE_BATCH_STEP1,
-            arguments = listOf(navArgument(Routes.ARG_BATCH_ID) { type = NavType.StringType })
-        ) { entry ->
-            val batchId = entry.arguments?.getString(Routes.ARG_BATCH_ID).orEmpty()
-            NavPlaceholder(
-                navController,
-                "Venta del sublote #$batchId · Paso 1 · Cliente", Routes.saleBatchStep1(batchId), true,
-                "Siguiente" to Routes.saleBatchStep2(batchId)
-            )
-        }
-        composable(
-            route = Routes.SALE_BATCH_STEP2,
-            arguments = listOf(navArgument(Routes.ARG_BATCH_ID) { type = NavType.StringType })
-        ) { entry ->
-            val batchId = entry.arguments?.getString(Routes.ARG_BATCH_ID).orEmpty()
-            NavPlaceholder(
-                navController,
-                "Venta del sublote #$batchId · Paso 2 · Confirmar", Routes.saleBatchStep2(batchId), true,
-                "Confirmar venta" to Routes.SALE_DONE
+        // Paso 2 de 2 (Resumen de venta). El paso 1 es SALE_STEP1 y el ViewModel es el mismo de la venta normal.
+        composable(Routes.SALE_BATCH_STEP2) { entrada ->
+            SaleBatchStep2Flow(
+                viewModel = rememberSaleViewModel(navController, entrada),
+                // "Cambiar" cliente vuelve al paso 1, que sigue en la pila.
+                onCambiarCliente = { navController.popBackStack(Routes.SALE_STEP1_ENTRY, inclusive = false) },
+                // Esta pantalla se quita de la pila: "atrás" desde la pantalla final no puede volver a confirmar.
+                onConfirmada = {
+                    // La venta ya está en Room. Una nueva venta desde el éxito vuelve al flujo general.
+                    navController.getBackStackEntry(Routes.SALE_STEP1_ENTRY).savedStateHandle
+                        .set(Routes.ARG_SALE_BATCH_ID, Routes.SIN_SUBLOTE_DE_VENTA)
+                    navController.navigate(Routes.SALE_DONE) { popUpTo(Routes.SALE_BATCH_STEP2) { inclusive = true } }
+                },
+                // "Sí, cancelar" sale del registro de venta y vuelve al detalle del sublote.
+                onCancelada = { navController.popBackStack(Routes.SALE_STEP1_ENTRY, inclusive = true) },
+                onVolver = { navController.popBackStack() }
             )
         }
 
@@ -638,17 +657,29 @@ fun AppNavHost(
         }
 
         // ── Ventas ──────────────────────────────────────────
-        composable(Routes.SALE_STEP1) {
-            // viewModel() ligado a esta entrada: los pasos 2 y 3 y la pantalla final usan este mismo ViewModel.
-            val saleViewModel: SaleViewModel = viewModel { SaleViewModel(ventas, inventario) }
-            // Una sola vez al entrar al flujo: los clientes de Room y el inventario (que se mantiene al dia solo).
+        composable(
+            route = Routes.SALE_STEP1_ENTRY,
+            arguments = listOf(navArgument(Routes.ARG_SALE_BATCH_ID) {
+                type = NavType.LongType
+                defaultValue = Routes.SIN_SUBLOTE_DE_VENTA
+            }),
+        ) { entrada ->
+            val saleViewModel: SaleViewModel = viewModel(entrada) {
+                SaleViewModel(ventas, inventario, entrada.subloteDeVenta())
+            }
             LaunchedEffect(saleViewModel) {
                 saleViewModel.cargarClientes()
                 saleViewModel.observarInventario()
             }
             SaleStep1Flow(
                 viewModel = saleViewModel,
-                onContinuar = { navController.navigateTo(Routes.SALE_STEP2) },
+                // Desde un sublote el paso 2 es el resumen de venta; si no, la selección de café de siempre.
+                onContinuar = {
+                    val estado = saleViewModel.uiState.value
+                    if (!estado.continuarPaso1Habilitado) return@SaleStep1Flow
+                    val desdeSublote = estado.subloteDeInventarioId != null
+                    navController.navigateTo(if (desdeSublote) Routes.SALE_BATCH_STEP2 else Routes.SALE_STEP2)
+                },
                 onSalir = { navController.popBackStack() }
             )
         }
@@ -662,14 +693,14 @@ fun AppNavHost(
         composable(Routes.SALE_STEP3) { entrada ->
             SaleStep3Flow(
                 viewModel = rememberSaleViewModel(navController, entrada),
-                onCambiarCliente = { navController.popBackStack(Routes.SALE_STEP1, inclusive = false) },
+                onCambiarCliente = { navController.popBackStack(Routes.SALE_STEP1_ENTRY, inclusive = false) },
                 onEditarCafe = { navController.popBackStack(Routes.SALE_STEP2, inclusive = false) },
                 // El paso 3 se quita de la pila: "atras" desde la pantalla final no puede volver a confirmar.
                 onConfirmada = {
                     navController.navigate(Routes.SALE_DONE) { popUpTo(Routes.SALE_STEP3) { inclusive = true } }
                 },
                 // "Sí, cancelar" sale de todo el registro de venta.
-                onCancelada = { navController.popBackStack(Routes.SALE_STEP1, inclusive = true) },
+                onCancelada = { navController.popBackStack(Routes.SALE_STEP1_ENTRY, inclusive = true) },
                 onVolver = { navController.popBackStack() }
             )
         }
@@ -679,7 +710,7 @@ fun AppNavHost(
             SaleSuccessFlow(
                 viewModel = rememberSaleViewModel(navController, entrada),
                 // Vuelve al paso 1 (que sigue en la pila) con la venta ya reiniciada.
-                onRegistrarNueva = { navController.popBackStack(Routes.SALE_STEP1, inclusive = false) },
+                onRegistrarNueva = { navController.popBackStack(Routes.SALE_STEP1_ENTRY, inclusive = false) },
                 onIrAInventario = {
                     navController.navigate(Routes.INVENTORY) {
                         popUpTo(Routes.HOME)
@@ -731,7 +762,11 @@ fun AppNavHost(
                 viewModel = vm,
                 onFinalizar = { navController.navigateTo(Routes.DRYING_STEP5) },
                 onSinSecados = { navController.salirDelSecado() },
-                onVolver = { navController.popBackStack() }
+                onVolver = { navController.popBackStack() },
+                // Estado vacío: el paso 4 sale de la pila para que "atrás" desde el paso 1 no vuelva a una lista vacía.
+                onIniciarSecado = {
+                    navController.navigate(Routes.DRYING_STEP1) { popUpTo(Routes.DRYING_STEP4) { inclusive = true } }
+                }
             )
         }
         composable(Routes.DRYING_STEP5) { entrada ->
@@ -744,7 +779,7 @@ fun AppNavHost(
             SecadoStep5Flow(
                 viewModel = vm,
                 enCurso = enCurso,
-                // El paso 5 NO sale de la pila: el paso 6 usa su ViewModel. Con gastos va al paso 7 (placeholder).
+                // El paso 5 NO sale de la pila: el paso 6 usa su ViewModel. Con gastos va al paso 7 (gastos del secado).
                 onConfirmado = { huboGastos ->
                     navController.navigateTo(if (huboGastos) Routes.DRYING_STEP7 else Routes.DRYING_STEP6)
                 },
@@ -754,8 +789,17 @@ fun AppNavHost(
         composable(Routes.DRYING_STEP6) { entrada ->
             // "Atrás" del sistema lleva al inicio, no a los pasos anteriores del secado.
             BackHandler { navController.popBackStack(Routes.HOME, inclusive = false) }
+            val finalizar = rememberFinalizarSecadoViewModel(navController, entrada, secadoRepositorio)
+            // Los gastos que se guardaron para este secado (el ViewModel de Gastos es el de HOME, como en sus rutas).
+            val gastosVm: GastosViewModel = viewModel(
+                viewModelStoreOwner = remember(entrada) { navController.getBackStackEntry(Routes.HOME) },
+                factory = rememberGastosViewModelFactory()
+            )
+            val gastos by gastosVm.uiState.collectAsState()
+            val estadoFinalizar by finalizar.uiState.collectAsState()
             SecadoStep6Flow(
-                viewModel = rememberFinalizarSecadoViewModel(navController, entrada, secadoRepositorio),
+                viewModel = finalizar,
+                gastosDelSecado = totalGastosDelSecado(gastos.gastos, estadoFinalizar.resultado?.secado?.id),
                 onRegistrarNuevo = {
                     navController.navigate(Routes.DRYING_STEP1) {
                         popUpTo(Routes.HOME)
@@ -769,7 +813,18 @@ fun AppNavHost(
                 onSinResultado = { navController.popBackStack(Routes.HOME, inclusive = false) }
             )
         }
-        composable(Routes.DRYING_STEP7) { NavPlaceholder(navController, "Secado · Paso 7 · Gastos del secado", Routes.DRYING_STEP7, true, "Guardar gasto" to Routes.DRYING_STEP6) }
+        composable(Routes.DRYING_STEP7) { entrada ->
+            // El secado ya se finalizo en el paso 5 (su ViewModel sigue en la pila): de el salen la tarjeta y el id.
+            val finalizar = rememberFinalizarSecadoViewModel(navController, entrada, secadoRepositorio)
+            val estadoFinalizar by finalizar.uiState.collectAsState()
+            val resumen = estadoFinalizar.resultado?.paraGasto()
+            if (resumen != null) {
+                GastosRoute(navController, entrada, registro = true, secado = resumen)
+            } else {
+                // Sin resultado (por ejemplo, la app se recreo) no hay secado al que asociar el gasto: al inicio.
+                LaunchedEffect(Unit) { navController.popBackStack(Routes.HOME, inclusive = false) }
+            }
+        }
 
         // ── Gastos ──────────────────────────────────────────
         composable(Routes.EXPENSES) { backStackEntry ->
@@ -972,17 +1027,22 @@ private const val CLAVE_AVISO_AJUSTES = "aviso_ajustes"
 private const val AVISO_NEGOCIO_GUARDADO = "Datos del negocio guardados"
 private const val AVISO_CAPACIDAD_GUARDADA = "Capacidad de bodega guardada"
 
+private fun NavBackStackEntry.subloteDeVenta(): Long? =
+    savedStateHandle.get<Long>(Routes.ARG_SALE_BATCH_ID)?.takeIf { it > 0L }
+
 /**
  * ViewModel de la venta para los pasos 2 y 3 y la pantalla final: es el mismo que creo el paso 1
  * (ligado a su entrada de la pila), asi el cliente y el cafe elegidos no se pierden entre pasos.
  */
 @Composable
 private fun rememberSaleViewModel(navController: NavHostController, entrada: NavBackStackEntry): SaleViewModel {
-    val entradaPaso1 = remember(entrada) { navController.getBackStackEntry(Routes.SALE_STEP1) }
+    val entradaPaso1 = remember(entrada) { navController.getBackStackEntry(Routes.SALE_STEP1_ENTRY) }
     val contexto = LocalContext.current
     // El ViewModel ya existe (lo creo el paso 1); la fabrica solo se usa si la entrada se restaura sin el.
     val viewModel: SaleViewModel =
-        viewModel(entradaPaso1) { SaleViewModel(VentaRepository.de(contexto), InventoryRepository.de(contexto)) }
+        viewModel(entradaPaso1) {
+            SaleViewModel(VentaRepository.de(contexto), InventoryRepository.de(contexto), entradaPaso1.subloteDeVenta())
+        }
     // Si el ViewModel se creo al restaurar el paso 2 o 3 (sin pasar por el paso 1) no tendria clientes ni inventario.
     // Las dos llamadas son seguras si ya estaban hechas: observarInventario no lee dos veces y cargarClientes solo recarga.
     LaunchedEffect(viewModel) {
@@ -1032,6 +1092,16 @@ private fun rememberFinalizarSecadoViewModel(
 ): FinalizarSecadoViewModel {
     val entradaPaso5 = remember(entrada) { navController.getBackStackEntry(Routes.DRYING_STEP5) }
     return viewModel(entradaPaso5) { FinalizarSecadoViewModel(repositorio, SIN_SECADO) }
+}
+
+/** La Activity que contiene este contexto (Credential Manager la necesita para abrir el selector de Google). */
+private fun Context.actividad(): Activity? {
+    var actual: Context? = this
+    while (actual is ContextWrapper) {
+        if (actual is Activity) return actual
+        actual = actual.baseContext
+    }
+    return null
 }
 
 /** Navega a una ruta sin duplicarla en la cima de la pila. */

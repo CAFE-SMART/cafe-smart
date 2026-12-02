@@ -29,6 +29,13 @@ class AuthErrorTest {
     }
 
     @Test
+    fun cuentaExistenteConOtroMetodoTieneMensajePropio() {
+        val error = authErrorDesdeCodigo("ERROR_ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL")
+        assertEquals(AuthError.CUENTA_EXISTE_CON_OTRO_METODO, error)
+        assertEquals("Ya existe una cuenta con este correo. Inicia sesión con tu contraseña.", error.mensaje)
+    }
+
+    @Test
     fun codigoDesconocidoONuloDaMensajeGenerico() {
         assertEquals(AuthError.DESCONOCIDO, authErrorDesdeCodigo("ERROR_RARO"))
         assertEquals(AuthError.DESCONOCIDO, authErrorDesdeCodigo(null))

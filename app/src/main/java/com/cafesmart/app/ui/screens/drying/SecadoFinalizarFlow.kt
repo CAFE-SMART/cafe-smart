@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import com.cafesmart.app.viewmodel.drying.FinalizarSecadoViewModel
 import com.cafesmart.app.viewmodel.drying.SecadosEnCursoViewModel
+import com.cafesmart.app.viewmodel.purchase.formatoDinero
 import com.cafesmart.app.viewmodel.purchase.milisAFecha
 
 // Conectan los ViewModels de los pasos 4 a 6 con sus pantallas (MVVM), igual que SecadoFlow para los pasos 1 a 3:
@@ -20,7 +21,9 @@ fun SecadoStep4Flow(
     // Se cancelo el ultimo secado en curso: no queda nada que mostrar, se sale del flujo de secado.
     onSinSecados: () -> Unit,
     onVolver: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // Botón del estado vacío: "Iniciar secado".
+    onIniciarSecado: () -> Unit = {}
 ) {
     val estado by viewModel.uiState.collectAsState()
     // Al entrar (o al volver a esta pantalla) se lee otra vez la lista del repositorio.
@@ -37,7 +40,8 @@ fun SecadoStep4Flow(
         },
         onDescartarCancelar = { viewModel.descartarCancelar() },
         onBack = onVolver,
-        modifier = modifier
+        modifier = modifier,
+        onIniciarSecado = onIniciarSecado
     )
 }
 
@@ -77,7 +81,9 @@ fun SecadoStep6Flow(
     onIrAInventario: () -> Unit,
     // Si se llega aqui sin resultado (por ejemplo, la app se recreo), no hay nada que mostrar.
     onSinResultado: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // Suma de los gastos guardados de este secado en pesos; null = no hubo gastos (la linea no aparece).
+    gastosDelSecado: Long? = null
 ) {
     val estado by viewModel.uiState.collectAsState()
     LaunchedEffect(estado.finalizado) { if (!estado.finalizado) onSinResultado() }
@@ -86,6 +92,7 @@ fun SecadoStep6Flow(
         estado = estado,
         onRegistrarNuevo = onRegistrarNuevo,
         onIrAInventario = onIrAInventario,
-        modifier = modifier
+        modifier = modifier,
+        gastosTexto = gastosDelSecado?.let { formatoDinero(it.toDouble()) }
     )
 }

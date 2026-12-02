@@ -18,7 +18,9 @@ import kotlinx.coroutines.launch
 // Paso 4 de Secado: los secados en curso y la cancelacion de uno.
 
 // Textos propuestos (no estan en el Figma; falta confirmarlos con el equipo).
-const val MENSAJE_SIN_SECADOS_EN_CURSO = "No tienes secados en curso."
+const val TITULO_SIN_SECADOS_EN_CURSO = "Aún no tienes café en secado"
+const val MENSAJE_SIN_SECADOS_EN_CURSO =
+    "Para empezar, elige tu café verde e inicia un secado. Aquí podrás seguirlo y finalizarlo."
 const val TITULO_CANCELAR_SECADO = "¿Cancelar este secado?"
 const val CUERPO_CANCELAR_SECADO = "El café vuelve a tu inventario como estaba antes de enviarlo."
 const val BOTON_CONFIRMAR_CANCELAR_SECADO = "Sí, cancelar"

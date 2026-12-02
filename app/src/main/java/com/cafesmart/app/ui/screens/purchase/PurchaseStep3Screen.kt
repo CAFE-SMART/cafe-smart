@@ -188,7 +188,10 @@ fun TarjetaPersonaYFecha(
     onCambiarPersona: () -> Unit,
     onCambiarFecha: () -> Unit,
     detallePersona: String? = null,
-    errorFecha: String? = null
+    errorFecha: String? = null,
+    // "Fecha" en Compras y en la venta normal; "Fecha de venta" en la venta desde un sublote.
+    etiquetaFecha: String = "Fecha",
+    cambiosHabilitados: Boolean = true,
 ) {
     Column(
         modifier = Modifier
@@ -197,12 +200,12 @@ fun TarjetaPersonaYFecha(
             .border(1.dp, BorderDefault, AppShapes.medium)
             .padding(start = Spacing.s16, top = Spacing.s8, end = Spacing.s4, bottom = Spacing.s8)
     ) {
-        FilaDato(etiqueta = etiquetaPersona, valor = persona, detalle = detallePersona, onCambiar = onCambiarPersona)
+        FilaDato(etiqueta = etiquetaPersona, valor = persona, detalle = detallePersona, onCambiar = onCambiarPersona, habilitado = cambiosHabilitados)
         HorizontalDivider(
             color = BorderDefault,
             modifier = Modifier.padding(end = Spacing.s12, top = Spacing.s4, bottom = Spacing.s4)
         )
-        FilaDato(etiqueta = "Fecha", valor = fecha, error = errorFecha, onCambiar = onCambiarFecha)
+        FilaDato(etiqueta = etiquetaFecha, valor = fecha, error = errorFecha, onCambiar = onCambiarFecha, habilitado = cambiosHabilitados)
     }
 }
 
@@ -213,7 +216,8 @@ private fun FilaDato(
     valor: String,
     onCambiar: () -> Unit,
     detalle: String? = null,
-    error: String? = null
+    error: String? = null,
+    habilitado: Boolean = true,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         // weight(1f): ocupa el espacio libre y empuja "Cambiar" a la derecha.
@@ -223,7 +227,7 @@ private fun FilaDato(
             detalle?.let { Text(text = it, style = AppTypography.caption) }
             error?.let { Text(text = it, style = AppTypography.helper.copy(color = ErrorText)) }
         }
-        TextButton(onClick = onCambiar) {
+        TextButton(onClick = onCambiar, enabled = habilitado) {
             Text(text = "Cambiar", style = AppTypography.buttonLink)
         }
     }

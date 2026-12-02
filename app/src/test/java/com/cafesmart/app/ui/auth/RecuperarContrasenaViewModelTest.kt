@@ -33,6 +33,7 @@ private class RepositorioRecuperacionFalso(
 
     override suspend fun signIn(email: String, password: String): AuthResult = error("no se usa")
     override suspend fun register(email: String, password: String, displayName: String): AuthResult = error("no se usa")
+    override suspend fun signInWithGoogle(idToken: String): AuthResult = error("no se usa")
     override fun signOut() = Unit
 }
 

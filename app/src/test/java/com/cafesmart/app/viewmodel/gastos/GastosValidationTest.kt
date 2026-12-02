@@ -148,4 +148,46 @@ class GastosValidationTest {
         try { repository.guardar(gasto, emptyList()); fail("Debe rechazar un reparto vacío") } catch (_: IllegalArgumentException) { }
         assertTrue(repository.gastos.value.isEmpty())
     }
+
+    // ---- Gasto de secado: la categoría decide si se asocia al secado o queda general ----
+
+    private val deSecado = GastoFormulario(concepto = "Gas", monto = "12500", fecha = fecha, tipo = TipoGasto.SECADO, secadoId = 3)
+
+    @Test fun conCategoriaSecadoElGastoSeAsociaAlSecado() {
+        val form = GastosValidation.normalizar(deSecado)
+        assertEquals(AplicaGasto.SECADO, form.aplicaA)
+        assertFalse(GastosValidation.validar(form, emptyList()).hayErrores)
+        val (gasto, reparto) = GastosValidation.convertir(form, 1, emptyList())
+        assertEquals(AplicaGasto.SECADO, gasto.aplicaA)
+        assertEquals(3L, gasto.secadoId)
+        assertTrue(reparto.isEmpty())
+    }
+
+    @Test fun conOtraCategoriaElGastoQuedaGeneralSinSecado() {
+        TipoGasto.entries.filter { it != TipoGasto.SECADO }.forEach { tipo ->
+            val form = GastosValidation.normalizar(GastosValidation.normalizar(deSecado).copy(tipo = tipo))
+            assertEquals(tipo.name, AplicaGasto.GENERAL, form.aplicaA)
+            val (gasto, reparto) = GastosValidation.convertir(form, 1, emptyList())
+            assertEquals(AplicaGasto.GENERAL, gasto.aplicaA)
+            assertNull(tipo.name, gasto.secadoId)
+            assertTrue(reparto.isEmpty())
+        }
+    }
+
+    @Test fun volverALaCategoriaSecadoVuelveAAsociarlo() {
+        val general = GastosValidation.normalizar(deSecado.copy(tipo = TipoGasto.OTROS))
+        assertEquals(AplicaGasto.GENERAL, general.aplicaA)
+        assertEquals(AplicaGasto.SECADO, GastosValidation.normalizar(general.copy(tipo = TipoGasto.SECADO)).aplicaA)
+    }
+
+    @Test fun unGastoDeSecadoSinSecadoSeRechaza() {
+        val sinSecado = valido.copy(aplicaA = AplicaGasto.SECADO, tipo = TipoGasto.SECADO)
+        assertNotNull(GastosValidation.validar(sinSecado, emptyList()).sublotes)
+        assertThrows(IllegalArgumentException::class.java) { GastosValidation.convertir(sinSecado, 1, emptyList()) }
+    }
+
+    @Test fun fueraDelFlujoDeSecadoLaCategoriaNoCambiaAAQueAplica() {
+        val form = valido.copy(tipo = TipoGasto.SECADO, aplicaA = AplicaGasto.GENERAL)
+        assertEquals(form, GastosValidation.normalizar(form))
+    }
 }
