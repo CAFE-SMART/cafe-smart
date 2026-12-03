@@ -42,6 +42,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun clienteDao(): ClienteDao
     abstract fun ventaDao(): VentaDao
     abstract fun ajusteSubloteDao(): AjusteSubloteDao
+    abstract fun movimientosSubloteDao(): MovimientosSubloteDao
 
     companion object {
         private const val NOMBRE = "cafesmart.db"

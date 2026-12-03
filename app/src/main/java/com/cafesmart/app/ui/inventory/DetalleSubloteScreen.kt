@@ -2,6 +2,7 @@ package com.cafesmart.app.ui.inventory
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,7 +78,7 @@ import com.cafesmart.app.viewmodel.inventory.subtituloDatoCalidad
 
 // Inventario · Detalle del sublote (solo lectura), siguiendo el Figma "Inventario · Detalle del sublote".
 // Los datos salen de Room y se actualizan solos (por eso no hay botón de actualizar). Quedan fuera, por ser de
-// otras tarjetas o no tener tarjeta asignada: Análisis financiero, Movimientos del sublote, Ajustar peso y el
+// otras tarjetas o no tener tarjeta asignada: Análisis financiero, Ajustar peso y el
 // botón "Agregar" de Datos de calidad (humedad y peso: tarjeta #87). Así no hay botones que no hagan nada.
 
 /** Conecta la pantalla con su ViewModel; [batchId] es el argumento de la ruta INVENTORY_DETAIL. */
@@ -89,6 +90,7 @@ fun DetalleSubloteRoute(
     onVerGastos: () -> Unit,
     onVender: () -> Unit,
     onAjustar: () -> Unit = {},
+    onVerMovimientos: () -> Unit = {},
     negocios: NegocioRepository? = null,
     uid: String? = null,
 ) {
@@ -96,7 +98,7 @@ fun DetalleSubloteRoute(
         DetalleSubloteViewModel(inventario, batchId, negocios, uid)
     }
     val estado by modelo.uiState.collectAsState()
-    DetalleSubloteScreen(estado, onBack, onVerGastos, onVender, onAjustar)
+    DetalleSubloteScreen(estado, onBack, onVerGastos, onVender, onAjustar, onVerMovimientos)
 }
 
 @Composable
@@ -106,6 +108,7 @@ fun DetalleSubloteScreen(
     onVerGastos: () -> Unit,
     onVender: () -> Unit,
     onAjustar: () -> Unit = {},
+    onVerMovimientos: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize().background(SurfaceScreen).safeDrawingPadding()) {
@@ -121,7 +124,7 @@ fun DetalleSubloteScreen(
                     modifier = Modifier.testTag("detalle_sublote_no_encontrado"),
                 )
             }
-            else -> Contenido(estado.detalle, onVerGastos, onVender, onAjustar, Modifier.weight(1f))
+            else -> Contenido(estado.detalle, onVerGastos, onVender, onAjustar, onVerMovimientos, Modifier.weight(1f))
         }
     }
 }
@@ -132,6 +135,7 @@ private fun Contenido(
     onVerGastos: () -> Unit,
     onVender: () -> Unit,
     onAjustar: () -> Unit,
+    onVerMovimientos: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -145,6 +149,7 @@ private fun Contenido(
             Resumen(d)
             InformacionBasica(d)
             DatosDeCalidad(d)
+            TarjetaMovimientos(onVerMovimientos)
         }
         // Pie de acciones del Figma: "Vender sublote" y debajo "Ver gastos". "Ajustar peso" abre "Ajustar sublote" (humedad y peso).
         Surface(color = SurfaceCard) {
@@ -179,6 +184,22 @@ private fun Contenido(
                     ) { Text("Ver gastos", style = AppTypography.buttonLink.copy(color = PrimaryDark)) }
                 }
             }
+        }
+    }
+}
+
+// Entrada a "Movimientos del sublote" (RF-G-26): compra de origen, ventas, secados y ajustes de peso.
+@Composable
+private fun TarjetaMovimientos(onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth().clickable(onClick = onClick).testTag("detalle_sublote_movimientos")) {
+        Tarjeta {
+            EncabezadoSeccion(
+                icono = AppIcons.Calendar,
+                fondo = SurfaceSelected,
+                tinte = Primary,
+                titulo = "Movimientos del sublote",
+                subtitulo = "Compra, ventas, secados y ajustes",
+            )
         }
     }
 }

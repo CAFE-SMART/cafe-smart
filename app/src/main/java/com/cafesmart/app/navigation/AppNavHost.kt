@@ -106,10 +106,12 @@ import com.cafesmart.app.ui.screens.sale.SaleStep3Flow
 import com.cafesmart.app.ui.screens.sale.SaleSuccessFlow
 import com.cafesmart.app.data.model.TipoCafe
 import com.cafesmart.app.data.inventario.AjusteSubloteRepository
+import com.cafesmart.app.data.inventario.MovimientosSubloteRepository
 import com.cafesmart.app.ui.inventory.AjusteSubloteRoute
 import com.cafesmart.app.ui.inventory.CalidadesTipoScreen
 import com.cafesmart.app.ui.inventory.DetalleSubloteRoute
 import com.cafesmart.app.ui.inventory.InventoryScreen
+import com.cafesmart.app.ui.inventory.MovimientosSubloteRoute
 import com.cafesmart.app.ui.inventory.SublotesGrupoScreen
 import com.cafesmart.app.ui.settings.NegocioInfoScreen
 import com.cafesmart.app.ui.settings.SettingsScreen
@@ -223,6 +225,7 @@ fun AppNavHost(
     val ventas = remember { VentaRepository.de(context) }
     val inventario = remember { InventoryRepository.de(context) }
     val ajustesSublote = remember { AjusteSubloteRepository.de(context) }
+    val movimientosSublote = remember { MovimientosSubloteRepository.de(context) }
     // Secado: por ahora el repositorio de ejemplo (en memoria); se cambia por Room cuando exista.
     val secadoRepositorio = remember { SecadoRepository.de(context) }
     val scope = rememberCoroutineScope()
@@ -576,6 +579,7 @@ fun AppNavHost(
                 onBack = { navController.popBackStack() },
                 onVerGastos = { navController.navigateTo(Routes.inventoryBatchExpenses(batchId)) },
                 onAjustar = { navController.navigateTo(Routes.inventoryAdjust(batchId)) },
+                onVerMovimientos = { navController.navigateTo(Routes.inventoryMovements(batchId)) },
                 onVender = {
                     batchId.toLongOrNull()?.let { navController.navigateTo(Routes.saleStep1DesdeSublote(it)) }
                 },
@@ -588,6 +592,16 @@ fun AppNavHost(
             AjusteSubloteRoute(
                 inventario = inventario,
                 ajustes = ajustesSublote,
+                batchId = entry.arguments?.getString(Routes.ARG_BATCH_ID).orEmpty(),
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable(
+            route = Routes.INVENTORY_MOVEMENTS,
+            arguments = listOf(navArgument(Routes.ARG_BATCH_ID) { type = NavType.StringType })
+        ) { entry ->
+            MovimientosSubloteRoute(
+                movimientos = movimientosSublote,
                 batchId = entry.arguments?.getString(Routes.ARG_BATCH_ID).orEmpty(),
                 onBack = { navController.popBackStack() },
             )
