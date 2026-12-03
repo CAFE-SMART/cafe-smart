@@ -411,7 +411,7 @@ private val IconoDetFrasco by lazy {
     )
 }
 // Balanza (el ícono de Ajustar peso en el Figma) para las filas de peso.
-private val IconoDetPeso by lazy {
+internal val IconoDetPeso by lazy {
     icono(
         "Balanza",
         "m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z",

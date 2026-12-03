@@ -9,7 +9,7 @@ import com.cafesmart.app.data.model.EstadoSecado
 import com.cafesmart.app.data.model.Fecha
 import com.cafesmart.app.data.model.MovimientoSublote
 import com.cafesmart.app.data.model.SubloteConLote
-import com.cafesmart.app.data.model.TipoMovimiento
+import com.cafesmart.app.data.model.TipoMovimientoSublote
 import com.cafesmart.app.viewmodel.inventory.redondearKg
 import com.cafesmart.app.viewmodel.purchase.fechaAMilis
 import com.cafesmart.app.viewmodel.purchase.milisAFecha
@@ -58,7 +58,7 @@ fun armarMovimientos(
 ): List<MovimientoSublote> {
     val s = item.sublote
     val origen = MovimientoSublote(
-        tipo = if (s.secadoId != null) TipoMovimiento.SECADO else TipoMovimiento.COMPRA,
+        tipo = if (s.secadoId != null) TipoMovimientoSublote.SECADO else TipoMovimientoSublote.COMPRA,
         fecha = s.fechaIngreso,
         instanteMillis = fechaAMilis(s.fechaIngreso),
         kg = s.pesoInicialKg,
@@ -68,7 +68,7 @@ fun armarMovimientos(
     )
     val deVentas = ventas.map {
         MovimientoSublote(
-            tipo = TipoMovimiento.VENTA, fecha = milisAFecha(it.fecha), instanteMillis = it.fecha,
+            tipo = TipoMovimientoSublote.VENTA, fecha = milisAFecha(it.fecha), instanteMillis = it.fecha,
             kg = it.pesoKg, tercero = it.cliente, precioKg = it.precioKg,
         )
     }
@@ -76,7 +76,7 @@ fun armarMovimientos(
         .filter { it.estado != EstadoSecado.CANCELADO.name }
         .map {
             MovimientoSublote(
-                tipo = TipoMovimiento.SECADO, fecha = milisAFecha(it.fecha), instanteMillis = it.fecha,
+                tipo = TipoMovimientoSublote.SECADO, fecha = milisAFecha(it.fecha), instanteMillis = it.fecha,
                 kg = it.pesoEnviadoKg, enCurso = it.estado == EstadoSecado.EN_CURSO.name,
             )
         }
@@ -84,13 +84,15 @@ fun armarMovimientos(
         .filter { it.mermaKg > 0.0 }
         .map {
             MovimientoSublote(
-                tipo = TipoMovimiento.AJUSTE_PESO, fecha = milisLocalAFecha(it.fechaMillis, zona),
-                instanteMillis = it.fechaMillis, kg = it.mermaKg, nota = it.motivo,
+                tipo = TipoMovimientoSublote.AJUSTE_PESO, fecha = milisLocalAFecha(it.fechaMillis, zona),
+                instanteMillis = it.fechaMillis, kg = it.mermaKg,
+                // Un motivo sin letras ni números (".", "-") no dice nada: no se muestra.
+                nota = it.motivo?.trim()?.takeIf { motivo -> motivo.any(Char::isLetterOrDigit) },
             )
         }
     val deGastos = gastos.map {
         MovimientoSublote(
-            tipo = TipoMovimiento.GASTO, fecha = it.gasto.fecha, instanteMillis = fechaAMilis(it.gasto.fecha),
+            tipo = TipoMovimientoSublote.GASTO, fecha = it.gasto.fecha, instanteMillis = fechaAMilis(it.gasto.fecha),
             montoPesos = it.montoAsignado, nota = it.gasto.tipo.etiqueta,
         )
     }

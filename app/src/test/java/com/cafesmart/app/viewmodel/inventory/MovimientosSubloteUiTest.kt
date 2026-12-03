@@ -80,6 +80,13 @@ class MovimientosSubloteUiTest {
         assertTrue(c.entra)
     }
 
+    @Test fun unAjusteSinMotivoNoDejaUnPuntoSuelto() {
+        val sinMotivo = merma.copy(motivo = ".")
+        val fila = armarUiMovimientos(trazabilidad(ajustes = listOf(sinMotivo), disponible = 118.0), hoy)
+            .grupos.first { g -> g.filas.any { it.titulo == "Ajuste de peso" } }.filas.first()
+        assertEquals("Se perdieron 5 kg", fila.subtitulo)
+    }
+
     @Test fun unaVentaSinClienteDiceSinRegistrar() {
         val sin = venta.copy(cliente = null)
         val fila = armarUiMovimientos(trazabilidad(listOf(sin), disponible = 80.0), hoy).grupos[0].filas.single()

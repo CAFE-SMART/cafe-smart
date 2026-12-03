@@ -3,6 +3,7 @@ package com.cafesmart.app.ui.inventory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -11,10 +12,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,15 +32,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cafesmart.app.data.inventario.MovimientosSubloteRepository
-import com.cafesmart.app.data.model.TipoMovimiento
+import com.cafesmart.app.data.model.TipoMovimientoSublote
 import com.cafesmart.app.ui.components.AppIcons
 import com.cafesmart.app.ui.components.EncabezadoPantalla
 import com.cafesmart.app.ui.finance.IconoDinero
+import com.cafesmart.app.ui.finance.IconoRecibo
 import com.cafesmart.app.ui.theme.AppShapes
 import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.BorderSelectedSoft
 import com.cafesmart.app.ui.theme.DividerOnBlue
 import com.cafesmart.app.ui.theme.ErrorText
+import com.cafesmart.app.ui.theme.Primary
+import com.cafesmart.app.ui.theme.PrimaryDark
 import com.cafesmart.app.ui.theme.Spacing
 import com.cafesmart.app.ui.theme.SuccessText
 import com.cafesmart.app.ui.theme.SurfaceScreen
@@ -131,11 +138,11 @@ private fun Resumen(r: ResumenMovimientosUi) {
     Surface(shape = AppShapes.large, color = SurfaceSelected, border = BorderStroke(1.dp, BorderSelectedSoft)) {
         Column(Modifier.fillMaxWidth().padding(Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-                Metrica("Entró", r.entro, "al comprarlo", Modifier.weight(1f))
+                MetricaCentrada("Entró", r.entro, "al comprarlo", Modifier.weight(1f))
                 DivisorVertical()
-                Metrica("Salió", r.salio, "venta, secado y merma", Modifier.weight(1f))
+                MetricaCentrada("Salió", r.salio, "venta, secado y merma", Modifier.weight(1f))
                 DivisorVertical()
-                Metrica("Queda", r.queda, "en bodega", Modifier.weight(1f))
+                MetricaCentrada("Queda", r.queda, "en bodega", Modifier.weight(1f))
             }
             if (!r.cuadra) {
                 HorizontalDivider(color = DividerOnBlue)
@@ -149,6 +156,21 @@ private fun Resumen(r: ResumenMovimientosUi) {
     }
 }
 
+// Como el Figma: título, valor y nota centrados en su tercio. Todas arriba para que, si una nota ocupa dos
+// líneas, los números sigan alineados entre sí y el divisor ocupe todo el alto.
+@Composable
+private fun MetricaCentrada(titulo: String, valor: String, nota: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier.padding(horizontal = Spacing.s4),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(titulo, style = AppTypography.caption, textAlign = TextAlign.Center)
+        Text(valor, style = AppTypography.valueStrongBold, color = PrimaryDark, textAlign = TextAlign.Center)
+        Text(nota, style = AppTypography.helper, textAlign = TextAlign.Center)
+    }
+}
+
 @Composable
 private fun Fila(f: FilaMovimientoUi) {
     Tarjeta {
@@ -157,25 +179,35 @@ private fun Fila(f: FilaMovimientoUi) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
         ) {
-            IconoCircular(icono(f.tipo))
+            IconoFila(icono(f.tipo))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(f.titulo, style = AppTypography.titleCard)
                 Text(f.subtitulo, style = AppTypography.helper)
             }
             Text(
                 f.valor,
-                style = AppTypography.valueStrongBold.let { if (f.tipo == TipoMovimiento.VENTA) it.copy(color = SuccessText) else it },
+                style = AppTypography.valueStrongBold.let { if (f.tipo == TipoMovimientoSublote.VENTA) it.copy(color = SuccessText) else it },
                 textAlign = TextAlign.End,
             )
         }
     }
 }
 
-// Íconos que ya existen en AppIcons. Si el Figma pide otros, solo se cambia esta función.
-private fun icono(tipo: TipoMovimiento): ImageVector = when (tipo) {
-    TipoMovimiento.COMPRA -> AppIcons.Package
-    TipoMovimiento.VENTA -> IconoDinero
-    TipoMovimiento.SECADO -> AppIcons.Sun
-    TipoMovimiento.AJUSTE_PESO -> AppIcons.Pencil
-    TipoMovimiento.GASTO -> AppIcons.ShoppingCart
+// Cuadro redondeado azul claro con el ícono en azul, como el Figma (igual que EncabezadoSeccion).
+@Composable
+private fun IconoFila(icono: ImageVector) {
+    Box(Modifier.size(36.dp).background(SurfaceSelected, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+        Icon(icono, contentDescription = null, tint = Primary, modifier = Modifier.size(20.dp))
+    }
+}
+
+// Íconos que ya usa el resto de la app (compra y venta, igual que el Historial financiero; gasto, el recibo;
+// ajuste, la balanza de "Ajustar peso"). El Figma no define el de secado: se usa el sol de AppIcons.
+// Si el equipo decide otro, solo se cambia esta función.
+private fun icono(tipo: TipoMovimientoSublote): ImageVector = when (tipo) {
+    TipoMovimientoSublote.COMPRA -> AppIcons.Package
+    TipoMovimientoSublote.VENTA -> IconoDinero
+    TipoMovimientoSublote.SECADO -> AppIcons.Sun
+    TipoMovimientoSublote.AJUSTE_PESO -> IconoDetPeso // la balanza del Figma
+    TipoMovimientoSublote.GASTO -> IconoRecibo         // el mismo del Resumen y el Historial financiero
 }

@@ -14,7 +14,7 @@ import com.cafesmart.app.data.model.Sublote
 import com.cafesmart.app.data.model.SubloteConLote
 import com.cafesmart.app.data.model.TipoCafe
 import com.cafesmart.app.data.model.TipoGasto
-import com.cafesmart.app.data.model.TipoMovimiento
+import com.cafesmart.app.data.model.TipoMovimientoSublote
 import com.cafesmart.app.viewmodel.purchase.fechaAMilis
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -64,7 +64,7 @@ class TrazabilidadSubloteTest {
             ajustes = listOf(ajuste(dia(2) + 3_600_000, 5.0, 4.0)),
         )
         assertEquals(
-            listOf(TipoMovimiento.SECADO, TipoMovimiento.VENTA, TipoMovimiento.AJUSTE_PESO, TipoMovimiento.COMPRA),
+            listOf(TipoMovimientoSublote.SECADO, TipoMovimientoSublote.VENTA, TipoMovimientoSublote.AJUSTE_PESO, TipoMovimientoSublote.COMPRA),
             r.map { it.tipo },
         )
     }
@@ -79,51 +79,56 @@ class TrazabilidadSubloteTest {
 
     @Test fun unSubloteDeSecadoTieneComoOrigenElSecadoSinProductor() {
         val origen = armar(item(secadoId = 9)).single()
-        assertEquals(TipoMovimiento.SECADO, origen.tipo)
+        assertEquals(TipoMovimientoSublote.SECADO, origen.tipo)
         assertTrue(origen.esOrigen)
         assertEquals(null, origen.tercero)
     }
 
     @Test fun conElMismoDiaElOrigenQuedaAlFinal() {
         val r = armar(ventas = listOf(venta(1, 10.0)))
-        assertEquals(listOf(TipoMovimiento.VENTA, TipoMovimiento.COMPRA), r.map { it.tipo })
+        assertEquals(listOf(TipoMovimientoSublote.VENTA, TipoMovimientoSublote.COMPRA), r.map { it.tipo })
     }
 
     @Test fun unSecadoCanceladoNoAparecePeroUnoEnCursoSi() {
         val r = armar(secados = listOf(secado(3, 20.0, "CANCELADO"), secado(4, 10.0, "EN_CURSO")))
-        val secados = r.filter { it.tipo == TipoMovimiento.SECADO }
+        val secados = r.filter { it.tipo == TipoMovimientoSublote.SECADO }
         assertEquals(1, secados.size)
         assertTrue(secados.single().enCurso)
     }
 
     @Test fun unAjusteDeSoloHumedadNoEsUnMovimientoDePeso() {
         val r = armar(ajustes = listOf(ajuste(dia(2), 100.0, 100.0, humedad = 12.0)))
-        assertEquals(listOf(TipoMovimiento.COMPRA), r.map { it.tipo })
+        assertEquals(listOf(TipoMovimientoSublote.COMPRA), r.map { it.tipo })
     }
 
     @Test fun unAjusteMuestraLaMermaYSuMotivo() {
         val r = armar(ajustes = listOf(ajuste(dia(2), 100.0, 95.0).copy(motivo = "al secar")))
-        val a = r.first { it.tipo == TipoMovimiento.AJUSTE_PESO }
+        val a = r.first { it.tipo == TipoMovimientoSublote.AJUSTE_PESO }
         assertEquals(5.0, a.kg, 0.0001)
         assertEquals("al secar", a.nota)
+    }
+
+    @Test fun unMotivoSinLetrasNiNumerosNoSeMuestra() {
+        val r = armar(ajustes = listOf(ajuste(dia(2), 100.0, 98.0).copy(motivo = " . ")))
+        assertEquals(null, r.first { it.tipo == TipoMovimientoSublote.AJUSTE_PESO }.nota)
     }
 
     @Test fun elAjusteSeAgrupaEnElDiaLocalDelCelular() {
         // 00:30 UTC del 3 de junio = 19:30 del 2 de junio en Colombia.
         val instante = dia(3) + 30 * 60_000L
         val local = armarMovimientos(item(), null, emptyList(), emptyList(), listOf(ajuste(instante, 10.0, 9.0)), emptyList(), colombia)
-        assertEquals(Fecha(2, 6, 2026), local.first { it.tipo == TipoMovimiento.AJUSTE_PESO }.fecha)
+        assertEquals(Fecha(2, 6, 2026), local.first { it.tipo == TipoMovimientoSublote.AJUSTE_PESO }.fecha)
         val enUtc = armar(ajustes = listOf(ajuste(instante, 10.0, 9.0)))
-        assertEquals(Fecha(3, 6, 2026), enUtc.first { it.tipo == TipoMovimiento.AJUSTE_PESO }.fecha)
+        assertEquals(Fecha(3, 6, 2026), enUtc.first { it.tipo == TipoMovimientoSublote.AJUSTE_PESO }.fecha)
     }
 
     @Test fun ventaSinClienteQuedaSinTercero() {
-        val v = armar(ventas = listOf(venta(3, 10.0, cliente = null))).first { it.tipo == TipoMovimiento.VENTA }
+        val v = armar(ventas = listOf(venta(3, 10.0, cliente = null))).first { it.tipo == TipoMovimientoSublote.VENTA }
         assertEquals(null, v.tercero)
     }
 
     @Test fun losGastosEntranConSuMontoYNoMuevenPeso() {
-        val g = armar(gastos = listOf(gasto(2))).first { it.tipo == TipoMovimiento.GASTO }
+        val g = armar(gastos = listOf(gasto(2))).first { it.tipo == TipoMovimientoSublote.GASTO }
         assertEquals(45_000L, g.montoPesos)
         assertEquals("Transporte", g.nota)
         assertFalse(g.muevePeso)
@@ -131,7 +136,7 @@ class TrazabilidadSubloteTest {
 
     @Test fun ignoraMovimientosDePesoConKgCeroONegativo() {
         val r = armar(ventas = listOf(venta(3, 0.0)), secados = listOf(secado(4, -1.0)))
-        assertEquals(listOf(TipoMovimiento.COMPRA), r.map { it.tipo })
+        assertEquals(listOf(TipoMovimientoSublote.COMPRA), r.map { it.tipo })
     }
 
     @Test fun agrupaPorDiaConservandoElOrden() {

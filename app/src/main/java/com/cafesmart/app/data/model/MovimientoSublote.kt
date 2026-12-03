@@ -9,10 +9,10 @@ package com.cafesmart.app.data.model
 //   secado, gasto) valen la medianoche UTC; el ajuste de peso guarda el instante real.
 // - tercero: productor (compra) o cliente (venta); null = "Sin registrar".
 // - nota: motivo del ajuste o tipo del gasto (Transporte, Cargue...).
-enum class TipoMovimiento { COMPRA, VENTA, SECADO, AJUSTE_PESO, GASTO }
+enum class TipoMovimientoSublote { COMPRA, VENTA, SECADO, AJUSTE_PESO, GASTO }
 
 data class MovimientoSublote(
-    val tipo: TipoMovimiento,
+    val tipo: TipoMovimientoSublote,
     val fecha: Fecha,
     val instanteMillis: Long,
     val kg: Double = 0.0,
@@ -26,5 +26,5 @@ data class MovimientoSublote(
     /** true = el café entró al sublote (su origen). */
     val entra: Boolean get() = esOrigen
     /** Los gastos no mueven kg: no cuentan en el resumen ni en la regla de RF-G-26. */
-    val muevePeso: Boolean get() = tipo != TipoMovimiento.GASTO
+    val muevePeso: Boolean get() = tipo != TipoMovimientoSublote.GASTO
 }

@@ -9,7 +9,7 @@ import com.cafesmart.app.data.inventario.resumenMovimientos
 import com.cafesmart.app.data.model.Calidad
 import com.cafesmart.app.data.model.Fecha
 import com.cafesmart.app.data.model.MovimientoSublote
-import com.cafesmart.app.data.model.TipoMovimiento
+import com.cafesmart.app.data.model.TipoMovimientoSublote
 import com.cafesmart.app.viewmodel.purchase.fechaAMilis
 import com.cafesmart.app.viewmodel.purchase.fechaDeHoy
 import com.cafesmart.app.viewmodel.purchase.formatoDinero
@@ -49,7 +49,7 @@ data class ResumenMovimientosUi(
 data class GrupoMovimientosUi(val etiqueta: String, val filas: List<FilaMovimientoUi>)
 
 data class FilaMovimientoUi(
-    val tipo: TipoMovimiento,
+    val tipo: TipoMovimientoSublote,
     val titulo: String,     // "Venta · Exportadora del Sur S.A."
     val subtitulo: String,  // "Salieron 40 kg"
     val valor: String,      // "− 40 kg"
@@ -70,23 +70,23 @@ internal fun filaMovimiento(m: MovimientoSublote): FilaMovimientoUi {
     val sinRegistrar = "Sin registrar"
     val kg = formatoKg(m.kg)
     val (titulo, subtitulo, valor) = when {
-        m.tipo == TipoMovimiento.COMPRA ->
+        m.tipo == TipoMovimientoSublote.COMPRA ->
             Triple(
                 "Compra · ${m.tercero ?: sinRegistrar}",
                 "Entraron $kg" + (m.precioKg?.let { " a ${formatoDinero(it.toDouble())} por kg" } ?: ""),
                 "+ $kg",
             )
-        m.tipo == TipoMovimiento.SECADO && m.esOrigen ->
+        m.tipo == TipoMovimientoSublote.SECADO && m.esOrigen ->
             Triple("Secado · Café seco", "Nació de un secado: entraron $kg", "+ $kg")
-        m.tipo == TipoMovimiento.VENTA ->
+        m.tipo == TipoMovimientoSublote.VENTA ->
             Triple(
                 "Venta · ${m.tercero ?: sinRegistrar}",
                 "Salieron $kg" + (m.precioKg?.let { " a ${formatoDinero(it.toDouble())} por kg" } ?: ""),
                 "− $kg",
             )
-        m.tipo == TipoMovimiento.SECADO ->
+        m.tipo == TipoMovimientoSublote.SECADO ->
             Triple("Secado", "Se enviaron $kg a secar" + if (m.enCurso) " · en curso" else "", "− $kg")
-        m.tipo == TipoMovimiento.AJUSTE_PESO ->
+        m.tipo == TipoMovimientoSublote.AJUSTE_PESO ->
             Triple("Ajuste de peso", "Se perdieron $kg" + (m.nota?.let { " · $it" } ?: ""), "− $kg")
         else ->
             Triple(
