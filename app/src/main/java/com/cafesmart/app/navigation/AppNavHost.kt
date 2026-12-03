@@ -45,6 +45,8 @@ import androidx.lifecycle.createSavedStateHandle
 import com.cafesmart.app.data.session.DestinoInicial
 import com.cafesmart.app.data.session.PreferenciaNotificacionesLocal
 import com.cafesmart.app.data.recordatorios.gestorRecordatorios
+import com.cafesmart.app.data.recordatorios.subloteDelAviso
+import androidx.navigation.compose.currentBackStackEntryAsState
 import com.cafesmart.app.ui.components.rememberPedirPermisoNotificaciones
 import com.cafesmart.app.data.session.PreferenciaSesionLocal
 import com.cafesmart.app.data.secado.SecadoRepository
@@ -274,6 +276,19 @@ fun AppNavHost(
                 is AuthEvent.RegistrationFailed ->
                     dialogs.authError = authErrorDialogData(evento.error, AuthOrigin.REGISTRO)
             }
+        }
+    }
+
+    // Aviso de humedad tocado: abre ese sublote desde Inicio o Inventario. En otra pantalla espera, para no
+    // sacar a la persona de un registro a medias ni saltarse el inicio de sesión.
+    val subloteAvisado by subloteDelAviso.collectAsState()
+    val entradaActual by navController.currentBackStackEntryAsState()
+    androidx.compose.runtime.LaunchedEffect(subloteAvisado, entradaActual) {
+        val id = subloteAvisado ?: return@LaunchedEffect
+        val ruta = entradaActual?.destination?.route ?: return@LaunchedEffect
+        if (ruta == Routes.HOME || ruta.startsWith("inventory")) {
+            subloteDelAviso.value = null
+            navController.navigate(Routes.inventoryDetail(id.toString()))
         }
     }
 

@@ -19,9 +19,19 @@ import com.cafesmart.app.viewmodel.recordatorios.AlmacenRecordatorios
 import com.cafesmart.app.viewmodel.recordatorios.GestorRecordatorios
 import com.cafesmart.app.viewmodel.recordatorios.RecordatorioHumedad
 import com.cafesmart.app.viewmodel.recordatorios.TITULO_RECORDATORIO
+import kotlinx.coroutines.flow.MutableStateFlow
 
 private const val CANAL = "recordatorio_humedad"
 private const val ETIQUETA = "humedad"
+private const val EXTRA_SUBLOTE = "sublote_del_aviso"
+
+/** Sublote que pidió abrir el aviso tocado; la navegación lo consume cuando la persona ya está dentro. */
+val subloteDelAviso = MutableStateFlow<Long?>(null)
+
+fun leerSubloteDelAviso(intent: Intent) {
+    val id = intent.getLongExtra(EXTRA_SUBLOTE, -1L)
+    if (id > 0) subloteDelAviso.value = id
+}
 
 /** El gestor real: SharedPreferences, AlarmManager y el interruptor de Ajustes. */
 fun gestorRecordatorios(context: Context): GestorRecordatorios {
@@ -82,7 +92,7 @@ private class AlarmasAndroid(private val context: Context) : AlarmasRecordatorio
 
 /** Muestra el aviso. Si el sistema tiene bloqueadas las notificaciones de la app, no hace nada. */
 @SuppressLint("MissingPermission")
-internal fun mostrarAvisoHumedad(context: Context, subloteId: Long, texto: String) {
+internal fun mostrarAvisoHumedad(context: Context, subloteId: Long, sublote: String, humedad: String) {
     val avisos = NotificationManagerCompat.from(context)
     if (!avisos.areNotificationsEnabled()) return
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -91,16 +101,20 @@ internal fun mostrarAvisoHumedad(context: Context, subloteId: Long, texto: Strin
     }
     val abrirApp = PendingIntent.getActivity(
         context,
-        0,
-        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        subloteId.toInt(),
+        Intent(context, MainActivity::class.java)
+            .putExtra(EXTRA_SUBLOTE, subloteId)
+            .addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+            ),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
     val aviso = NotificationCompat.Builder(context, CANAL)
         .setSmallIcon(R.drawable.ic_notificacion_humedad)
         .setColor(0xFF1C4ED8.toInt()) // Primary de la paleta
         .setContentTitle(TITULO_RECORDATORIO)
-        .setContentText(texto)
-        .setStyle(NotificationCompat.BigTextStyle().bigText(texto))
+        .setContentText(sublote)
+        .setStyle(NotificationCompat.BigTextStyle().bigText("$sublote\n$humedad"))
         .setContentIntent(abrirApp)
         .setAutoCancel(true)
         .build()

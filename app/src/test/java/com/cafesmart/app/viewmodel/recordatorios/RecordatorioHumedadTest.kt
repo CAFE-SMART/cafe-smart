@@ -1,5 +1,6 @@
 package com.cafesmart.app.viewmodel.recordatorios
 
+import java.util.Calendar
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -108,8 +109,32 @@ class RecordatorioHumedadTest {
 
     @Test
     fun elTextoUsaLaHumedadRealOAvisaQueNoHay() {
-        assertEquals("Sublote #7 · última humedad registrada: 12,5 %", textoRecordatorio(7, 12.5))
-        assertEquals("Sublote #7 · última humedad registrada: 12 %", textoRecordatorio(7, 12.0))
-        assertEquals("Sublote #7 · todavía sin humedad registrada", textoRecordatorio(7, null))
+        assertEquals("Última humedad: 12,5 %", textoHumedadAviso(12.5))
+        assertEquals("Última humedad: 12 %", textoHumedadAviso(12.0))
+        assertEquals("Sin humedad registrada", textoHumedadAviso(null))
+    }
+
+    @Test
+    fun elSubloteSeIdentificaConTipoYCalidad() {
+        assertEquals("Sublote #2 · Verde, calidad regular", textoSublote(2, "Verde", "Regular"))
+        assertEquals("Sublote #2", textoSublote(2, null, null))
+    }
+
+    private fun momento(dia: Int, hora: Int) = Calendar.getInstance().apply {
+        clear()
+        set(2026, Calendar.DECEMBER, dia, hora, 0)
+    }.timeInMillis
+
+    @Test
+    fun losAtajosAvisanALasOcho() {
+        assertEquals(momento(4, 8), momentoAtajo(momento(3, 16), 1))
+        assertEquals(momento(10, 8), momentoAtajo(momento(3, 6), 7))
+    }
+
+    @Test
+    fun reconoceHoyYManana() {
+        assertEquals("Hoy", diaCercano(momento(3, 8), momento(3, 23)))
+        assertEquals("Mañana", diaCercano(momento(3, 23), momento(4, 1)))
+        assertNull(diaCercano(momento(3, 8), momento(5, 8)))
     }
 }

@@ -5,7 +5,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.cafesmart.app.data.local.AppDatabase
-import com.cafesmart.app.viewmodel.recordatorios.textoRecordatorio
+import com.cafesmart.app.data.model.Calidad
+import com.cafesmart.app.data.model.TipoCafe
+import com.cafesmart.app.viewmodel.recordatorios.textoHumedadAviso
+import com.cafesmart.app.viewmodel.recordatorios.textoSublote
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -18,12 +21,16 @@ class RecordatorioHumedadReceiver : BroadcastReceiver() {
         val resultado = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val sublote = AppDatabase.obtener(app).subloteDao().buscarPorId(id)
+                val base = AppDatabase.obtener(app)
+                val sublote = base.subloteDao().buscarPorId(id)
+                val lote = sublote?.let { base.loteDao().buscarPorId(it.loteId) }
                 // Se consume después de leer: si apagaron el interruptor entretanto, no sale nada.
                 val mostrar = gestorRecordatorios(app).consumir(id)
                 // Un sublote que ya no existe o sin café no necesita revisión.
                 if (mostrar && sublote != null && sublote.pesoDisponibleKg > 0.0005) {
-                    mostrarAvisoHumedad(app, id, textoRecordatorio(id, sublote.humedadPorcentaje))
+                    val tipo = TipoCafe.entries.firstOrNull { it.name == lote?.tipoCafe }?.etiqueta
+                    val calidad = Calidad.entries.firstOrNull { it.name == lote?.calidad }?.etiqueta
+                    mostrarAvisoHumedad(app, id, textoSublote(id, tipo, calidad), textoHumedadAviso(sublote.humedadPorcentaje))
                 }
             } finally {
                 resultado.finish()

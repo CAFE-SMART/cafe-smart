@@ -1,5 +1,7 @@
 package com.cafesmart.app.viewmodel.recordatorios
 
+import java.util.Calendar
+
 // Reglas del recordatorio de humedad, sin Android para probarlas sin emulador.
 // Es solo informativo: no cambia el sublote ni decide nada por la persona.
 
@@ -9,11 +11,43 @@ data class RecordatorioHumedad(val subloteId: Long, val momento: Long)
 const val TITULO_RECORDATORIO = "Revisa la humedad"
 const val ERROR_MOMENTO_PASADO = "Elige una fecha y hora que todavía no hayan pasado."
 
-/** "Sublote #12 · última humedad registrada: 12,5 %". Sin medición lo dice, no inventa un valor. */
-fun textoRecordatorio(subloteId: Long, humedad: Double?): String {
-    if (humedad == null) return "Sublote #$subloteId · todavía sin humedad registrada"
+/** "Sublote #12 · Verde, calidad regular". Sin los datos del lote queda solo el número. */
+fun textoSublote(subloteId: Long, tipo: String?, calidad: String?): String =
+    if (tipo == null || calidad == null) "Sublote #$subloteId"
+    else "Sublote #$subloteId · $tipo, calidad ${calidad.lowercase()}"
+
+/** Segunda línea del aviso. Sin medición lo dice, no inventa un valor. */
+fun textoHumedadAviso(humedad: Double?): String {
+    if (humedad == null) return "Sin humedad registrada"
     val numero = if (humedad % 1.0 == 0.0) humedad.toLong().toString() else humedad.toString().replace('.', ',')
-    return "Sublote #$subloteId · última humedad registrada: $numero %"
+    return "Última humedad: $numero %"
+}
+
+/** Plazos de los atajos, en días, y la hora a la que avisan. */
+val DIAS_ATAJO = listOf(1, 3, 7)
+const val HORA_ATAJO = 8
+
+fun momentoAtajo(ahora: Long, dias: Int): Long = Calendar.getInstance().apply {
+    timeInMillis = ahora
+    add(Calendar.DAY_OF_MONTH, dias)
+    set(Calendar.HOUR_OF_DAY, HORA_ATAJO)
+    set(Calendar.MINUTE, 0)
+    set(Calendar.SECOND, 0)
+    set(Calendar.MILLISECOND, 0)
+}.timeInMillis
+
+/** Lo que muestran los selectores al abrirse: una hora adelante, para no caer en el pasado. */
+fun momentoSugerido(ahora: Long): Long = ahora + 60 * 60 * 1000L
+
+/** "Hoy" o "Mañana"; null para cualquier otro día (la pantalla muestra la fecha). */
+fun diaCercano(ahora: Long, momento: Long): String? {
+    val dia = Calendar.getInstance().apply { timeInMillis = momento }
+    val referencia = Calendar.getInstance().apply { timeInMillis = ahora }
+    fun mismoDia() = dia.get(Calendar.YEAR) == referencia.get(Calendar.YEAR) &&
+        dia.get(Calendar.DAY_OF_YEAR) == referencia.get(Calendar.DAY_OF_YEAR)
+    if (mismoDia()) return "Hoy"
+    referencia.add(Calendar.DAY_OF_MONTH, 1)
+    return if (mismoDia()) "Mañana" else null
 }
 
 /** Dónde se guardan los pendientes (sobreviven a cerrar la app y a reiniciar el teléfono). */
