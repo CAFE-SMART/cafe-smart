@@ -44,6 +44,8 @@ import com.cafesmart.app.data.borradores.claveBorrador
 import androidx.lifecycle.createSavedStateHandle
 import com.cafesmart.app.data.session.DestinoInicial
 import com.cafesmart.app.data.session.PreferenciaNotificacionesLocal
+import com.cafesmart.app.data.recordatorios.gestorRecordatorios
+import com.cafesmart.app.ui.components.rememberPedirPermisoNotificaciones
 import com.cafesmart.app.data.session.PreferenciaSesionLocal
 import com.cafesmart.app.data.secado.SecadoRepository
 import com.cafesmart.app.data.session.decidirInicio
@@ -855,8 +857,14 @@ fun AppNavHost(
 
         // ── Ajustes ─────────────────────────────────────────
         composable(Routes.SETTINGS) { entrada ->
+            val pedirPermisoNotificaciones = rememberPedirPermisoNotificaciones()
             val settingsViewModel: SettingsViewModel = viewModel {
-                SettingsViewModel(FirebaseSessionGateway, negocios, PreferenciaNotificacionesLocal(context))
+                SettingsViewModel(
+                    FirebaseSessionGateway,
+                    negocios,
+                    PreferenciaNotificacionesLocal(context),
+                    gestorRecordatorios(context)::alCambiarInterruptor,
+                )
             }
             val settingsState by settingsViewModel.uiState.collectAsState()
             // Avisos que dejan otras pantallas al volver a Ajustes (por ejemplo "Información de empresa"):
@@ -886,7 +894,11 @@ fun AppNavHost(
                 pestana = settingsState.pestana,
                 onPestana = settingsViewModel::seleccionarPestana,
                 notificaciones = settingsState.notificaciones,
-                onNotificaciones = settingsViewModel::cambiarNotificaciones,
+                onNotificaciones = { activas ->
+                    settingsViewModel.cambiarNotificaciones(activas)
+                    // Al encender se pide el permiso; si se niega, el detalle del sublote explica cómo darlo.
+                    if (activas) pedirPermisoNotificaciones {}
+                },
                 edicion = settingsState.edicion,
                 onEditarPerfil = settingsViewModel::abrirEditarPerfil,
                 onNombreChange = settingsViewModel::cambiarNombre,
