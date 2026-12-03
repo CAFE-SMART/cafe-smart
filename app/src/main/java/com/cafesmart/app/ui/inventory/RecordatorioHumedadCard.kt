@@ -53,69 +53,128 @@ import com.cafesmart.app.ui.theme.SurfaceCard
 import com.cafesmart.app.ui.theme.SurfaceSoft
 import com.cafesmart.app.ui.theme.TextSecondary
 import com.cafesmart.app.viewmodel.recordatorios.DIAS_ATAJO
-import com.cafesmart.app.viewmodel.recordatorios.HORA_ATAJO
 import com.cafesmart.app.viewmodel.recordatorios.diaCercano
 import com.cafesmart.app.viewmodel.recordatorios.momentoAtajo
 import com.cafesmart.app.viewmodel.recordatorios.momentoSugerido
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import com.cafesmart.app.ui.components.ContinueButton
+import com.cafesmart.app.ui.finance.icono
+import com.cafesmart.app.ui.theme.SuccessBg
+import com.cafesmart.app.ui.theme.SuccessText
+import kotlinx.coroutines.delay
 import java.util.Calendar
 import java.util.Date
 
-// Tarjeta del detalle del sublote: programar, cambiar o quitar el recordatorio de revisar la humedad.
+// Tarjeta desplegable del detalle del sublote: elegir cuándo, guardar y después editar o eliminar.
 @Composable
 fun RecordatorioHumedadCard(subloteId: Long) {
     val context = LocalContext.current
     val gestor = remember { gestorRecordatorios(context) }
     val activas = remember { PreferenciaNotificacionesLocal(context).activas() }
-    var momento by remember(subloteId) { mutableStateOf(gestor.pendiente(subloteId)?.momento) }
+    var guardado by remember(subloteId) { mutableStateOf(gestor.pendiente(subloteId)?.momento) }
+    // Lo que la persona va eligiendo; no se programa hasta tocar "Guardar".
+    var elegido by rememberSaveable(subloteId) { mutableStateOf<Long?>(null) }
+    var abierta by rememberSaveable(subloteId) { mutableStateOf(false) }
+    var editando by rememberSaveable(subloteId) { mutableStateOf(false) }
+    var cambiando by rememberSaveable(subloteId) { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var exito by remember { mutableStateOf<String?>(null) }
     // true cuando el teléfono bloquea los avisos de la app: Android deja de preguntar y hay que ir a sus ajustes.
     var bloqueadas by remember { mutableStateOf(false) }
     val pedirPermiso = rememberPedirPermisoNotificaciones()
 
-    val elegir = {
+    // El mensaje de éxito se ve unos segundos.
+    LaunchedEffect(exito) {
+        if (exito != null) {
+            delay(3000)
+            exito = null
+        }
+    }
+
+    val programado = guardado?.takeIf { activas && it > System.currentTimeMillis() }
+
+    // dias = null abre calendario y reloj; con un atajo solo falta la hora.
+    val elegir = { dias: Int? ->
         pedirPermiso { permitido ->
             bloqueadas = !permitido
             if (permitido) {
-                elegirMomento(context) { elegido ->
-                    if (gestor.programar(subloteId, elegido)) {
-                        momento = elegido
+                val alElegir = { momento: Long ->
+                    exito = null
+                    if (momento > System.currentTimeMillis()) {
+                        elegido = momento
                         error = null
                     } else {
+                        elegido = null
                         error = ERROR_MOMENTO_PASADO
+                    }
+                }
+                if (dias == null) {
+                    elegirFechaYHora(context, alElegir)
+                } else {
+                    elegirHora(context) { hora, minuto ->
+                        alElegir(momentoAtajo(System.currentTimeMillis(), dias, hora, minuto))
                     }
                 }
             }
         }
     }
 
-    val programado = momento?.takeIf { activas && it > System.currentTimeMillis() }
-    // Con un aviso ya puesto, las opciones se muestran al tocar "Cambiar".
-    var cambiando by remember(subloteId) { mutableStateOf(false) }
-
-    // Programa con un atajo: pide el permiso igual que al elegir la fecha.
-    val usarAtajo = { dias: Int ->
-        pedirPermiso { permitido ->
-            bloqueadas = !permitido
-            val elegido = momentoAtajo(System.currentTimeMillis(), dias)
-            if (permitido && gestor.programar(subloteId, elegido)) {
-                momento = elegido
-                error = null
-                cambiando = false
-            }
-        }
+    val cerrarEdicion = {
+        elegido = null
+        error = null
+        editando = false
+        cambiando = false
     }
 
     Tarjeta {
-        EncabezadoSeccion(
-            IconoDetReloj, BorderSelectedSoft, Primary, "Recordatorio de humedad",
-            "Solo te avisa. Tú decides qué hacer.",
-        )
+        // El encabezado abre y cierra el contenido. Cerrado, resume el estado.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClickLabel = if (abierta) "Ocultar" else "Mostrar", role = Role.Button) { abierta = !abierta }
+                .testTag("recordatorio_humedad_encabezado"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f)) {
+                EncabezadoSeccion(
+                    IconoDetReloj, BorderSelectedSoft, Primary, "Recordatorio de humedad",
+                    when {
+                        abierta -> "Solo te avisa. Tú decides qué hacer."
+                        !activas -> "Notificaciones apagadas"
+                        programado != null -> textoMomento(context, programado)
+                        else -> "Sin recordatorio"
+                    },
+                )
+            }
+            Icon(
+                if (abierta) IconoPlegar else IconoDesplegar,
+                contentDescription = null,
+                tint = TextSecondary,
+                modifier = Modifier.padding(end = Spacing.s16).size(20.dp),
+            )
+        }
+        if (!abierta) return@Tarjeta
         HorizontalDivider(color = BorderDefault)
         Column(Modifier.fillMaxWidth().padding(Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-            // Estado actual: resaltado en azul suave cuando hay un aviso puesto.
+            exito?.let {
+                Surface(shape = AppShapes.medium, color = SuccessBg, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        it,
+                        style = AppTypography.labelField.copy(color = SuccessText),
+                        modifier = Modifier.padding(Spacing.s12).testTag("recordatorio_humedad_exito"),
+                    )
+                }
+            }
+            // Estado: lo elegido sin guardar, lo guardado o nada.
+            val mostrado = elegido ?: programado
             Surface(
                 shape = AppShapes.medium,
-                color = if (programado == null) SurfaceSoft else SurfaceSelected,
+                color = if (mostrado == null) SurfaceSoft else SurfaceSelected,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
@@ -126,16 +185,21 @@ fun RecordatorioHumedadCard(subloteId: Long) {
                     Icon(
                         AppIcons.Calendar,
                         contentDescription = null,
-                        tint = if (programado == null) TextSecondary else Primary,
+                        tint = if (mostrado == null) TextSecondary else Primary,
                         modifier = Modifier.size(20.dp),
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        if (programado != null) Text("Recordatorio programado", style = AppTypography.helper)
+                        if (activas && mostrado != null) {
+                            Text(
+                                if (elegido != null) "Sin guardar" else "Recordatorio programado",
+                                style = AppTypography.helper,
+                            )
+                        }
                         Text(
                             when {
                                 !activas -> "Notificaciones apagadas"
-                                programado == null -> "Sin recordatorio"
-                                else -> textoMomento(context, programado)
+                                mostrado == null -> "Sin recordatorio"
+                                else -> textoMomento(context, mostrado)
                             },
                             style = AppTypography.valueStrong,
                             modifier = Modifier.testTag("recordatorio_humedad_estado"),
@@ -144,51 +208,85 @@ fun RecordatorioHumedadCard(subloteId: Long) {
                     }
                 }
             }
-            if (activas) {
-                error?.let { Text(it, style = AppTypography.helper, color = ErrorText) }
-                if (bloqueadas) {
-                    Text(
-                        "El teléfono tiene bloqueadas las notificaciones de Café Smart.",
-                        style = AppTypography.helper,
-                        color = ErrorText,
-                    )
-                    BotonRecordatorio("Abrir ajustes del teléfono", "recordatorio_humedad_ajustes", Modifier.fillMaxWidth()) {
-                        abrirAjustesDeAvisos(context)
-                    }
+            if (!activas) return@Column
+
+            error?.let { Text(it, style = AppTypography.helper, color = ErrorText) }
+            if (bloqueadas) {
+                Text(
+                    "El teléfono tiene bloqueadas las notificaciones de Café Smart.",
+                    style = AppTypography.helper,
+                    color = ErrorText,
+                )
+                BotonRecordatorio("Abrir ajustes del teléfono", "recordatorio_humedad_ajustes", Modifier.fillMaxWidth()) {
+                    abrirAjustesDeAvisos(context)
                 }
-                if (programado == null || cambiando) {
-                    Text("Avisarme (a las $HORA_ATAJO:00 a. m.)", style = AppTypography.labelSection)
+            }
+
+            when {
+                // Elegir cuándo (nuevo o cambiando uno guardado) y guardar.
+                programado == null || cambiando -> {
+                    Text("¿Cuándo te avisamos?", style = AppTypography.labelSection)
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
                         DIAS_ATAJO.forEach { dias ->
                             BotonRecordatorio(
                                 if (dias == 1) "Mañana" else "En $dias días",
                                 "recordatorio_humedad_atajo_$dias",
                                 Modifier.weight(1f),
-                            ) { usarAtajo(dias) }
+                            ) { elegir(dias) }
                         }
                     }
                     BotonRecordatorio("Otra fecha y hora", "recordatorio_humedad_programar", Modifier.fillMaxWidth()) {
-                        elegir()
-                        cambiando = false
+                        elegir(null)
                     }
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-                        BotonRecordatorio("Cambiar", "recordatorio_humedad_cambiar", Modifier.weight(1f)) {
-                            cambiando = true
-                        }
-                        TextButton(
-                            onClick = {
-                                gestor.quitar(subloteId)
-                                momento = null
-                            },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("recordatorio_humedad_quitar"),
-                        ) { Text("Quitar", style = AppTypography.buttonLink.copy(color = ErrorText)) }
+                    ContinueButton(
+                        text = "Guardar recordatorio",
+                        enabled = elegido != null,
+                        modifier = Modifier.fillMaxWidth().testTag("recordatorio_humedad_guardar"),
+                        onClick = {
+                            val momento = elegido
+                            if (momento != null && gestor.programar(subloteId, momento)) {
+                                guardado = momento
+                                cerrarEdicion()
+                                exito = "Recordatorio guardado"
+                            } else {
+                                elegido = null
+                                error = ERROR_MOMENTO_PASADO
+                            }
+                        },
+                    )
+                    if (programado != null) BotonTexto("Cancelar", "recordatorio_humedad_cancelar", Primary, cerrarEdicion)
+                }
+                editando -> {
+                    BotonRecordatorio("Cambiar fecha y hora", "recordatorio_humedad_cambiar", Modifier.fillMaxWidth()) {
+                        exito = null
+                        cambiando = true
                     }
+                    BotonTexto("Eliminar recordatorio", "recordatorio_humedad_quitar", ErrorText) {
+                        gestor.quitar(subloteId)
+                        guardado = null
+                        cerrarEdicion()
+                        exito = "Recordatorio eliminado"
+                    }
+                    BotonTexto("Cancelar", "recordatorio_humedad_cancelar", Primary, cerrarEdicion)
+                }
+                else -> BotonRecordatorio("Editar recordatorio", "recordatorio_humedad_editar", Modifier.fillMaxWidth()) {
+                    exito = null
+                    editando = true
                 }
             }
         }
     }
 }
+
+@Composable
+private fun BotonTexto(texto: String, tag: String, color: Color, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)) {
+        Text(texto, style = AppTypography.buttonLink.copy(color = color))
+    }
+}
+
+private val IconoDesplegar by lazy { icono("Desplegar", "m6 9 6 6 6-6") }
+private val IconoPlegar by lazy { icono("Plegar", "m18 15-6-6-6 6") }
 
 // Botón suave azul. El color va explícito porque en este tema el texto de botón por defecto es blanco.
 @Composable
@@ -220,18 +318,26 @@ private fun textoMomento(context: Context, momento: Long): String {
     return dia + ", " + DateFormat.getTimeFormat(context).format(Date(momento))
 }
 
-// Primero la fecha y luego la hora, con los diálogos nativos. Cancelar cualquiera no programa nada.
-private fun elegirMomento(context: Context, alElegir: (Long) -> Unit) {
-    val hoy = Calendar.getInstance().apply { timeInMillis = momentoSugerido(System.currentTimeMillis()) }
+// Reloj nativo; se abre una hora adelante. Cancelar no elige nada.
+private fun elegirHora(context: Context, alElegir: (Int, Int) -> Unit) {
+    val sugerido = Calendar.getInstance().apply { timeInMillis = momentoSugerido(System.currentTimeMillis()) }
+    TimePickerDialog(context, R.style.Theme_Cafesmart_Selector, { _, hora, minuto ->
+        alElegir(hora, minuto)
+    }, sugerido.get(Calendar.HOUR_OF_DAY), sugerido.get(Calendar.MINUTE), DateFormat.is24HourFormat(context)).show()
+}
+
+// Primero la fecha y luego la hora.
+private fun elegirFechaYHora(context: Context, alElegir: (Long) -> Unit) {
+    val sugerido = Calendar.getInstance().apply { timeInMillis = momentoSugerido(System.currentTimeMillis()) }
     DatePickerDialog(context, R.style.Theme_Cafesmart_Selector, { _, anio, mes, dia ->
-        TimePickerDialog(context, R.style.Theme_Cafesmart_Selector, { _, hora, minuto ->
-            val elegido = Calendar.getInstance().apply {
+        elegirHora(context) { hora, minuto ->
+            val momento = Calendar.getInstance().apply {
                 clear()
                 set(anio, mes, dia, hora, minuto)
             }
-            alElegir(elegido.timeInMillis)
-        }, hoy.get(Calendar.HOUR_OF_DAY), hoy.get(Calendar.MINUTE), DateFormat.is24HourFormat(context)).show()
-    }, hoy.get(Calendar.YEAR), hoy.get(Calendar.MONTH), hoy.get(Calendar.DAY_OF_MONTH)).apply {
+            alElegir(momento.timeInMillis)
+        }
+    }, sugerido.get(Calendar.YEAR), sugerido.get(Calendar.MONTH), sugerido.get(Calendar.DAY_OF_MONTH)).apply {
         datePicker.minDate = System.currentTimeMillis() - 1000
     }.show()
 }

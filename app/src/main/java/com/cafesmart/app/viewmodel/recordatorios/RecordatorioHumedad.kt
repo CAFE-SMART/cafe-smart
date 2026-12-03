@@ -23,15 +23,15 @@ fun textoHumedadAviso(humedad: Double?): String {
     return "Última humedad: $numero %"
 }
 
-/** Plazos de los atajos, en días, y la hora a la que avisan. */
+/** Plazos de los atajos, en días. La hora la elige la persona. */
 val DIAS_ATAJO = listOf(1, 3, 7)
-const val HORA_ATAJO = 8
 
-fun momentoAtajo(ahora: Long, dias: Int): Long = Calendar.getInstance().apply {
+/** El día que queda [dias] después de hoy, a la hora elegida. */
+fun momentoAtajo(ahora: Long, dias: Int, hora: Int, minuto: Int): Long = Calendar.getInstance().apply {
     timeInMillis = ahora
     add(Calendar.DAY_OF_MONTH, dias)
-    set(Calendar.HOUR_OF_DAY, HORA_ATAJO)
-    set(Calendar.MINUTE, 0)
+    set(Calendar.HOUR_OF_DAY, hora)
+    set(Calendar.MINUTE, minuto)
     set(Calendar.SECOND, 0)
     set(Calendar.MILLISECOND, 0)
 }.timeInMillis

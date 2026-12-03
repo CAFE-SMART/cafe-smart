@@ -126,9 +126,9 @@ class RecordatorioHumedadTest {
     }.timeInMillis
 
     @Test
-    fun losAtajosAvisanALasOcho() {
-        assertEquals(momento(4, 8), momentoAtajo(momento(3, 16), 1))
-        assertEquals(momento(10, 8), momentoAtajo(momento(3, 6), 7))
+    fun losAtajosUsanLaHoraElegida() {
+        assertEquals(momento(4, 8), momentoAtajo(momento(3, 16), 1, 8, 0))
+        assertEquals(momento(10, 17), momentoAtajo(momento(3, 6), 7, 17, 0))
     }
 
     @Test
