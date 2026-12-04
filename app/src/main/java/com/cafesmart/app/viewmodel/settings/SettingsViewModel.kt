@@ -56,6 +56,8 @@ class SettingsViewModel(
     private val sesion: SessionGateway,
     private val negocios: NegocioRepository,
     private val preferenciaNotificaciones: PreferenciaNotificaciones = PreferenciaNotificacionesEnMemoria(),
+    // Cancela o repone los avisos ya programados cuando cambia el interruptor.
+    private val alCambiarAvisos: (Boolean) -> Unit = {},
 ) : ViewModel() {
 
     // var: al cambiar el nombre se actualiza aquí para que el perfil lo muestre sin volver a leer Firebase.
@@ -97,6 +99,7 @@ class SettingsViewModel(
     /** El usuario movió el interruptor de notificaciones: se guarda la elección. */
     fun cambiarNotificaciones(activas: Boolean) {
         preferenciaNotificaciones.guardar(activas)
+        alCambiarAvisos(activas)
         _uiState.update { it.copy(notificaciones = activas) }
     }
 

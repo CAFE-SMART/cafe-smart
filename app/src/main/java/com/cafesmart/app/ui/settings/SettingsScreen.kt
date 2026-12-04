@@ -280,7 +280,7 @@ private fun OpcionesNegocio(
     FilaAjuste(IconoAjustes, "Límites de entrada", "Lo mínimo y lo máximo al registrar", onLimitesEntrada)
     FilaAjuste(IconoGastos, "Gastos operativos", "Mira y registra tus gastos", onGastosOperativos)
     FilaAjuste(
-        IconoCampana, "Notificaciones", "Avisos cuando un sublote lleva mucho tiempo en bodega", {},
+        IconoCampana, "Notificaciones", "Recordatorios para revisar la humedad de tus sublotes", {},
         modo = ModoFila.INTERRUPTOR, interruptor = notificaciones, onInterruptor = onNotificaciones
     )
 }

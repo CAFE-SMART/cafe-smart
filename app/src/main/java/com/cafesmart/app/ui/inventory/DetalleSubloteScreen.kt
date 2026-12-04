@@ -96,7 +96,7 @@ fun DetalleSubloteRoute(
         DetalleSubloteViewModel(inventario, batchId, negocios, uid)
     }
     val estado by modelo.uiState.collectAsState()
-    DetalleSubloteScreen(estado, onBack, onVerGastos, onVender, onAjustar)
+    DetalleSubloteScreen(estado, onBack, onVerGastos, onVender, onAjustar, recordatorio = { id -> RecordatorioHumedadCard(id) })
 }
 
 @Composable
@@ -107,6 +107,8 @@ fun DetalleSubloteScreen(
     onVender: () -> Unit,
     onAjustar: () -> Unit = {},
     modifier: Modifier = Modifier,
+    // Tarjeta del recordatorio de humedad; vacía en vistas previas y pruebas de la pantalla.
+    recordatorio: @Composable (Long) -> Unit = {},
 ) {
     Column(modifier.fillMaxSize().background(SurfaceScreen).safeDrawingPadding()) {
         EncabezadoPantalla(titulo = "Detalles", onBack = onBack)
@@ -121,7 +123,7 @@ fun DetalleSubloteScreen(
                     modifier = Modifier.testTag("detalle_sublote_no_encontrado"),
                 )
             }
-            else -> Contenido(estado.detalle, onVerGastos, onVender, onAjustar, Modifier.weight(1f))
+            else -> Contenido(estado.detalle, onVerGastos, onVender, onAjustar, recordatorio, Modifier.weight(1f))
         }
     }
 }
@@ -132,6 +134,7 @@ private fun Contenido(
     onVerGastos: () -> Unit,
     onVender: () -> Unit,
     onAjustar: () -> Unit,
+    recordatorio: @Composable (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -145,6 +148,7 @@ private fun Contenido(
             Resumen(d)
             InformacionBasica(d)
             DatosDeCalidad(d)
+            if (!d.agotado) recordatorio(d.id)
         }
         // Pie de acciones del Figma: "Vender sublote" y debajo "Ver gastos". "Ajustar peso" abre "Ajustar sublote" (humedad y peso).
         Surface(color = SurfaceCard) {
