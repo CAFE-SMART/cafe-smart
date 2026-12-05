@@ -69,6 +69,14 @@ class CostoMermaTest {
         assertEquals(900_000L, sinAjustes.valorEnBodega)
     }
 
+    @Test fun casiTodoPerdido_elRestoLlevaTodoElCosto() {
+        // 100 kg bajan a 0,5 kg: siguen los 100 kg de compra ($ 1.000.000) en bodega; nada se pierde ni se abarata.
+        assertEquals(100.0, kgDeCompra(0.5, 100.0, 0.5), 0.0)
+        val s = Sublote(loteId = 1, compraId = 1, pesoInicialKg = 100.0, pesoDisponibleKg = 0.5, costoKg = 10_000,
+            fechaIngreso = Fecha(1, 12, 2026), kgCostoPendiente = 100.0)
+        assertEquals(1_000_000L, s.valorEnBodega)
+    }
+
     @Test fun elAjusteDistingueMermaDeCorreccion() {
         val base = AjusteSublote(subloteId = 1, pesoAnteriorKg = 100.0, pesoNuevoKg = 90.0, fechaMillis = 0)
         assertTrue(base.esMermaFisica)
