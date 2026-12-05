@@ -54,12 +54,24 @@ data class DiaBalance(val fecha: Fecha, val ingresosPesos: Long, val costosPesos
 /** Los 7 días de "Esta semana" (de hace 6 días a hoy, en orden). Cruza de mes y de año con el calendario. */
 fun diasDeLaSemana(hoy: Fecha): List<Fecha> = (6 downTo 0).map { restarDias(hoy, it) }
 
-/** Balance de los últimos 7 días. Días sin ventas quedan en 0 (no se saltan). */
-fun balanceSemanal(ventas: List<VentaRegistrada>, hoy: Fecha): List<DiaBalance> {
+/**
+ * Balance de los últimos 7 días. Días sin ventas quedan en 0 (no se saltan). Los costos de cada día son los mismos
+ * que resta el Resumen (RN-G-28): costo y gastos del café vendido, gastos generales y ajustes de ese día. Así la
+ * semana del balance suma igual que "Esta semana" en el Resumen.
+ */
+fun balanceSemanal(
+    ventas: List<VentaRegistrada>,
+    hoy: Fecha,
+    gastos: List<com.cafesmart.app.data.finanzas.GastoRegistrado> = emptyList(),
+    ajustes: List<com.cafesmart.app.data.finanzas.AjusteGasto> = emptyList(),
+): List<DiaBalance> {
     val porDia = ventas.groupBy { it.fecha }
+    val generalesPorDia = gastos.filter { it.general }.groupBy { it.fecha }.mapValues { (_, g) -> g.sumOf { it.montoPesos } }
+    val ajustesPorDia = ajustes.groupBy { it.fecha }.mapValues { (_, a) -> a.sumOf { it.montoPesos } }
     return diasDeLaSemana(hoy).map { dia ->
         val calculos = porDia[dia].orEmpty().map { calcularUtilidad(it.kgVendidos, it.precioVentaKg, it.precioCompraKg, it.gastos) }
-        DiaBalance(dia, calculos.sumOf { it.ingresosPesos }, calculos.sumOf { it.costoCompraPesos + it.gastosPesos })
+        val extra = (generalesPorDia[dia] ?: 0L) + Math.round(ajustesPorDia[dia] ?: 0.0)
+        DiaBalance(dia, calculos.sumOf { it.ingresosPesos }, calculos.sumOf { it.costoCompraPesos + it.gastosPesos } + extra)
     }
 }
 

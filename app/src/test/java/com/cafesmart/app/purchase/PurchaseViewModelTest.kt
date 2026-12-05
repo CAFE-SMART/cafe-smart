@@ -348,4 +348,16 @@ class PurchaseViewModelTest {
         viewModel.cancelarEdicion()
         assertEquals(pepito, viewModel.uiState.value.productores.last())
     }
+
+    @Test
+    fun busquedas_seQuedanEnCienCaracteres() {
+        val viewModel = viewModelDePrueba()
+        viewModel.cambiarBusqueda("a".repeat(1_000))
+        assertEquals(100, viewModel.uiState.value.busqueda.length)
+        viewModel.cambiarBusquedaLista("b".repeat(101))
+        assertEquals(100, viewModel.uiState.value.busquedaLista.length)
+        // Lo de siempre sigue igual: nombre corto.
+        viewModel.cambiarBusqueda("andy")
+        assertEquals(1, viewModel.uiState.value.productoresEnPantalla.size)
+    }
 }

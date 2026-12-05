@@ -151,6 +151,24 @@ class CapacidadBodegaTest {
         assertEquals(AVISO_CAPACIDAD_SIN_NEGOCIO, vm.uiState.value.aviso?.mensaje)
     }
 
+    // Causa del aviso repetido: la pantalla leía el Negocio una sola vez. Ahora lo observa: tras completarlo en
+    // "Información de empresa" y volver, guarda sin perder la capacidad escrita.
+    @Test fun sinNegocioLlevaAEmpresaYAlVolverYaGuardaLoEscrito() {
+        val negocios = NegociosCap()
+        val vm = CapacidadBodegaViewModel(SesionCap(usuario), negocios, ocupacion)
+        vm.editar { it.copy(capacidad = "3000") }
+        vm.guardar()
+        assertTrue(vm.uiState.value.irAEmpresa)
+        vm.empresaAbierta()
+        assertFalse(vm.uiState.value.irAEmpresa)
+        kotlinx.coroutines.runBlocking { negocios.guardar(sinConfigurar) }   // la persona completa la empresa
+        assertEquals("3000", vm.uiState.value.form.capacidad)
+        vm.guardar()
+        assertTrue(vm.uiState.value.guardado)
+        assertEquals(3000.0, negocios.datos.value["u1"]!!.capacidadBodegaKg, 0.0)
+        assertEquals("Café Nuevo", negocios.datos.value["u1"]!!.nombre)
+    }
+
     @Test fun elDisponibleSaleDeLaCapacidadEscrita() {
         val vm = CapacidadBodegaViewModel(SesionCap(usuario), NegociosCap(sinConfigurar), ocupacion)
         vm.editar { it.copy(capacidad = "3000") }

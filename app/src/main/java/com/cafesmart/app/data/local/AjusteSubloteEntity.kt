@@ -33,4 +33,9 @@ data class AjusteSubloteEntity(
     @ColumnInfo(name = "factor_rendimiento") val factorRendimiento: Int? = null,
     val motivo: String? = null,
     val fecha: Long,
+    // Versión 9 (merma de ajustes, ver data/model/CostoMerma.kt):
+    // - tipo: MERMA, CORRECCION o CORRECCION_CON_PAGO (nombre de TipoAjuste). Los ajustes de la versión 8 son MERMA.
+    // - kgCosto: kg de compra que salieron con el ajuste (solo si también se corrigió el pago; si no, 0).
+    @ColumnInfo(defaultValue = "MERMA") val tipo: String = "MERMA",
+    @ColumnInfo(name = "kg_costo", defaultValue = "0") val kgCosto: Double = 0.0,
 )

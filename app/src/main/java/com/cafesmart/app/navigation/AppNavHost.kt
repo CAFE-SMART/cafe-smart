@@ -8,9 +8,13 @@ import com.cafesmart.app.R
 import com.cafesmart.app.data.auth.AuthError
 import com.cafesmart.app.data.auth.ProveedorTokenGoogleCredentialManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -23,9 +27,15 @@ import com.cafesmart.app.data.finanzas.FirebaseConfirmacionCuenta
 import com.cafesmart.app.data.finanzas.fechaDeHoy
 import com.cafesmart.app.ui.finance.AccesoFinancieroScreen
 import com.cafesmart.app.data.inventario.InventoryRepository
+import com.cafesmart.app.data.historial.HistorialOperacionesRepository
+import com.cafesmart.app.ui.historial.HistorialOperacionesScreen
+import com.cafesmart.app.viewmodel.historial.HistorialOperacionesViewModel
+import com.cafesmart.app.viewmodel.historial.TipoOperacionHistorial
 import com.cafesmart.app.data.inventario.OrigenOcupacionRoom
 import com.cafesmart.app.data.sale.VentaRepository
 import com.cafesmart.app.data.local.AppDatabase
+import com.cafesmart.app.data.local.CuentaLocal
+import com.cafesmart.app.data.local.PorCuenta
 import com.cafesmart.app.data.purchase.PurchaseRepository
 import com.cafesmart.app.ui.finance.HistorialFinancieroScreen
 import com.cafesmart.app.ui.settings.CapacidadBodegaScreen
@@ -35,12 +45,19 @@ import com.cafesmart.app.viewmodel.finance.AccesoFinancieroViewModel
 import com.cafesmart.app.viewmodel.finance.HistorialFinancieroViewModel
 import com.cafesmart.app.viewmodel.finance.ResumenFinancieroViewModel
 import com.cafesmart.app.data.negocio.NegocioRepository
-import com.cafesmart.app.data.negocio.negocioDesdeRegistro
+import com.cafesmart.app.data.negocio.AlmacenNegocioPendiente
+import com.cafesmart.app.data.negocio.NegocioPendiente
+import com.cafesmart.app.data.negocio.asegurarNegocio
+import com.cafesmart.app.data.negocio.registrarNegocio
+import com.cafesmart.app.ui.components.AppErrorDialog
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import com.cafesmart.app.data.session.FirebaseSessionGateway
 import com.cafesmart.app.data.borradores.AlmacenBorradoresPreferencias
 import com.cafesmart.app.data.borradores.BorradorDeOperacion
 import com.cafesmart.app.data.borradores.TipoOperacion
 import com.cafesmart.app.data.borradores.claveBorrador
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.createSavedStateHandle
 import com.cafesmart.app.data.session.DestinoInicial
 import com.cafesmart.app.data.session.PreferenciaNotificacionesLocal
@@ -49,8 +66,9 @@ import com.cafesmart.app.data.recordatorios.subloteDelAviso
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.cafesmart.app.ui.components.rememberPedirPermisoNotificaciones
 import com.cafesmart.app.data.session.PreferenciaSesionLocal
+import com.cafesmart.app.data.session.recordarTrasIngresar
 import com.cafesmart.app.data.secado.SecadoRepository
-import com.cafesmart.app.data.session.decidirInicio
+import com.cafesmart.app.data.session.resolverInicio
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -73,7 +91,10 @@ import com.cafesmart.app.ui.auth.AuthDialogsState
 import com.cafesmart.app.ui.auth.AuthHelpContext
 import com.cafesmart.app.ui.auth.AuthPage
 import com.cafesmart.app.ui.auth.AuthViewModel
+import com.cafesmart.app.ui.components.AccionDialogo
 import com.cafesmart.app.ui.components.AvisoUi
+import com.cafesmart.app.ui.components.DialogoCafeSmart
+import com.cafesmart.app.ui.components.EstiloAccion
 import com.cafesmart.app.ui.auth.ConfirmDestructiveDialog
 import com.cafesmart.app.ui.auth.LoginScreen
 import com.cafesmart.app.ui.auth.MODO_DEMOSTRACION
@@ -85,6 +106,7 @@ import com.cafesmart.app.ui.auth.RegistrationData
 import com.cafesmart.app.ui.auth.RegistrationFailure
 import com.cafesmart.app.ui.auth.RegistrationSuccessScreen
 import com.cafesmart.app.ui.auth.authErrorDialogData
+import com.cafesmart.app.ui.auth.avisandoCancelacion
 import com.cafesmart.app.ui.auth.SIMULAR_ERROR_REGISTRO
 import com.cafesmart.app.ui.home.HomeScreen
 import com.cafesmart.app.ui.gastos.GastosRoute
@@ -95,7 +117,10 @@ import com.cafesmart.app.viewmodel.gastos.totalGastosDelSecado
 import com.cafesmart.app.ui.gastos.GastosSubloteRoute
 import com.cafesmart.app.ui.screens.PlaceholderAction
 import com.cafesmart.app.ui.screens.PlaceholderScreen
-import com.cafesmart.app.ui.screens.SplashScreen
+import com.cafesmart.app.ui.screens.SplashRoute
+import com.cafesmart.app.ui.screens.LoadingScreen
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import com.cafesmart.app.ui.screens.purchase.PurchaseFlow
 import com.cafesmart.app.ui.screens.drying.SecadoStep1Flow
 import com.cafesmart.app.ui.screens.drying.SecadoStep2Flow
@@ -110,10 +135,12 @@ import com.cafesmart.app.ui.screens.sale.SaleStep3Flow
 import com.cafesmart.app.ui.screens.sale.SaleSuccessFlow
 import com.cafesmart.app.data.model.TipoCafe
 import com.cafesmart.app.data.inventario.AjusteSubloteRepository
+import com.cafesmart.app.data.inventario.MovimientosSubloteRepository
 import com.cafesmart.app.ui.inventory.AjusteSubloteRoute
 import com.cafesmart.app.ui.inventory.CalidadesTipoScreen
 import com.cafesmart.app.ui.inventory.DetalleSubloteRoute
 import com.cafesmart.app.ui.inventory.InventoryScreen
+import com.cafesmart.app.ui.inventory.MovimientosSubloteRoute
 import com.cafesmart.app.ui.inventory.SublotesGrupoScreen
 import com.cafesmart.app.ui.settings.NegocioInfoScreen
 import com.cafesmart.app.ui.settings.SettingsScreen
@@ -121,6 +148,11 @@ import com.cafesmart.app.viewmodel.inventory.InventoryViewModel
 import com.cafesmart.app.viewmodel.home.HomeViewModel
 import com.cafesmart.app.viewmodel.inventory.tipoCafeDesdeRuta
 import com.cafesmart.app.viewmodel.purchase.PurchaseViewModel
+import com.cafesmart.app.viewmodel.drying.AVISO_SECADO_CAMBIO_INVENTARIO
+import com.cafesmart.app.viewmodel.drying.BorradorFinSecado
+import com.cafesmart.app.viewmodel.drying.FaseFinSecado
+import com.cafesmart.app.viewmodel.drying.GastoSecadoBorrador
+import com.cafesmart.app.viewmodel.drying.decodificarBorradorFinSecado
 import com.cafesmart.app.viewmodel.drying.FinalizarSecadoViewModel
 import com.cafesmart.app.viewmodel.drying.SecadoViewModel
 import com.cafesmart.app.viewmodel.drying.SecadosEnCursoViewModel
@@ -141,9 +173,31 @@ fun AppNavHost(
     val dialogs = remember { AuthDialogsState() }
     // "Recordar mi cuenta": se guarda al iniciar sesión y el Splash la consulta al abrir la app.
     val preferenciaSesion = remember { PreferenciaSesionLocal(context) }
+    // Al abrir la app, el login trae el correo recordado y la casilla como quedó (una vez por ViewModel).
+    LaunchedEffect(authViewModel) {
+        authViewModel.aplicarCuentaRecordada(
+            preferenciaSesion.correoRecordado(), preferenciaSesion.recordar(), soloLaPrimeraVez = true
+        )
+    }
 
     var registrationSuccess by remember { mutableStateOf<RegistrationData?>(null) }
     var pendingRegistration by remember { mutableStateOf<RegistrationData?>(null) }
+    // LoadingScreen mientras Firebase inicia sesión o crea la cuenta, y mientras se guarda el negocio del registro.
+    // Se apaga al llegar a Inicio o a "Registro exitoso", o con cualquier error (que se muestra encima).
+    var cargandoCuenta by remember { mutableStateOf(false) }
+    LaunchedEffect(authState.isSubmitting) { if (authState.isSubmitting) cargandoCuenta = true }
+    // Destino al que se navegó con la carga encima: se quita cuando es la única pantalla visible. Si se quitara al
+    // navegar, durante el fundido se veía un instante el login ya vacío.
+    var destinoCarga by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(destinoCarga) {
+        val destino = destinoCarga ?: return@LaunchedEffect
+        navController.visibleEntries.first { visibles -> visibles.isNotEmpty() && visibles.all { it.destination.route == destino } }
+        cargandoCuenta = false
+        destinoCarga = null
+    }
+    // Cuenta creada en Firebase cuyo negocio no se pudo guardar en Room: se muestra el error con "Reintentar".
+    var negocioSinGuardar by remember { mutableStateOf<RegistrationData?>(null) }
+    val negociosPendientes = remember { AlmacenNegocioPendiente.de(context) }
     var simulateErrorNext by remember { mutableStateOf(SIMULAR_ERROR_REGISTRO) }
 
     // "Continuar con Google" (login y registro): abre el selector de cuentas y entra con Firebase. El resultado llega
@@ -153,8 +207,10 @@ fun AppNavHost(
         if (actividad == null) {
             dialogs.authError = authErrorDialogData(AuthError.GOOGLE_ERROR, AuthOrigin.LOGIN)
         } else {
+            // Si la persona cierra el selector no llega ningún evento: se apaga aquí la pantalla de carga.
             authViewModel.loginConGoogle(
                 ProveedorTokenGoogleCredentialManager(actividad, context.getString(R.string.default_web_client_id))
+                    .avisandoCancelacion { cargandoCuenta = false }
             )
         }
     }
@@ -186,7 +242,8 @@ fun AppNavHost(
     // Cierra sesión: limpia el estado de auth y deja solo LOGIN en la pila.
     val cerrarSesion: () -> Unit = {
         authViewModel.signOut()
-        preferenciaSesion.olvidar()
+        // Cerrar sesión no borra lo recordado: el login vuelve con el correo (si se pidió recordarlo).
+        authViewModel.aplicarCuentaRecordada(preferenciaSesion.correoRecordado(), preferenciaSesion.recordar())
         registrationSuccess = null
         pendingRegistration = null
         dialogs.clear()
@@ -218,30 +275,74 @@ fun AppNavHost(
         }
     }
 
-    // Guarda el negocio del registro en Room (nombre, tipo y teléfono). Sin uid (modo demostración) no guarda.
-    val negocios = remember { NegocioRepository.de(context) }
+    // Cada cuenta tiene su propia base Room (CuentaLocal). PorCuenta entrega en cada lectura el repositorio de la
+    // cuenta con sesión, sin cambiar de objeto: la navegación no se rehace al iniciar o cerrar sesión.
+    // Negocio de la cuenta (nombre, tipo, teléfono, bodega y bulto).
+    val negocios: NegocioRepository by remember<PorCuenta<NegocioRepository>> { PorCuenta<NegocioRepository> { NegocioRepository.de(context) } }
     // Compras y bodega en Room: el repositorio guarda productores y compras; la ocupación suma los sublotes con existencia.
-    val compras = remember { PurchaseRepository.de(context) }
-    val ocupacion = remember { OrigenOcupacionRoom(AppDatabase.obtener(context).subloteDao()) }
+    val compras: PurchaseRepository by remember<PorCuenta<PurchaseRepository>> { PorCuenta<PurchaseRepository> { PurchaseRepository.de(context) } }
+    val ocupacion: OrigenOcupacionRoom by remember<PorCuenta<OrigenOcupacionRoom>> { PorCuenta<OrigenOcupacionRoom> { OrigenOcupacionRoom(AppDatabase.obtener(context).subloteDao()) } }
     // Ventas en Room: el repositorio guarda clientes y ventas; el inventario es el mismo que lee la pantalla Inventario.
-    val ventas = remember { VentaRepository.de(context) }
-    val inventario = remember { InventoryRepository.de(context) }
-    val ajustesSublote = remember { AjusteSubloteRepository.de(context) }
-    // Secado: por ahora el repositorio de ejemplo (en memoria); se cambia por Room cuando exista.
-    val secadoRepositorio = remember { SecadoRepository.de(context) }
+    val ventas: VentaRepository by remember<PorCuenta<VentaRepository>> { PorCuenta<VentaRepository> { VentaRepository.de(context) } }
+    val inventario: InventoryRepository by remember<PorCuenta<InventoryRepository>> { PorCuenta<InventoryRepository> { InventoryRepository.de(context) } }
+    val ajustesSublote: AjusteSubloteRepository by remember<PorCuenta<AjusteSubloteRepository>> { PorCuenta<AjusteSubloteRepository> { AjusteSubloteRepository.de(context) } }
+    val movimientosSublote: MovimientosSubloteRepository by remember<PorCuenta<MovimientosSubloteRepository>> { PorCuenta<MovimientosSubloteRepository> { MovimientosSubloteRepository.de(context) } }
+    // Secado en Room.
+    val secadoRepositorio: SecadoRepository by remember<PorCuenta<SecadoRepository>> { PorCuenta<SecadoRepository> { SecadoRepository.de(context) } }
     val scope = rememberCoroutineScope()
+
+    // Cuenta con sesión: al cambiar, se cargan sus límites y, solo en la variante de demostración, sus datos
+    // de ejemplo (en su base demo, nunca en la real).
+    val sesionInicial = remember { runCatching { FirebaseSessionGateway.usuarioActual() } }
+    var uidSesion by remember { mutableStateOf(sesionInicial.getOrNull()?.uid) }
+    DisposableEffect(Unit) {
+        if (sesionInicial.isSuccess) {
+            val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
+            val oyente = com.google.firebase.auth.FirebaseAuth.AuthStateListener { uidSesion = it.currentUser?.uid }
+            auth.addAuthStateListener(oyente)
+            onDispose { auth.removeAuthStateListener(oyente) }
+        } else {
+            onDispose { }
+        }
+    }
+    LaunchedEffect(uidSesion) {
+        com.cafesmart.app.data.limites.ConfiguracionLimites(
+            com.cafesmart.app.data.limites.AlmacenLimitesPreferencias(context, uidSesion)
+        ).cargar()
+        uidSesion?.let { com.cafesmart.app.data.seed.cargarDemoSiCorresponde(context, it) }
+        uidSesion?.let { uid ->
+            // Si falla, se intenta otra vez en el próximo inicio de sesión; los datos pendientes no se pierden.
+            runCatching { asegurarNegocio(uid, NegocioRepository.de(context), negociosPendientes, System.currentTimeMillis()) }
+        }
+    }
+
+    // Guarda en Room el negocio del registro (en la base de la cuenta recién creada) y solo entonces muestra
+    // "Registro exitoso". Antes se lanzaba sin esperar ni revisar errores y se navegaba de inmediato.
     val guardarNegocio: (RegistrationData) -> Unit = { data ->
-        FirebaseSessionGateway.usuarioActual()?.uid?.let { uid ->
+        val uidNuevo = FirebaseSessionGateway.usuarioActual()?.uid
+        if (uidNuevo == null) cargandoCuenta = false
+        uidNuevo?.let { uid ->
+            cargandoCuenta = true
             scope.launch {
-                negocios.guardar(
-                    negocioDesdeRegistro(
+                try {
+                    registrarNegocio(
                         uid = uid,
-                        nombre = data.businessName,
-                        tipo = data.businessType.name,
-                        telefono = data.phone,
-                        creadoEn = System.currentTimeMillis()
+                        pendiente = NegocioPendiente(data.businessName.trim(), data.businessType.name, data.phone.trim()),
+                        negocios = NegocioRepository.de(context),
+                        pendientes = negociosPendientes,
+                        ahora = System.currentTimeMillis(),
                     )
-                )
+                    negocioSinGuardar = null
+                    registrationSuccess = data
+                    navController.navigate(Routes.REGISTER_SUCCESS) { launchSingleTop = true }
+                    destinoCarga = Routes.REGISTER_SUCCESS
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // La cuenta sigue creada y con su uid; los datos quedan pendientes para reintentar.
+                    cargandoCuenta = false
+                    negocioSinGuardar = data
+                }
             }
         }
     }
@@ -251,30 +352,34 @@ fun AppNavHost(
         authViewModel.events.collect { evento ->
             when (evento) {
                 AuthEvent.LoggedIn -> {
-                    // Guarda la casilla antes de que reset() limpie el formulario.
-                    preferenciaSesion.guardarRecordar(authViewModel.uiState.rememberMe)
+                    // Guarda la casilla y el correo antes de que reset() limpie el formulario.
+                    recordarTrasIngresar(preferenciaSesion, authViewModel.uiState.rememberMe, authViewModel.uiState.loginEmail)
                     authViewModel.reset()
                     navController.navigate(Routes.HOME) {
                         popUpTo(Routes.LOGIN) { inclusive = true }
                     }
+                    destinoCarga = Routes.HOME
                 }
 
                 is AuthEvent.Registered -> {
                     // Firebase ya dejó la sesión abierta al crear la cuenta; se conserva como en el login.
                     preferenciaSesion.guardarRecordar(true)
-                    // La cuenta ya existe en Firebase; los datos del negocio se guardan en Room con el uid.
-                    guardarNegocio(evento.data)
+                    // La cuenta ya existe en Firebase; los datos del negocio se guardan en Room con el uid y,
+                    // cuando quedan guardados, se muestra "Registro exitoso".
                     dialogs.registrationError = null
                     dialogs.authError = null
-                    registrationSuccess = evento.data
-                    navController.navigate(Routes.REGISTER_SUCCESS) { launchSingleTop = true }
+                    guardarNegocio(evento.data)
                 }
 
-                is AuthEvent.LoginFailed ->
+                is AuthEvent.LoginFailed -> {
+                    cargandoCuenta = false
                     dialogs.authError = authErrorDialogData(evento.error, AuthOrigin.LOGIN)
+                }
 
-                is AuthEvent.RegistrationFailed ->
+                is AuthEvent.RegistrationFailed -> {
+                    cargandoCuenta = false
                     dialogs.authError = authErrorDialogData(evento.error, AuthOrigin.REGISTRO)
+                }
             }
         }
     }
@@ -292,30 +397,34 @@ fun AppNavHost(
         }
     }
 
+    Box(modifier) {
     NavHost(
         navController = navController,
         startDestination = Routes.SPLASH,
-        modifier = modifier
+        modifier = Modifier.fillMaxSize()
     ) {
         // ── Cuenta ──────────────────────────────────────────
-        composable(Routes.SPLASH) {
-            // Al terminar el splash decide según la sesión de Firebase y la casilla "Recordar mi cuenta":
-            // con sesión y "recordar" entra a Inicio; con sesión sin "recordar" la cierra y pide el login.
-            SplashScreen(
-                onSplashFinished = {
-                    val decision = decidirInicio(
-                        hayUsuario = FirebaseSessionGateway.usuarioActual() != null,
-                        recordar = preferenciaSesion.recordar()
+        composable(Routes.SPLASH) { entrada ->
+            SplashRoute(
+                resolverDestino = {
+                    resolverInicio(
+                        hayUsuario = { sesionInicial.getOrThrow() != null },
+                        preferencia = preferenciaSesion,
+                        cerrarSesion = FirebaseSessionGateway::cerrarSesion,
+                        informarError = {
+                            android.util.Log.w("CafeSmartStartup", "No se pudo comprobar la sesión al iniciar")
+                        },
                     )
-                    if (decision.cerrarSesion) {
-                        FirebaseSessionGateway.cerrarSesion()
-                        preferenciaSesion.olvidar()
+                },
+                onDestino = { destino ->
+                    if (navController.currentBackStackEntry == entrada) {
+                        val ruta = if (destino == DestinoInicial.INICIO) Routes.HOME else Routes.LOGIN
+                        navController.navigate(ruta) {
+                            popUpTo(Routes.SPLASH) { inclusive = true }
+                            launchSingleTop = true
+                        }
                     }
-                    val ruta = if (decision.destino == DestinoInicial.INICIO) Routes.HOME else Routes.LOGIN
-                    navController.navigate(ruta) {
-                        popUpTo(Routes.SPLASH) { inclusive = true }
-                    }
-                }
+                },
             )
         }
         composable(Routes.LOGIN) {
@@ -451,10 +560,20 @@ fun AppNavHost(
                     negocios = negocios,
                     uid = FirebaseSessionGateway.usuarioActual()?.uid,
                     nombresProductores = { AppDatabase.obtener(context).productorDao().listar().associate { it.id to it.nombre } },
-                    // ventas = null: Ventas en Room llega con el PR #43; hasta entonces Inicio no inventa ventas.
+                    // Ventas en Room (PR #43), con el costo y los gastos de cada sublote vendido (mismo cálculo del Resumen).
+                    ventas = { OrigenFinancieroRoom.de(context).ventas() },
                 )
             }
             val homeState by homeViewModel.uiState.collectAsState()
+            // Al volver a Inicio (desde otra app o pantalla), si ya es otro día se recalculan los indicadores de hoy.
+            val ciclo = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+            DisposableEffect(ciclo) {
+                val oyente = androidx.lifecycle.LifecycleEventObserver { _, evento ->
+                    if (evento == androidx.lifecycle.Lifecycle.Event.ON_RESUME) homeViewModel.revisarDia()
+                }
+                ciclo.addObserver(oyente)
+                onDispose { ciclo.removeObserver(oyente) }
+            }
 
             HomeScreen(
                 estado = homeState,
@@ -505,9 +624,15 @@ fun AppNavHost(
                 )
             }
             val inventoryState by inventoryViewModel.uiState.collectAsState()
+            // Si no queda café disponible pero hay secados en curso, la fila "Café secando" sigue en el estado vacío.
+            // Se vuelve a leer cuando cambia el inventario (iniciar, cancelar o finalizar un secado lo cambian).
+            val haySecadosEnCurso by produceState(false, inventoryState.resumen) {
+                value = try { secadoRepositorio.secadosEnCurso().isNotEmpty() } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+            }
 
             InventoryScreen(
                 estado = inventoryState,
+                haySecadosEnCurso = haySecadosEnCurso,
                 // Figma: cada tipo abre su lista por calidad.
                 onTipoClick = { tipo -> navController.navigateTo(Routes.inventoryType(tipo.name)) },
                 onOrdenChange = inventoryViewModel::cambiarOrden,
@@ -593,6 +718,7 @@ fun AppNavHost(
                 onBack = { navController.popBackStack() },
                 onVerGastos = { navController.navigateTo(Routes.inventoryBatchExpenses(batchId)) },
                 onAjustar = { navController.navigateTo(Routes.inventoryAdjust(batchId)) },
+                onVerMovimientos = { navController.navigateTo(Routes.inventoryMovements(batchId)) },
                 onVender = {
                     batchId.toLongOrNull()?.let { navController.navigateTo(Routes.saleStep1DesdeSublote(it)) }
                 },
@@ -610,6 +736,16 @@ fun AppNavHost(
             )
         }
         composable(
+            route = Routes.INVENTORY_MOVEMENTS,
+            arguments = listOf(navArgument(Routes.ARG_BATCH_ID) { type = NavType.StringType })
+        ) { entry ->
+            MovimientosSubloteRoute(
+                movimientos = movimientosSublote,
+                batchId = entry.arguments?.getString(Routes.ARG_BATCH_ID).orEmpty(),
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable(
             route = Routes.INVENTORY_BATCH_EXPENSES,
             arguments = listOf(navArgument(Routes.ARG_BATCH_ID) { type = NavType.StringType })
         ) { entry ->
@@ -619,8 +755,13 @@ fun AppNavHost(
         // ── Venta desde un sublote ──────────────────────────
         // Paso 2 de 2 (Resumen de venta). El paso 1 es SALE_STEP1 y el ViewModel es el mismo de la venta normal.
         composable(Routes.SALE_BATCH_STEP2) { entrada ->
+            val ventaDesdeSublote = rememberSaleViewModel(navController, entrada)
+            LaunchedEffect(Unit) { ventaDesdeSublote.estaEnPaso(2) }
+            val estadoDesdeSublote by ventaDesdeSublote.uiState.collectAsState()
+            // Venta desde un sublote recuperada: el mismo aviso que en el paso 2 de la venta normal.
+            Box(Modifier.fillMaxSize()) {
             SaleBatchStep2Flow(
-                viewModel = rememberSaleViewModel(navController, entrada),
+                viewModel = ventaDesdeSublote,
                 // "Cambiar" cliente vuelve al paso 1, que sigue en la pila.
                 onCambiarCliente = { navController.popBackStack(Routes.SALE_STEP1_ENTRY, inclusive = false) },
                 // Esta pantalla se quita de la pila: "atrás" desde la pantalla final no puede volver a confirmar.
@@ -634,6 +775,8 @@ fun AppNavHost(
                 onCancelada = { navController.popBackStack(Routes.SALE_STEP1_ENTRY, inclusive = true) },
                 onVolver = { navController.popBackStack() }
             )
+                AvisoRecuperacionVenta(estadoDesdeSublote.avisoRecuperacion, ventaDesdeSublote::ocultarAvisoRecuperacion)
+            }
         }
 
         // ── Compras ─────────────────────────────────────────
@@ -647,7 +790,7 @@ fun AppNavHost(
                     compras, ocupacion,
                     BorradorDeOperacion(
                         AlmacenBorradoresPreferencias(context),
-                        claveBorrador(TipoOperacion.COMPRA, FirebaseSessionGateway.usuarioActual()?.uid),
+                        claveBorrador(TipoOperacion.COMPRA, FirebaseSessionGateway.usuarioActual()?.uid, CuentaLocal.demo),
                         createSavedStateHandle(),
                     ),
                 )
@@ -664,8 +807,15 @@ fun AppNavHost(
                     purchaseViewModel.actualizarBodega(0.0, ocupacion.kgOcupados())
                 } else {
                     // Los kilos se leen en cada emision, para no usar un valor viejo si cambia la capacidad.
-                    negocios.observar(uidActual).collect {
-                        purchaseViewModel.actualizarBodega(it?.capacidadBodegaKg ?: 0.0, ocupacion.kgOcupados())
+                    // Si la lectura falla, la bodega queda "sin cargar": no se afirma que falta configurarla.
+                    try {
+                        negocios.observar(uidActual).collect {
+                            purchaseViewModel.actualizarBodega(it?.capacidadBodegaKg ?: 0.0, ocupacion.kgOcupados())
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        android.util.Log.w("CafeSmartCompras", "No se pudo leer la capacidad de la bodega")
                     }
                 }
             }
@@ -676,16 +826,24 @@ fun AppNavHost(
                 navController.popBackStack(Routes.HOME, inclusive = false)
             }
 
-            PurchaseFlow(
-                viewModel = purchaseViewModel,
-                onConfigurarCapacidad = { navController.navigateTo(Routes.SETTINGS_WAREHOUSE) },
-                onSalir = { navController.popBackStack() },
-                onIrAInventario = {
-                    navController.navigate(Routes.INVENTORY) {
-                        popUpTo(Routes.HOME)
+            Box(Modifier.fillMaxSize()) {
+                PurchaseFlow(
+                    viewModel = purchaseViewModel,
+                    onConfigurarCapacidad = { navController.navigateTo(Routes.SETTINGS_WAREHOUSE) },
+                    onHistorial = { navController.navigateTo(Routes.PURCHASE_HISTORY) },
+                    onSalir = { navController.popBackStack() },
+                    onIrAInventario = {
+                        navController.navigate(Routes.INVENTORY) {
+                            popUpTo(Routes.HOME)
+                        }
                     }
-                }
-            )
+                )
+                // Mismo aviso verde y en el mismo lugar que al recuperar una venta.
+                com.cafesmart.app.ui.components.AvisoSuperior(
+                    aviso = estado.avisoRecuperacion?.let { AvisoUi(it, com.cafesmart.app.ui.components.TipoAviso.EXITO) },
+                    onOculto = purchaseViewModel::ocultarAvisoRecuperacion,
+                )
+            }
         }
 
         // ── Ventas ──────────────────────────────────────────
@@ -696,43 +854,100 @@ fun AppNavHost(
                 defaultValue = Routes.SIN_SUBLOTE_DE_VENTA
             }),
         ) { entrada ->
+            // viewModel() ligado a esta entrada: los pasos 2 y 3 y la pantalla final usan este mismo ViewModel.
+            // El borrador recupera la venta a medio hacer (girar, proceso cerrado por Android o app cerrada).
+            // Clave por cuenta (y aparte en la demostración): otra cuenta no ve este borrador.
+            // Desde "Vender sublote" el id llega en la ruta y la venta es de 2 pasos.
             val saleViewModel: SaleViewModel = viewModel(entrada) {
-                SaleViewModel(ventas, inventario, entrada.subloteDeVenta())
+                SaleViewModel(
+                    ventas, inventario,
+                    BorradorDeOperacion(
+                        AlmacenBorradoresPreferencias(context),
+                        claveBorrador(TipoOperacion.VENTA, FirebaseSessionGateway.usuarioActual()?.uid, CuentaLocal.demo),
+                        createSavedStateHandle(),
+                    ),
+                    entrada.subloteDeVenta(),
+                )
             }
+            // Una sola vez al entrar al flujo: los clientes de Room y el inventario (que se mantiene al dia solo).
             LaunchedEffect(saleViewModel) {
                 saleViewModel.cargarClientes()
                 saleViewModel.observarInventario()
             }
-            SaleStep1Flow(
-                viewModel = saleViewModel,
-                // Desde un sublote el paso 2 es el resumen de venta; si no, la selección de café de siempre.
-                onContinuar = {
-                    val estado = saleViewModel.uiState.value
-                    if (!estado.continuarPaso1Habilitado) return@SaleStep1Flow
-                    val desdeSublote = estado.subloteDeInventarioId != null
-                    navController.navigateTo(if (desdeSublote) Routes.SALE_BATCH_STEP2 else Routes.SALE_STEP2)
-                },
-                onSalir = { navController.popBackStack() }
-            )
+            val estadoVenta by saleViewModel.uiState.collectAsState()
+            LaunchedEffect(Unit) { saleViewModel.estaEnPaso(1) }
+            // Borrador recuperado y revisado contra Room: se vuelve al paso en que quedó (nunca se confirma solo).
+            // Una venta desde un sublote vuelve a su paso 2 (resumen). Mientras se pregunta qué venta seguir, espera.
+            LaunchedEffect(estadoVenta.irAPaso, estadoVenta.ventaDesdeSubloteEnEspera) {
+                if (estadoVenta.ventaDesdeSubloteEnEspera != null) return@LaunchedEffect
+                val desdeSublote = estadoVenta.subloteDeInventarioId != null
+                when (estadoVenta.irAPaso) {
+                    2 -> navController.navigateTo(if (desdeSublote) Routes.SALE_BATCH_STEP2 else Routes.SALE_STEP2)
+                    3 -> { navController.navigateTo(Routes.SALE_STEP2); navController.navigateTo(Routes.SALE_STEP3) }
+                }
+                if (estadoVenta.irAPaso != null) saleViewModel.pasoRecuperadoAbierto()
+            }
+            Box(Modifier.fillMaxSize()) {
+                SaleStep1Flow(
+                    viewModel = saleViewModel,
+                    // Desde un sublote el paso 2 es el resumen de venta; si no, la selección de café de siempre.
+                    onContinuar = {
+                        val estado = saleViewModel.uiState.value
+                        if (!estado.continuarPaso1Habilitado) return@SaleStep1Flow
+                        val desdeSublote = estado.subloteDeInventarioId != null
+                        navController.navigateTo(if (desdeSublote) Routes.SALE_BATCH_STEP2 else Routes.SALE_STEP2)
+                    },
+                    onSalir = { navController.popBackStack() },
+                    onHistorial = { navController.navigateTo(Routes.SALES_HISTORY) }
+                )
+                AvisoRecuperacionVenta(estadoVenta.avisoRecuperacion, saleViewModel::ocultarAvisoRecuperacion)
+            }
+            // "Vender sublote" con otra venta sin terminar: no se descarta ninguna sin preguntar.
+            if (estadoVenta.ventaDesdeSubloteEnEspera != null) {
+                // Seguir la venta anterior: la ruta deja de pedir el sublote (si Android recrea la pantalla no se
+                // vuelve a preguntar).
+                val seguirAnterior = {
+                    entrada.savedStateHandle[Routes.ARG_SALE_BATCH_ID] = Routes.SIN_SUBLOTE_DE_VENTA
+                    saleViewModel.conservarVentaAnterior()
+                }
+                DialogoCafeSmart(
+                    titulo = TITULO_VENTA_SIN_TERMINAR,
+                    mensaje = MENSAJE_VENTA_SIN_TERMINAR,
+                    onDismiss = seguirAnterior,
+                    confirmar = AccionDialogo(BOTON_SEGUIR_VENTA_ANTERIOR, EstiloAccion.PRINCIPAL, seguirAnterior, tag = "venta_seguir_anterior"),
+                    descartar = AccionDialogo(BOTON_VENDER_ESTE_SUBLOTE, EstiloAccion.DESTRUCTIVA_TEXTO, saleViewModel::venderSubloteEnEspera, tag = "venta_vender_sublote"),
+                )
+            }
         }
         composable(Routes.SALE_STEP2) { entrada ->
-            SaleStep2Flow(
-                viewModel = rememberSaleViewModel(navController, entrada),
-                onContinuar = { navController.navigateTo(Routes.SALE_STEP3) },
-                onVolver = { navController.popBackStack() }
-            )
+            val vmPaso2 = rememberSaleViewModel(navController, entrada)
+            val estadoPaso2 by vmPaso2.uiState.collectAsState()
+            LaunchedEffect(Unit) { vmPaso2.estaEnPaso(2) }
+            Box(Modifier.fillMaxSize()) {
+                SaleStep2Flow(
+                    viewModel = vmPaso2,
+                    onContinuar = { navController.navigateTo(Routes.SALE_STEP3) },
+                    onVolver = { navController.popBackStack() }
+                )
+                AvisoRecuperacionVenta(estadoPaso2.avisoRecuperacion, vmPaso2::ocultarAvisoRecuperacion)
+            }
         }
         composable(Routes.SALE_STEP3) { entrada ->
+            val vmPaso3 = rememberSaleViewModel(navController, entrada)
+            LaunchedEffect(Unit) { vmPaso3.estaEnPaso(3) }
             SaleStep3Flow(
-                viewModel = rememberSaleViewModel(navController, entrada),
+                viewModel = vmPaso3,
                 onCambiarCliente = { navController.popBackStack(Routes.SALE_STEP1_ENTRY, inclusive = false) },
                 onEditarCafe = { navController.popBackStack(Routes.SALE_STEP2, inclusive = false) },
                 // El paso 3 se quita de la pila: "atras" desde la pantalla final no puede volver a confirmar.
                 onConfirmada = {
                     navController.navigate(Routes.SALE_DONE) { popUpTo(Routes.SALE_STEP3) { inclusive = true } }
                 },
-                // "Sí, cancelar" sale de todo el registro de venta.
-                onCancelada = { navController.popBackStack(Routes.SALE_STEP1_ENTRY, inclusive = true) },
+                // "Sí, cancelar" sale de todo el registro de venta y borra su borrador.
+                onCancelada = {
+                    vmPaso3.cancelarVenta()
+                    navController.popBackStack(Routes.SALE_STEP1_ENTRY, inclusive = true)
+                },
                 onVolver = { navController.popBackStack() }
             )
         }
@@ -754,45 +969,110 @@ fun AppNavHost(
         // ── Secado ──────────────────────────────────────────
         // Orden del Figma: 1 → 2 → 3 → 4 → 5 → 6 (sin gastos) o 5 → 7 (gastos) → 6.
         composable(Routes.DRYING_STEP1) {
-            // viewModel() ligado a esta entrada: los pasos 2 y 3 usan este mismo ViewModel.
-            val vm: SecadoViewModel = viewModel { SecadoViewModel(secadoRepositorio) }
-            SecadoStep1Flow(
-                viewModel = vm,
-                onContinuar = { navController.navigateTo(Routes.DRYING_STEP2) },
-                onSalir = { navController.popBackStack() }
-            )
+            // viewModel() ligado a esta entrada: los pasos 2 y 3 usan este mismo ViewModel. Lleva el borrador de inicio
+            // por cuenta: lo elegido se recupera al volver, aunque la app se haya cerrado.
+            val vm: SecadoViewModel = viewModel {
+                SecadoViewModel(secadoRepositorio, borradorSecado(context, TipoOperacion.SECADO_INICIO, createSavedStateHandle()))
+            }
+            val estado by vm.uiState.collectAsState()
+            LaunchedEffect(Unit) { vm.estaEnPaso(1) }
+            // Borrador recuperado en el paso 2: se abre ese paso una sola vez.
+            LaunchedEffect(estado.irAPaso) {
+                val paso = estado.irAPaso ?: return@LaunchedEffect
+                vm.pasoRecuperadoAbierto()
+                if (paso == 2) navController.navigateTo(Routes.DRYING_STEP2)
+            }
+            Box(Modifier.fillMaxSize()) {
+                SecadoStep1Flow(
+                    viewModel = vm,
+                    onContinuar = { navController.navigateTo(Routes.DRYING_STEP2) },
+                    onSalir = { navController.popBackStack() }
+                )
+                AvisoSecado(estado.avisoRecuperacion, vm::ocultarAvisoRecuperacion)
+            }
         }
         composable(Routes.DRYING_STEP2) { entrada ->
-            SecadoStep2Flow(
-                viewModel = rememberSecadoViewModel(navController, entrada, secadoRepositorio),
-                // El paso 2 se quita de la pila: "atras" desde el paso 3 no puede volver a iniciar el secado.
-                onIniciado = {
-                    navController.navigate(Routes.DRYING_STEP3) { popUpTo(Routes.DRYING_STEP2) { inclusive = true } }
-                },
-                // "Cancelar" sale de todo el registro de secado.
-                onCancelado = { navController.salirDelSecado() },
-                onVolver = { navController.popBackStack() }
-            )
+            val vm = rememberSecadoViewModel(navController, entrada, secadoRepositorio, context)
+            val estado by vm.uiState.collectAsState()
+            LaunchedEffect(Unit) {
+                vm.estaEnPaso(2)
+                // Android recreó la pila directamente en el paso 2: ya se está aquí.
+                if (vm.uiState.value.irAPaso == 2) vm.pasoRecuperadoAbierto()
+            }
+            Box(Modifier.fillMaxSize()) {
+                SecadoStep2Flow(
+                    viewModel = vm,
+                    // El paso 2 se quita de la pila: "atras" desde el paso 3 no puede volver a iniciar el secado.
+                    onIniciado = {
+                        navController.navigate(Routes.DRYING_STEP3) { popUpTo(Routes.DRYING_STEP2) { inclusive = true } }
+                    },
+                    // "Cancelar" sale de todo el registro de secado (y descarta su borrador).
+                    onCancelado = { navController.salirDelSecado() },
+                    onVolver = { navController.popBackStack() }
+                )
+                AvisoSecado(estado.avisoRecuperacion, vm::ocultarAvisoRecuperacion)
+            }
         }
         composable(Routes.DRYING_STEP3) { entrada ->
             // "Atras" del sistema lleva al inicio, no al formulario.
             BackHandler { navController.popBackStack(Routes.HOME, inclusive = false) }
-            SecadoStep3Flow(
-                viewModel = rememberSecadoViewModel(navController, entrada, secadoRepositorio),
-                onVerEnCurso = { navController.navigateTo(Routes.DRYING_STEP4) },
-                onIrAInventario = {
-                    navController.navigate(Routes.INVENTORY) {
-                        popUpTo(Routes.HOME)
+            val vm = rememberSecadoViewModel(navController, entrada, secadoRepositorio, context)
+            val estado by vm.uiState.collectAsState()
+            Box(Modifier.fillMaxSize()) {
+                SecadoStep3Flow(
+                    viewModel = vm,
+                    onVerEnCurso = { navController.navigateTo(Routes.DRYING_STEP4) },
+                    onIrAInventario = {
+                        navController.navigate(Routes.INVENTORY) {
+                            popUpTo(Routes.HOME)
+                        }
                     }
-                }
-            )
+                )
+                // Solo después de que Room guardó el secado (iniciarSecado lo pone al terminar).
+                AvisoSecado(estado.avisoExito, vm::ocultarAvisoExito)
+            }
         }
-        composable(Routes.DRYING_STEP4) {
+        composable(Routes.DRYING_STEP4) { entrada ->
             // viewModel() ligado a esta entrada: el paso 5 lee de aqui cual secado se eligio.
             val vm: SecadosEnCursoViewModel = viewModel { SecadosEnCursoViewModel(secadoRepositorio) }
+            val estado4 by vm.uiState.collectAsState()
+            // Solo se lee (sin SavedStateHandle): el que escribe es el ViewModel del paso 5.
+            val borradorFin = remember { borradorSecado(context, TipoOperacion.SECADO_FIN, null) }
+            var finalizacionRevisada by rememberSaveable { mutableStateOf(false) }
+            var dialogoFinalizacion by rememberSaveable { mutableStateOf(false) }
+            // Abre la finalización que quedó a medias: el formulario (si el secado sigue en curso) o su gasto pendiente.
+            val seguirFinalizacion = { pendiente: BorradorFinSecado ->
+                if (pendiente.fase == FaseFinSecado.GASTO) {
+                    entrada.savedStateHandle[CLAVE_SECADO_RECUPERADO] = pendiente.secadoId
+                } else {
+                    vm.elegirSecado(pendiente.secadoId)
+                }
+                navController.navigateTo(Routes.DRYING_STEP5)
+            }
+            // Una finalización a medias de un secado que sigue en curso, o con su gasto pendiente.
+            fun pendienteVigente(): BorradorFinSecado? = decodificarBorradorFinSecado(borradorFin.leer())?.takeIf { b ->
+                b.fase == FaseFinSecado.GASTO || vm.uiState.value.secados.any { it.secado.id == b.secadoId }
+            }
+            // Al entrar (una vez por entrada) se retoma lo que quedó a medias. Si ese secado ya no está en curso
+            // (se canceló o se finalizó por otra vía), su borrador ya no sirve y se borra.
+            LaunchedEffect(estado4.cargando) {
+                if (estado4.cargando || finalizacionRevisada) return@LaunchedEffect
+                finalizacionRevisada = true
+                val guardada = decodificarBorradorFinSecado(borradorFin.leer()) ?: return@LaunchedEffect
+                val vigente = pendienteVigente()
+                if (vigente != null) seguirFinalizacion(vigente) else if (guardada.fase == FaseFinSecado.FORMULARIO) borradorFin.guardar(null)
+            }
             SecadoStep4Flow(
                 viewModel = vm,
-                onFinalizar = { navController.navigateTo(Routes.DRYING_STEP5) },
+                // Con otra finalización a medias se pregunta antes: no se pisa en silencio.
+                onFinalizar = {
+                    val pendiente = pendienteVigente()
+                    if (pendiente != null && pendiente.secadoId != vm.uiState.value.elegido?.secado?.id) {
+                        dialogoFinalizacion = true
+                    } else {
+                        navController.navigateTo(Routes.DRYING_STEP5)
+                    }
+                },
                 onSinSecados = { navController.salirDelSecado() },
                 onVolver = { navController.popBackStack() },
                 // Estado vacío: el paso 4 sale de la pila para que "atrás" desde el paso 1 no vuelva a una lista vacía.
@@ -800,23 +1080,60 @@ fun AppNavHost(
                     navController.navigate(Routes.DRYING_STEP1) { popUpTo(Routes.DRYING_STEP4) { inclusive = true } }
                 }
             )
+            if (dialogoFinalizacion) {
+                val cerrarYSeguir = {
+                    dialogoFinalizacion = false
+                    pendienteVigente()?.let(seguirFinalizacion)
+                    Unit
+                }
+                DialogoCafeSmart(
+                    titulo = TITULO_FINALIZACION_SIN_TERMINAR,
+                    mensaje = MENSAJE_FINALIZACION_SIN_TERMINAR,
+                    onDismiss = { dialogoFinalizacion = false },
+                    confirmar = AccionDialogo(BOTON_SEGUIR_FINALIZACION, EstiloAccion.PRINCIPAL, cerrarYSeguir, tag = "secado_seguir_finalizacion"),
+                    descartar = AccionDialogo(BOTON_FINALIZAR_ESTE_SECADO, EstiloAccion.DESTRUCTIVA_TEXTO, {
+                        dialogoFinalizacion = false
+                        // Solo se borra el borrador de finalización; el de inicio y los demás no se tocan.
+                        borradorFin.guardar(null)
+                        navController.navigateTo(Routes.DRYING_STEP5)
+                    }, tag = "secado_finalizar_este"),
+                )
+            }
         }
         composable(Routes.DRYING_STEP5) { entrada ->
             val enCurso = rememberSecadosEnCursoViewModel(navController, entrada, secadoRepositorio)
-            // ViewModel ligado a la entrada del paso 5, con el id del secado elegido en el paso 4 en este momento.
-            // Cada vez que se entra al paso 5 desde el 4 es una entrada nueva, asi que no arrastra un secado anterior.
+            val entradaPaso4 = remember(entrada) { navController.getBackStackEntry(Routes.DRYING_STEP4) }
+            // ViewModel ligado a la entrada del paso 5, con el id del secado elegido en el paso 4 en este momento (o el de
+            // un gasto pendiente que se retoma). Cada vez que se entra al paso 5 desde el 4 es una entrada nueva, asi que
+            // no arrastra un secado anterior. Lleva el borrador de finalización por cuenta.
             val vm: FinalizarSecadoViewModel = viewModel {
-                FinalizarSecadoViewModel(secadoRepositorio, enCurso.uiState.value.elegido?.secado?.id ?: SIN_SECADO)
+                val recuperado = entradaPaso4.savedStateHandle.remove<Long>(CLAVE_SECADO_RECUPERADO)
+                FinalizarSecadoViewModel(
+                    secadoRepositorio,
+                    recuperado ?: enCurso.uiState.value.elegido?.secado?.id ?: SIN_SECADO,
+                    borrador = borradorSecado(context, TipoOperacion.SECADO_FIN, createSavedStateHandle()),
+                )
             }
-            SecadoStep5Flow(
-                viewModel = vm,
-                enCurso = enCurso,
-                // El paso 5 NO sale de la pila: el paso 6 usa su ViewModel. Con gastos va al paso 7 (gastos del secado).
-                onConfirmado = { huboGastos ->
-                    navController.navigateTo(if (huboGastos) Routes.DRYING_STEP7 else Routes.DRYING_STEP6)
-                },
-                onVolver = { navController.popBackStack() }
-            )
+            val estado5 by vm.uiState.collectAsState()
+            // Secado ya finalizado con el gasto pendiente: se vuelve directo al paso 7 (una sola vez).
+            LaunchedEffect(estado5.irAGasto) {
+                if (estado5.irAGasto) {
+                    vm.gastoAbierto()
+                    navController.navigateTo(Routes.DRYING_STEP7)
+                }
+            }
+            Box(Modifier.fillMaxSize()) {
+                SecadoStep5Flow(
+                    viewModel = vm,
+                    enCurso = enCurso,
+                    // El paso 5 NO sale de la pila: el paso 6 usa su ViewModel. Con gastos va al paso 7 (gastos del secado).
+                    onConfirmado = { huboGastos ->
+                        navController.navigateTo(if (huboGastos) Routes.DRYING_STEP7 else Routes.DRYING_STEP6)
+                    },
+                    onVolver = { navController.popBackStack() }
+                )
+                if (!estado5.irAGasto) AvisoSecado(estado5.avisoRecuperacion, vm::ocultarAvisoRecuperacion)
+            }
         }
         composable(Routes.DRYING_STEP6) { entrada ->
             // "Atrás" del sistema lleva al inicio, no a los pasos anteriores del secado.
@@ -829,21 +1146,27 @@ fun AppNavHost(
             )
             val gastos by gastosVm.uiState.collectAsState()
             val estadoFinalizar by finalizar.uiState.collectAsState()
-            SecadoStep6Flow(
-                viewModel = finalizar,
-                gastosDelSecado = totalGastosDelSecado(gastos.gastos, estadoFinalizar.resultado?.secado?.id),
-                onRegistrarNuevo = {
-                    navController.navigate(Routes.DRYING_STEP1) {
-                        popUpTo(Routes.HOME)
-                    }
-                },
-                onIrAInventario = {
-                    navController.navigate(Routes.INVENTORY) {
-                        popUpTo(Routes.HOME)
-                    }
-                },
-                onSinResultado = { navController.popBackStack(Routes.HOME, inclusive = false) }
-            )
+            val gastosDelSecado = totalGastosDelSecado(gastos.gastos, estadoFinalizar.resultado?.secado?.id)
+            // Llegar aquí cierra el proceso: el borrador de finalización ya no hace falta.
+            LaunchedEffect(estadoFinalizar.resultado) { finalizar.resumenAbierto(conGastoRegistrado = gastosDelSecado != null) }
+            Box(Modifier.fillMaxSize()) {
+                SecadoStep6Flow(
+                    viewModel = finalizar,
+                    gastosDelSecado = gastosDelSecado,
+                    onRegistrarNuevo = {
+                        navController.navigate(Routes.DRYING_STEP1) {
+                            popUpTo(Routes.HOME)
+                        }
+                    },
+                    onIrAInventario = {
+                        navController.navigate(Routes.INVENTORY) {
+                            popUpTo(Routes.HOME)
+                        }
+                    },
+                    onSinResultado = { navController.popBackStack(Routes.HOME, inclusive = false) }
+                )
+                AvisoSecado(estadoFinalizar.avisoExito, finalizar::ocultarAvisoExito)
+            }
         }
         composable(Routes.DRYING_STEP7) { entrada ->
             // El secado ya se finalizo en el paso 5 (su ViewModel sigue en la pila): de el salen la tarjeta y el id.
@@ -851,7 +1174,40 @@ fun AppNavHost(
             val estadoFinalizar by finalizar.uiState.collectAsState()
             val resumen = estadoFinalizar.resultado?.paraGasto()
             if (resumen != null) {
-                GastosRoute(navController, entrada, registro = true, secado = resumen)
+                // El formulario de gasto es el de Gastos (ViewModel de HOME). Aquí solo se recuerda lo escrito en el
+                // borrador del secado y, al recuperar, se vuelve a poner. Guardar el gasto lo sigue haciendo Gastos.
+                val gastosVm: GastosViewModel = viewModel(
+                    viewModelStoreOwner = remember(entrada) { navController.getBackStackEntry(Routes.HOME) },
+                    factory = rememberGastosViewModelFactory()
+                )
+                val formulario = gastosVm.uiState.collectAsState().value.formulario
+                Box(Modifier.fillMaxSize()) {
+                    GastosRoute(navController, entrada, registro = true, secado = resumen)
+                    if (estadoFinalizar.avisoRecuperacion != null) {
+                        AvisoSecado(estadoFinalizar.avisoRecuperacion, finalizar::ocultarAvisoRecuperacion)
+                    } else {
+                        AvisoSecado(estadoFinalizar.avisoExito, finalizar::ocultarAvisoExito)
+                    }
+                }
+                val restaurar = estadoFinalizar.gastoParaRestaurar
+                LaunchedEffect(formulario.secadoId, restaurar) {
+                    if (restaurar != null && formulario.secadoId == resumen.secadoId) {
+                        gastosVm.editar {
+                            it.copy(
+                                concepto = restaurar.concepto, descripcion = restaurar.descripcion, monto = restaurar.monto,
+                                fecha = restaurar.fecha ?: it.fecha, tipo = restaurar.tipo ?: it.tipo, estado = restaurar.estado ?: it.estado,
+                            )
+                        }
+                        finalizar.gastoRestaurado()
+                    }
+                }
+                LaunchedEffect(formulario, restaurar) {
+                    if (restaurar == null && formulario.secadoId == resumen.secadoId) {
+                        finalizar.recordarGasto(
+                            GastoSecadoBorrador(formulario.concepto, formulario.descripcion, formulario.monto, formulario.fecha, formulario.tipo, formulario.estado)
+                        )
+                    }
+                }
             } else {
                 // Sin resultado (por ejemplo, la app se recreo) no hay secado al que asociar el gasto: al inicio.
                 LaunchedEffect(Unit) { navController.popBackStack(Routes.HOME, inclusive = false) }
@@ -877,8 +1233,8 @@ fun AppNavHost(
                 SettingsViewModel(
                     FirebaseSessionGateway,
                     negocios,
-                    PreferenciaNotificacionesLocal(context),
-                    gestorRecordatorios(context)::alCambiarInterruptor,
+                    PreferenciaNotificacionesLocal(context, FirebaseSessionGateway.usuarioActual()?.uid),
+                    gestorRecordatorios(context, FirebaseSessionGateway.usuarioActual()?.uid)::alCambiarInterruptor,
                 )
             }
             val settingsState by settingsViewModel.uiState.collectAsState()
@@ -931,7 +1287,15 @@ fun AppNavHost(
 
         composable(Routes.SETTINGS_CONTACTS) {
             val vm: com.cafesmart.app.viewmodel.contactos.ContactosViewModel = viewModel {
-                com.cafesmart.app.viewmodel.contactos.ContactosViewModel(compras)
+                com.cafesmart.app.viewmodel.contactos.ContactosViewModel(
+                    compras, ventas,
+                    // Formulario sin guardar: por cuenta y aparte en la demostración, como Compras y Ventas.
+                    BorradorDeOperacion(
+                        AlmacenBorradoresPreferencias(context),
+                        claveBorrador(TipoOperacion.CONTACTO, FirebaseSessionGateway.usuarioActual()?.uid, CuentaLocal.demo),
+                        createSavedStateHandle(),
+                    ),
+                )
             }
             val estado by vm.estado.collectAsState()
             com.cafesmart.app.ui.settings.ContactosScreen(estado, vm, onBack = { navController.popBackStack() })
@@ -940,7 +1304,7 @@ fun AppNavHost(
         composable(Routes.SETTINGS_LIMITS) {
             val configuracion = remember {
                 com.cafesmart.app.data.limites.ConfiguracionLimites(
-                    com.cafesmart.app.data.limites.AlmacenLimitesPreferencias(context)
+                    com.cafesmart.app.data.limites.AlmacenLimitesPreferencias(context, FirebaseSessionGateway.usuarioActual()?.uid)
                 )
             }
             com.cafesmart.app.ui.settings.LimitesEntradaScreen(configuracion, onBack = { navController.popBackStack() })
@@ -997,7 +1361,11 @@ fun AppNavHost(
         // pidió la clave propia; no hay otra entrada.
         composable(Routes.FINANCE_HISTORY) {
             val historialViewModel: HistorialFinancieroViewModel = viewModel {
-                HistorialFinancieroViewModel(FinanzasLocal(OrigenFinancieroRoom.de(context), ::fechaDeHoy), ::fechaDeHoy)
+                HistorialFinancieroViewModel(
+                    repositorio = FinanzasLocal(OrigenFinancieroRoom.de(context), ::fechaDeHoy),
+                    guardado = createSavedStateHandle(),
+                    hoy = ::fechaDeHoy
+                )
             }
             val historial by historialViewModel.estado.collectAsState()
             HistorialFinancieroScreen(
@@ -1005,8 +1373,30 @@ fun AppNavHost(
                 onBack = { navController.popBackStack() },
                 onFiltro = historialViewModel::cambiarFiltro,
                 onVerMas = historialViewModel::verMas,
-                onReintentar = historialViewModel::reintentar
+                onReintentar = historialViewModel::reintentar,
+                onBuscar = historialViewModel::buscar
             )
+        }
+
+        // Historiales de compras y de ventas: lo guardado en Room. Cada vez que se entra se crea un ViewModel nuevo, que lee en su init.
+        listOf(
+            Routes.PURCHASE_HISTORY to TipoOperacionHistorial.COMPRA,
+            Routes.SALES_HISTORY to TipoOperacionHistorial.VENTA,
+        ).forEach { (ruta, tipo) ->
+            composable(ruta) {
+                val historialViewModel: HistorialOperacionesViewModel = viewModel {
+                    HistorialOperacionesViewModel(tipo, HistorialOperacionesRepository.de(context), createSavedStateHandle())
+                }
+                val operaciones by historialViewModel.estado.collectAsState()
+                HistorialOperacionesScreen(
+                    estado = operaciones,
+                    onBack = { navController.popBackStack() },
+                    onPeriodo = historialViewModel::cambiarPeriodo,
+                    onAbrir = historialViewModel::abrir,
+                    onCerrarDetalle = historialViewModel::cerrarDetalle,
+                    onReintentar = historialViewModel::cargar,
+                )
+            }
         }
 
         // Ajustes · Capacidad de bodega: kilos que caben y peso del bulto (Negocio). Se abre desde Ajustes, Inicio e Inventario;
@@ -1020,6 +1410,12 @@ fun AppNavHost(
                 if (capacidadState.guardado) {
                     navController.previousBackStackEntry?.savedStateHandle?.set(CLAVE_AVISO_AJUSTES, AVISO_CAPACIDAD_GUARDADA)
                     navController.popBackStack()
+                }
+            }
+            LaunchedEffect(capacidadState.irAEmpresa) {
+                if (capacidadState.irAEmpresa) {
+                    capacidadViewModel.empresaAbierta()
+                    navController.navigateTo(Routes.SETTINGS_BUSINESS)
                 }
             }
             CapacidadBodegaScreen(
@@ -1055,6 +1451,32 @@ fun AppNavHost(
         }
     }
 
+    if (cargandoCuenta) {
+        // Bloquea toques y "Atrás" mientras se inicia sesión o se crea la cuenta: no se envía dos veces ni se sale
+        // a mitad. Sin esperas artificiales: dura lo que tarden Firebase y Room.
+        BackHandler {}
+        Box(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }
+                .testTag("carga_cuenta")
+        ) { LoadingScreen() }
+    }
+    }
+
+    negocioSinGuardar?.let { data ->
+        AppErrorDialog(
+            title = "Registro incompleto",
+            message = AVISO_NEGOCIO_SIN_GUARDAR,
+            primaryButtonText = "Reintentar",
+            secondaryButtonText = null,
+            onRetry = { guardarNegocio(data) },
+            onBack = {},
+            // Sin cerrar con la "x": el negocio debe quedar guardado (también se completa al volver a iniciar sesión).
+            onDismiss = {},
+        )
+    }
+
     // Diálogos de ayuda, recuperación, soporte, avisos y error de registro.
     AuthDialogs(
         state = dialogs,
@@ -1067,7 +1489,13 @@ fun AppNavHost(
 // Aviso de éxito que otra pantalla deja a Ajustes (se lee en su SavedStateHandle).
 private const val CLAVE_AVISO_AJUSTES = "aviso_ajustes"
 private const val AVISO_NEGOCIO_GUARDADO = "Datos del negocio guardados"
-private const val AVISO_CAPACIDAD_GUARDADA = "Capacidad de bodega guardada"
+// Diálogo de "Vender sublote" con otra venta sin terminar (textos propuestos, pendientes de confirmar con el equipo).
+private const val TITULO_VENTA_SIN_TERMINAR = "Tienes una venta sin terminar"
+private const val MENSAJE_VENTA_SIN_TERMINAR = "Si vendes este sublote, se descarta la venta que dejaste a medias."
+private const val BOTON_SEGUIR_VENTA_ANTERIOR = "Seguir esa venta"
+private const val BOTON_VENDER_ESTE_SUBLOTE = "Vender este sublote"
+private const val AVISO_NEGOCIO_SIN_GUARDAR = "No se pudo guardar la información del negocio. Inténtalo nuevamente."
+private const val AVISO_CAPACIDAD_GUARDADA = "Capacidad de bodega actualizada correctamente"
 
 private fun NavBackStackEntry.subloteDeVenta(): Long? =
     savedStateHandle.get<Long>(Routes.ARG_SALE_BATCH_ID)?.takeIf { it > 0L }
@@ -1080,17 +1508,29 @@ private fun NavBackStackEntry.subloteDeVenta(): Long? =
 private fun rememberSaleViewModel(navController: NavHostController, entrada: NavBackStackEntry): SaleViewModel {
     val entradaPaso1 = remember(entrada) { navController.getBackStackEntry(Routes.SALE_STEP1_ENTRY) }
     val contexto = LocalContext.current
-    // El ViewModel ya existe (lo creo el paso 1); la fabrica solo se usa si la entrada se restaura sin el.
-    val viewModel: SaleViewModel =
-        viewModel(entradaPaso1) {
-            SaleViewModel(VentaRepository.de(contexto), InventoryRepository.de(contexto), entradaPaso1.subloteDeVenta())
-        }
+    // El ViewModel ya existe (lo creo el paso 1); la fabrica solo se usa si Android cerro el proceso y la pila se
+    // restaura directamente en el paso 2 o 3. Lleva el MISMO borrador por cuenta que el paso 1: sin él, la venta
+    // quedaba vacía y el borrador viejo seguía guardado con otro identificador de operación.
+    val viewModel: SaleViewModel = viewModel(entradaPaso1) {
+        SaleViewModel(
+            VentaRepository.de(contexto), InventoryRepository.de(contexto),
+            BorradorDeOperacion(
+                AlmacenBorradoresPreferencias(contexto),
+                claveBorrador(TipoOperacion.VENTA, FirebaseSessionGateway.usuarioActual()?.uid, CuentaLocal.demo),
+                createSavedStateHandle(),
+            ),
+            entradaPaso1.subloteDeVenta(),
+        )
+    }
     // Si el ViewModel se creo al restaurar el paso 2 o 3 (sin pasar por el paso 1) no tendria clientes ni inventario.
     // Las dos llamadas son seguras si ya estaban hechas: observarInventario no lee dos veces y cargarClientes solo recarga.
     LaunchedEffect(viewModel) {
         viewModel.cargarClientes()
         viewModel.observarInventario()
     }
+    // La pila restaurada ya está en el paso recuperado: el paso 1 no debe volver a abrirlo al regresar a él.
+    val irAPaso = viewModel.uiState.collectAsState().value.irAPaso
+    LaunchedEffect(irAPaso) { if (irAPaso != null) viewModel.pasoRecuperadoAbierto() }
     return viewModel
 }
 
@@ -1102,11 +1542,43 @@ private fun rememberSaleViewModel(navController: NavHostController, entrada: Nav
 private fun rememberSecadoViewModel(
     navController: NavHostController,
     entrada: NavBackStackEntry,
-    repositorio: SecadoRepository
+    repositorio: SecadoRepository,
+    contexto: Context
 ): SecadoViewModel {
     val entradaPaso1 = remember(entrada) { navController.getBackStackEntry(Routes.DRYING_STEP1) }
-    return viewModel(entradaPaso1) { SecadoViewModel(repositorio) }
+    // La fabrica solo se usa si Android cerro el proceso y la pila se restaura en el paso 2 o 3: lleva el MISMO
+    // borrador que el paso 1 para que lo elegido no se pierda.
+    return viewModel(entradaPaso1) {
+        SecadoViewModel(repositorio, borradorSecado(contexto, TipoOperacion.SECADO_INICIO, createSavedStateHandle()))
+    }
 }
+
+/** Borrador de Secado de la cuenta activa (separado en la variante de demostración). */
+private fun borradorSecado(contexto: Context, tipo: TipoOperacion, estado: SavedStateHandle?) = BorradorDeOperacion(
+    AlmacenBorradoresPreferencias(contexto),
+    claveBorrador(tipo, FirebaseSessionGateway.usuarioActual()?.uid, CuentaLocal.demo),
+    estado,
+)
+
+/** Aviso de arriba de Secado: verde al recuperar o guardar; rojo si el borrador cambió y hay que revisarlo. */
+@Composable
+private fun AvisoSecado(mensaje: String?, onOculto: () -> Unit) {
+    com.cafesmart.app.ui.components.AvisoSuperior(
+        aviso = mensaje?.let {
+            AvisoUi(it, if (it == AVISO_SECADO_CAMBIO_INVENTARIO) com.cafesmart.app.ui.components.TipoAviso.ERROR else com.cafesmart.app.ui.components.TipoAviso.EXITO)
+        },
+        onOculto = onOculto,
+    )
+}
+
+// El paso 4 deja aquí el secado cuyo gasto pendiente se retoma; el paso 5 lo lee una vez.
+private const val CLAVE_SECADO_RECUPERADO = "secado_recuperado"
+
+// Textos propuestos (por confirmar con el equipo), en la misma línea que el diálogo de Ventas.
+private const val TITULO_FINALIZACION_SIN_TERMINAR = "Tienes una finalización sin terminar"
+private const val MENSAJE_FINALIZACION_SIN_TERMINAR = "Si finalizas este secado, se descarta lo que dejaste a medias en el otro."
+private const val BOTON_SEGUIR_FINALIZACION = "Seguir esa finalización"
+private const val BOTON_FINALIZAR_ESTE_SECADO = "Finalizar este secado"
 
 /** Id para un FinalizarSecadoViewModel sin secado: ningun secado lo tiene, asi que la pantalla dice que ya no esta en curso. */
 private const val SIN_SECADO = -1L
@@ -1133,7 +1605,11 @@ private fun rememberFinalizarSecadoViewModel(
     repositorio: SecadoRepository
 ): FinalizarSecadoViewModel {
     val entradaPaso5 = remember(entrada) { navController.getBackStackEntry(Routes.DRYING_STEP5) }
-    return viewModel(entradaPaso5) { FinalizarSecadoViewModel(repositorio, SIN_SECADO) }
+    val contexto = LocalContext.current
+    // Sin secado elegido el ViewModel toma el del borrador: así el paso 6 o 7 restaurado no pierde el secado.
+    return viewModel(entradaPaso5) {
+        FinalizarSecadoViewModel(repositorio, SIN_SECADO, borrador = borradorSecado(contexto, TipoOperacion.SECADO_FIN, createSavedStateHandle()))
+    }
 }
 
 /** La Activity que contiene este contexto (Credential Manager la necesita para abrir el selector de Google). */
@@ -1184,5 +1660,16 @@ private fun NavPlaceholder(
                 navController.navigate(target) { launchSingleTop = true }
             }
         }
+    )
+}
+
+/** Aviso al recuperar una venta interrumpida: verde si todo sigue igual, rojo si hay algo que corregir. */
+@Composable
+private fun AvisoRecuperacionVenta(mensaje: String?, onOculto: () -> Unit) {
+    com.cafesmart.app.ui.components.AvisoSuperior(
+        aviso = mensaje?.let {
+            AvisoUi(it, if (it == com.cafesmart.app.viewmodel.sale.AVISO_BORRADOR_RECUPERADO) com.cafesmart.app.ui.components.TipoAviso.EXITO else com.cafesmart.app.ui.components.TipoAviso.ERROR)
+        },
+        onOculto = onOculto,
     )
 }

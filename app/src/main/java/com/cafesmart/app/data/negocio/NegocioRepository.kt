@@ -5,11 +5,15 @@ import com.cafesmart.app.data.local.AppDatabase
 import com.cafesmart.app.data.local.NegocioDao
 import com.cafesmart.app.data.local.NegocioEntity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 // Acceso al negocio guardado. Es una interfaz para probar con JUnit sin Room (versión falsa en las pruebas).
 interface NegocioRepository {
     suspend fun guardar(negocio: NegocioEntity)
     fun observar(uid: String): Flow<NegocioEntity?>
+
+    /** El negocio guardado ahora mismo, o null si la cuenta no tiene. */
+    suspend fun leer(uid: String): NegocioEntity? = observar(uid).first()
 
     companion object {
         /** Versión real, sobre Room. */

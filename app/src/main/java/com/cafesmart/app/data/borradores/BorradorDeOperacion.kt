@@ -34,10 +34,18 @@ class AlmacenBorradoresMemoria : AlmacenBorradores {
 }
 
 /** Tipos de operación con borrador. */
-enum class TipoOperacion(val prefijo: String) { COMPRA("compra"), VENTA("venta") }
+enum class TipoOperacion(val prefijo: String) {
+    COMPRA("compra"), VENTA("venta"), CONTACTO("contacto"),
+    // Secado tiene dos: empezar uno (pasos 1 y 2) y finalizar uno que ya está en Room (pasos 5 y 7).
+    SECADO_INICIO("secado_inicio"), SECADO_FIN("secado_fin"),
+}
 
-/** "compra:<uid>" o "compra:sin_sesion". El uid identifica la cuenta, no es un secreto. */
-fun claveBorrador(tipo: TipoOperacion, uid: String?): String = "${tipo.prefijo}:${uid ?: "sin_sesion"}"
+/**
+ * "compra:<uid>" o "compra:sin_sesion". El uid identifica la cuenta, no es un secreto. En la variante de demostración
+ * ([demo]) se agrega ":demo": un borrador real y uno de demostración nunca se mezclan.
+ */
+fun claveBorrador(tipo: TipoOperacion, uid: String?, demo: Boolean = false): String =
+    "${tipo.prefijo}:${uid ?: "sin_sesion"}" + if (demo) ":demo" else ""
 
 /**
  * El borrador de UNA operación de UNA cuenta. Primero se lee el de SavedStateHandle (es el más reciente si Android

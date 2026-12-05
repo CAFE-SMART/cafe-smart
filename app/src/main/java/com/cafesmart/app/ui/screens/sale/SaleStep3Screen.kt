@@ -27,7 +27,8 @@ import com.cafesmart.app.ui.components.AppErrorDialog
 import com.cafesmart.app.ui.components.CancelarSheet
 import com.cafesmart.app.ui.components.ContinueButton
 import com.cafesmart.app.ui.screens.purchase.PurchaseBottomBar
-import com.cafesmart.app.ui.screens.purchase.PurchaseDatePickerDialog
+import com.cafesmart.app.ui.components.CalendarioCafeSmart
+import com.cafesmart.app.viewmodel.sale.FECHA_MINIMA_VENTA
 import com.cafesmart.app.ui.screens.purchase.PurchaseHeader
 import com.cafesmart.app.ui.screens.purchase.ResumenPago
 import com.cafesmart.app.ui.screens.purchase.TarjetaCafeResumen
@@ -135,10 +136,12 @@ fun SaleStep3Screen(
     }
 
     if (mostrarCalendario) {
-        PurchaseDatePickerDialog(
+        CalendarioCafeSmart(
             fechaMilis = estado.fechaMilis,
             onFechaChange = onFechaChange,
-            onCerrar = { mostrarCalendario = false }
+            onCerrar = { mostrarCalendario = false },
+            fechaMinima = FECHA_MINIMA_VENTA,
+            fechaMaxima = estado.hoy
         )
     }
 

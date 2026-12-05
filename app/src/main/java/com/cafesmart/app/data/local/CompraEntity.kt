@@ -24,11 +24,15 @@ import androidx.room.PrimaryKey
             onDelete = ForeignKey.RESTRICT,
         ),
     ],
-    indices = [Index(value = ["productor_id"])],
+    // operacion_id único (RN-G-35): la misma compra confirmada dos veces (app interrumpida) no se guarda dos veces.
+    indices = [Index(value = ["productor_id"]), Index(value = ["operacion_id"], unique = true)],
 )
 data class CompraEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     @ColumnInfo(name = "productor_id") val productorId: Long? = null,
     val fecha: Long,
     @ColumnInfo(name = "total_pagado") val totalPagado: Long,
+    // Identificador único de la operación, creado en el teléfono al empezar el borrador (versión 7). null en las
+    // compras anteriores.
+    @ColumnInfo(name = "operacion_id") val operacionId: String? = null,
 )

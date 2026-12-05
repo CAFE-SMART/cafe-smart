@@ -68,6 +68,7 @@ fun SaleStep1Screen(
     onContinuar: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onHistorial: (() -> Unit)? = null,
     onReintentarSublote: () -> Unit = {},
 ) {
     // Estado visual: si la hoja "Clientes" esta abierta
@@ -92,6 +93,7 @@ fun SaleStep1Screen(
                 paso = 1,
                 pregunta = "¿A quién le vendes?",
                 onBack = onBack,
+                onHistorial = onHistorial,
                 titulo = "Registro de venta",
                 // Desde el detalle de un sublote la venta tiene 2 pasos; la venta normal, 3.
                 pasos = if (estado.subloteDeInventarioId != null) 2 else PURCHASE_STEPS

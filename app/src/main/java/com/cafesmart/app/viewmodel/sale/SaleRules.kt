@@ -178,6 +178,14 @@ fun textoComprado(dias: Int): String = when {
     else -> "Comprado hace $dias días"
 }
 
+// Un sublote que nació de un secado (secadoId) no se compró: su fecha de ingreso es la del secado.
+// "Secado hoy" / "Secado hace 1 día"; los demás siguen con textoComprado.
+fun textoIngreso(dias: Int, desdeSecado: Boolean): String = if (!desdeSecado) textoComprado(dias) else when {
+    dias <= 0 -> "Secado hoy"
+    dias == 1 -> "Secado hace 1 día"
+    else -> "Secado hace $dias días"
+}
+
 // "1 sublote · 200 kg" / "2 sublotes · 280 kg"
 fun resumenGrupo(cantidad: Int, kg: Double): String =
     "$cantidad ${if (cantidad == 1) "sublote" else "sublotes"} · ${formatoKg(kg)}"
@@ -187,7 +195,8 @@ fun resumenGrupo(cantidad: Int, kg: Double): String =
 fun costoPromedio(elegidos: List<SubloteElegido>): Long {
     val kg = elegidos.sumOf { it.cantidadKg }
     if (kg <= 0.0) return 0
-    return (elegidos.sumOf { it.cantidadKg * it.sublote.sublote.costoKg } / kg).aPesos()
+    // Con merma de ajustes cuenta el costo efectivo (CostoMerma.kt), que es lo que costará vender ese café.
+    return (elegidos.sumOf { it.cantidadKg * it.sublote.sublote.costoEfectivoKg } / kg).aPesos()
 }
 
 // Ayuda del campo de precio: "Entre $ 1.000 y $ 100.000. Costo promedio: $ 18.000 por kg."

@@ -109,4 +109,41 @@ class AjusteSubloteRepositoryTest {
         rep2.registrar(SolicitudAjuste(id, 116.0))
         assertEquals(listOf(116.0, 118.0), repositorio.observarAjustes(id).first().map { it.pesoNuevoKg })
     }
+
+    // Tipo de ajuste (merma de ajustes, tarjeta #87): la pérdida y la corrección sin pago no sacan costo; la corrección
+    // con pago saca los kg de compra de lo que bajó.
+    @Test fun perdidaFisica_guardaElTipoYNoSacaCosto() = runTest {
+        val id = sublote120()
+        repositorio.registrar(SolicitudAjuste(id, 108.0))
+        val registro = ajustes.filas.value.single()
+        assertEquals("MERMA", registro.tipo)
+        assertEquals(0.0, registro.kgCosto, 0.0)
+    }
+
+    @Test fun correccionConPago_sacaLosKgDeCompraDeLoQueBajo() = runTest {
+        val id = sublote120()
+        // Ya había merma: 120 kg de compra en 120 kg disponibles → sin pendiente (null). Bajan 12 kg pagados de más.
+        repositorio.registrar(SolicitudAjuste(id, 108.0, tipo = com.cafesmart.app.data.model.TipoAjuste.CORRECCION_CON_PAGO))
+        val registro = ajustes.filas.value.single()
+        assertEquals("CORRECCION_CON_PAGO", registro.tipo)
+        assertEquals(12.0, registro.kgCosto, 1e-9)
+    }
+
+    @Test fun correccionConPago_conMermaPrevia_sacaAlCostoVigente() = runTest {
+        val id = sublote120()
+        // 120 kg de compra quedaron en 108 kg (merma previa). Corregir 10,8 kg pagados de más saca 12 kg de compra.
+        val conPendiente = RoomAjusteSubloteRepository(ajustes, sublotes, transaccion, ahoraMillis = { 3_000L }, kgCostoPendiente = { 120.0 })
+        sublotes.ajustarPeso(id, 108.0)
+        conPendiente.registrar(SolicitudAjuste(id, 97.2, tipo = com.cafesmart.app.data.model.TipoAjuste.CORRECCION_CON_PAGO))
+        assertEquals(12.0, ajustes.filas.value.single().kgCosto, 1e-9)
+    }
+
+    @Test fun correccionSinPago_noSacaCosto() = runTest {
+        val id = sublote120()
+        repositorio.registrar(SolicitudAjuste(id, 108.0, tipo = com.cafesmart.app.data.model.TipoAjuste.CORRECCION))
+        val registro = ajustes.filas.value.single()
+        assertEquals("CORRECCION", registro.tipo)
+        assertEquals(0.0, registro.kgCosto, 0.0)
+        assertEquals(com.cafesmart.app.data.model.TipoAjuste.CORRECCION, repositorio.observarAjustes(id).first().single().tipo)
+    }
 }

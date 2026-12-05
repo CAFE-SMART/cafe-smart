@@ -36,6 +36,7 @@ class RepositorioDeComprasFalso(productores: List<Productor> = emptyList()) : Pu
     // true = leer, guardar o modificar productores falla.
     var fallarAlListar = false
     var fallarAlGuardarProductor = false
+    var fallarAlEliminar = false
 
     // Si se da, cada compra guardada suma sus kilos a la bodega, como pasaria con los sublotes en Room.
     var bodega: OcupacionFalsa? = null
@@ -51,6 +52,14 @@ class RepositorioDeComprasFalso(productores: List<Productor> = emptyList()) : Pu
         val guardado = productor.copy(id = (productores.maxOfOrNull { it.id } ?: 0L) + 1)
         productores += guardado
         return ResultadoProductor.Guardado(guardado)
+    }
+
+    override suspend fun eliminarProductor(id: Long): com.cafesmart.app.data.purchase.ResultadoEliminacion {
+        if (fallarAlEliminar) throw IllegalStateException("fallo simulado al eliminar el productor")
+        val n = compras.count { it.productorId == id }
+        if (n > 0) return com.cafesmart.app.data.purchase.ResultadoEliminacion.ConOperaciones(n)
+        productores.removeAll { it.id == id }
+        return com.cafesmart.app.data.purchase.ResultadoEliminacion.Eliminado
     }
 
     override suspend fun actualizarProductor(productor: Productor): ResultadoProductor {
@@ -69,6 +78,18 @@ class RepositorioDeComprasFalso(productores: List<Productor> = emptyList()) : Pu
         bodega?.let { it.kg += cafes.sumOf { c -> c.pesoKg } }
         return compras.size.toLong()
     }
+
+    // Como Room (RN-G-35): recuerda el identificador de cada compra confirmada y no la guarda dos veces.
+    val operaciones = mutableSetOf<String>()
+
+    override suspend fun registrarCompra(productorId: Long?, fecha: Fecha, cafes: List<CafeValidado>, operacionId: String?): Long {
+        if (operacionId != null && operacionId in operaciones) return compras.size.toLong()
+        val id = registrarCompra(productorId, fecha, cafes)
+        operacionId?.let { operaciones += it }
+        return id
+    }
+
+    override suspend fun operacionRegistrada(operacionId: String): Boolean = operacionId in operaciones
 }
 
 /** ViewModel con los 3 productores de ejemplo ya cargados, como los dejaria Room. */

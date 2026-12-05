@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.cafesmart.app.data.purchase.ModoProductor
 import com.cafesmart.app.data.model.Productor
 import com.cafesmart.app.data.model.TipoDocumento
+import com.cafesmart.app.ui.components.BarraBusqueda
 import com.cafesmart.app.ui.components.AppBottomSheet
 import com.cafesmart.app.ui.components.AppIcons
 import com.cafesmart.app.ui.components.ContinueButton
@@ -69,6 +70,7 @@ fun PurchaseStep1Screen(
     onContinuar: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onHistorial: (() -> Unit)? = null,
     // "Configurar ahora" del aviso de capacidad sin configurar: abre Ajustes → Capacidad de bodega.
     onConfigurarCapacidad: () -> Unit = {}
 ) {
@@ -93,7 +95,12 @@ fun PurchaseStep1Screen(
                 .verticalScroll(rememberScrollState())
         ) {
             // Encabezado comun: flecha, titulo, paso y pregunta.
-            PurchaseHeader(paso = 1, pregunta = "¿A quién le compras el café?", onBack = onBack)
+            PurchaseHeader(
+                paso = 1,
+                pregunta = "¿A quién le compras el café?",
+                onBack = onBack,
+                onHistorial = onHistorial
+            )
 
             Column(
                 modifier = Modifier.padding(horizontal = Spacing.s20, vertical = Spacing.s16),
@@ -277,7 +284,7 @@ fun BuscadorPersonas(
     filas: @Composable ColumnScope.() -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-        ProducerSearchField(busqueda = busqueda, onBusquedaChange = onBusquedaChange, placeholder = placeholder)
+        BarraBusqueda(valor = busqueda, onValueChange = onBusquedaChange, placeholder = placeholder)
 
         // Si no hay nadie muestra el mensaje; si hay, muestra la lista.
         if (mensajeListaVacia != null) {

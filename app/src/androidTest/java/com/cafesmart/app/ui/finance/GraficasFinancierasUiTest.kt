@@ -58,25 +58,35 @@ class GraficasFinancierasUiTest {
         GraficasUiState(PeriodoFinanciero.SEMANA, false, distribucion, b, true, semana = semana)
 
     private fun tooltip() = compose.onNodeWithTag("balance_tooltip", useUnmergedTree = true)
-    private fun barra(dia: Int, ingresos: Boolean) =
-        compose.onNodeWithTag("barra_${dia}_${if (ingresos) "ingresos" else "costos"}", useUnmergedTree = true)
+    /** Nodo de TalkBack del día (uno por día, con las dos barras). */
+    private fun dia(d: Int) = compose.onNodeWithTag("balance_dia_$d", useUnmergedTree = true)
+
+    /** Toca la barra como la persona: ingresos en la mitad izquierda de la columna del día, costos en la derecha. */
+    private fun tocarBarra(d: Int, ingresos: Boolean) =
+        dia(d).performTouchInput { click(Offset(if (ingresos) width * 0.25f else width * 0.75f, centerY)) }
+
+    /** Ejecuta una acción de TalkBack del día por su nombre ("Mostrar ingresos" o "Mostrar costos y gastos"). */
+    private fun accion(d: Int, nombre: String) {
+        val accion = dia(d).fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label == nombre }
+        compose.runOnIdle { accion.action() }
+    }
 
     @Test fun gb03_gb04_gb05_tocarBarrasMuestraUnSoloValor() {
         compose.setContent { CafesmartTheme { GraficasFinancieras(semanaConDatos()) } }
-        barra(6, true).performTouchInput { click(center) }
+        tocarBarra(6, true)
         tooltip().assertContentDescriptionEquals("Valor seleccionado $350.000")
-        barra(6, true).assertIsSelected()
-        barra(6, false).performTouchInput { click(center) }
+        dia(6).assertIsSelected()
+        tocarBarra(6, false)
         tooltip().assertContentDescriptionEquals("Valor seleccionado $120.000")
         assertEquals(1, compose.onAllNodesWithTagCount("balance_tooltip"))
         // GB-06: barra del primer día (borde izquierdo).
-        barra(1, true).performTouchInput { click(center) }
+        tocarBarra(1, true)
         tooltip().assertContentDescriptionEquals("Valor seleccionado $100.000")
     }
 
     @Test fun gb14_tocarFueraDeLasBarrasOcultaElTooltip() {
         compose.setContent { CafesmartTheme { GraficasFinancieras(semanaConDatos()) } }
-        barra(3, true).performTouchInput { click(center) }
+        tocarBarra(3, true)
         tooltip().assertExists()
         // Zona del eje vertical (a la izquierda de las barras).
         compose.onNodeWithTag("balance_grafica").performTouchInput { click(Offset(4f, centerY)) }
@@ -86,7 +96,7 @@ class GraficasFinancierasUiTest {
     @Test fun gb15_rf03_cambiarDePeriodoLimpiaLaSeleccion() {
         var estado by mutableStateOf(semanaConDatos())
         compose.setContent { CafesmartTheme { GraficasFinancieras(estado) } }
-        barra(6, true).performTouchInput { click(center) }
+        tocarBarra(6, true)
         tooltip().assertExists()
         estado = GraficasUiState(PeriodoFinanciero.HOY, false, distribucion, null, true, semana = semana)
         compose.waitForIdle()
@@ -98,12 +108,16 @@ class GraficasFinancierasUiTest {
 
     @Test fun gb16_gb17_sinControlesExtraYConTalkBack() {
         compose.setContent { CafesmartTheme { GraficasFinancieras(semanaConDatos()) } }
-        // Lo único que se puede tocar son las 14 barras (sin botones de días, ingresos o costos).
-        assertEquals(14, compose.onAllNodes(hasClickAction(), useUnmergedTree = true).fetchSemanticsNodes().size)
-        barra(6, false).assertContentDescriptionEquals("viernes 27 de noviembre, costos y gastos $120.000")
-        // TalkBack: la acción de la barra selecciona y muestra el valor, aunque la barra sea pequeña.
-        barra(1, false).performSemanticsAction(SemanticsActions.OnClick)
+        // Para TalkBack hay un nodo por día (7), sin botones extra de ingresos o costos.
+        assertEquals(7, compose.onAllNodes(hasClickAction(), useUnmergedTree = true).fetchSemanticsNodes().size)
+        dia(6).assertContentDescriptionEquals("viernes 27 de noviembre: ingresos $350.000; costos y gastos $120.000")
+        // TalkBack: tocar dos veces muestra los ingresos; las acciones muestran cada valor del día.
+        dia(1).performSemanticsAction(SemanticsActions.OnClick)
+        tooltip().assertContentDescriptionEquals("Valor seleccionado $100.000")
+        accion(1, "Mostrar costos y gastos")
         tooltip().assertContentDescriptionEquals("Valor seleccionado $40.000")
+        accion(1, "Mostrar ingresos")
+        tooltip().assertContentDescriptionEquals("Valor seleccionado $100.000")
     }
 
     @Test fun gd_donaConTotalYCategorias() {

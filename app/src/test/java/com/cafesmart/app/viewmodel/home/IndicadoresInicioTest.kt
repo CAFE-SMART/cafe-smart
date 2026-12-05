@@ -94,6 +94,17 @@ class IndicadoresInicioTest {
         assertEquals(2, movimientosRecientes(comprasRegistradas(lista, lotes(), emptyMap()), null, cuantos = 2).size)
     }
 
+    @Test fun inicioMuestraSoloLosTresMasRecientesMezclandoComprasYVentasPorHora() {
+        val c = { h: Long, n: String -> com.cafesmart.app.data.finanzas.CompraRegistrada(hoy, 1_000, n, instante = h) }
+        val v = { h: Long, n: String -> com.cafesmart.app.data.finanzas.VentaRegistrada(hoy, 1.0, 20_000.0, 10_000.0, 0.0, n, instante = h) }
+        val movs = movimientosRecientes(
+            listOf(c(4, "C4"), c(1, "C1"), com.cafesmart.app.data.finanzas.CompraRegistrada(ayer, 1_000, "Ayer", instante = 9)),
+            listOf(v(2, "V2"), v(5, "V5"), v(3, "V3")),
+        )
+        // El límite se aplica al conjunto ya ordenado: la venta 5, la compra 4 y la venta 3 (no 3 por tipo).
+        assertEquals(listOf("Venta · V5", "Compra · C4", "Venta · V3"), movs.map { it.titulo })
+    }
+
     @Test fun sinOperacionesTodoQuedaVacio() {
         val i = indicadoresDelDia(emptyList(), emptyList(), null, hoy)
         assertEquals(0, i.compras.compras); assertEquals(0L, i.pagadoComprasPesos)

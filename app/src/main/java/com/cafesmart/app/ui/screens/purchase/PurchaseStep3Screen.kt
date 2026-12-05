@@ -1,5 +1,6 @@
 package com.cafesmart.app.ui.screens.purchase
 
+import com.cafesmart.app.ui.components.CalendarioCafeSmart
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -160,7 +161,7 @@ fun PurchaseStep3Screen(
     }
 
     if (mostrarCalendario) {
-        PurchaseDatePickerDialog(
+        CalendarioCafeSmart(
             fechaMilis = estado.fechaMilis,
             onFechaChange = onFechaChange,
             onCerrar = { mostrarCalendario = false }

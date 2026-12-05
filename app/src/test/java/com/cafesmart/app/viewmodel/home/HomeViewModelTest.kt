@@ -71,6 +71,18 @@ class HomeViewModelTest {
         assertEquals(ComprasDelDia(0, 0.0, 0), e.delDia)
         assertTrue(e.sublotesAntiguos.isEmpty())
         assertEquals(0, e.cantidadSublotes)
+        // Movimientos recientes: estado vacío real, sin datos de ejemplo.
+        assertTrue(e.movimientos.isEmpty())
+        assertEquals(EstadoMovimientosInicio.Vacio, estadoMovimientosInicio(e.cargando, e.error, e.movimientos, e.hoy))
+    }
+
+    @Test
+    fun conCuatroComprasInicioMuestraSoloLasTresMasRecientes() {
+        repeat(4) { comprar(cafe("Verde", Calidad.BUENA, 10.0 + it)) }
+        val e = inicio(NegocioDeLaCuenta(null)).uiState.value
+        val lista = estadoMovimientosInicio(e.cargando, e.error, e.movimientos, e.hoy) as EstadoMovimientosInicio.Lista
+        assertEquals(listOf("Café verde · 13 kg", "Café verde · 12 kg", "Café verde · 11 kg"), lista.movimientos.map { it.detalle })
+        assertEquals(false, lista.ningunoHoy)
     }
 
     @Test

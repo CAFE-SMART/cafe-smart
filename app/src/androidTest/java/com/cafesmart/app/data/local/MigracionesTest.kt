@@ -21,6 +21,9 @@ class MigracionesTest {
     private val contexto = InstrumentationRegistry.getInstrumentation().targetContext
     private val nombre = "migraciones-prueba-${System.nanoTime()}.db"
 
+    // Cada prueba borra solo su propia base temporal (con su -wal/-shm/-journal), así no se acumulan en la app.
+    @After fun borrarBaseTemporal() { contexto.deleteDatabase(nombre) }
+
 
     private val esquemaV3 = listOf(
         "CREATE TABLE IF NOT EXISTS `negocio` (`uid` TEXT NOT NULL, `nombre` TEXT NOT NULL, `tipo` TEXT NOT NULL, `telefono` TEXT NOT NULL, `capacidad_bodega_kg` REAL NOT NULL, `peso_bulto_kg` REAL NOT NULL, `creado_en` INTEGER NOT NULL, PRIMARY KEY(`uid`))",
@@ -102,12 +105,76 @@ class MigracionesTest {
     private fun contar(db: AppDatabase, sql: String): Int =
         db.openHelper.readableDatabase.query(sql).use { it.moveToFirst(); it.getInt(0) }
 
+    // La base actual (v9) llevada a como era la v8: ajuste_sublote sin tipo ni kg_costo, y venta_sublote y
+    // secado_sublote sin kg_costo (se reconstruyen con su SQL de la v8, con los mismos datos).
+    private fun aVersion8(db: SQLiteDatabase) {
+        db.execSQL("PRAGMA foreign_keys = OFF")
+        db.execSQL("DROP TABLE ajuste_sublote")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `ajuste_sublote` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sublote_id` INTEGER NOT NULL, `peso_anterior_kg` REAL NOT NULL, `peso_nuevo_kg` REAL NOT NULL, `humedad_porcentaje` REAL, `factor_rendimiento` INTEGER, `motivo` TEXT, `fecha` INTEGER NOT NULL, FOREIGN KEY(`sublote_id`) REFERENCES `sublote`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_ajuste_sublote_sublote_id` ON `ajuste_sublote` (`sublote_id`)")
+        db.execSQL("CREATE TABLE `_vs8` (`venta_id` INTEGER NOT NULL, `sublote_id` INTEGER NOT NULL, `peso_kg` REAL NOT NULL, `precio_kg` INTEGER NOT NULL, `costo_kg_registrado` INTEGER, `gastos_registrados` INTEGER, `ultimo_gasto_id` INTEGER, PRIMARY KEY(`venta_id`, `sublote_id`), FOREIGN KEY(`venta_id`) REFERENCES `venta`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`sublote_id`) REFERENCES `sublote`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )")
+        db.execSQL("INSERT INTO `_vs8` SELECT `venta_id`, `sublote_id`, `peso_kg`, `precio_kg`, `costo_kg_registrado`, `gastos_registrados`, `ultimo_gasto_id` FROM `venta_sublote`")
+        db.execSQL("DROP TABLE `venta_sublote`")
+        db.execSQL("ALTER TABLE `_vs8` RENAME TO `venta_sublote`")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_venta_sublote_venta_id` ON `venta_sublote` (`venta_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_venta_sublote_sublote_id` ON `venta_sublote` (`sublote_id`)")
+        db.execSQL("CREATE TABLE `_ss8` (`secado_id` INTEGER NOT NULL, `sublote_id` INTEGER NOT NULL, `peso_enviado_kg` REAL NOT NULL, PRIMARY KEY(`secado_id`, `sublote_id`), FOREIGN KEY(`secado_id`) REFERENCES `secado`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`sublote_id`) REFERENCES `sublote`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )")
+        db.execSQL("INSERT INTO `_ss8` SELECT `secado_id`, `sublote_id`, `peso_enviado_kg` FROM `secado_sublote`")
+        db.execSQL("DROP TABLE `secado_sublote`")
+        db.execSQL("ALTER TABLE `_ss8` RENAME TO `secado_sublote`")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_secado_sublote_sublote_id` ON `secado_sublote` (`sublote_id`)")
+        db.version = 8
+    }
+
+    // Un teléfono con la versión 8 (#58 sin la merma de ajustes) recibe las columnas nuevas: sus ajustes quedan como
+    // pérdida física sin kg de compra que salgan, y sus ventas sin kg_costo (= sus kg): no cambia ningún costo.
+    @Test
+    fun de8a9AgregaElTipoYLosKgDeCompraSinCambiarDatos() {
+        crearBase(4, ::ventasV4)
+        abrirActual().apply { openHelper.writableDatabase }.close()
+        SQLiteDatabase.openDatabase(contexto.getDatabasePath(nombre).path, null, SQLiteDatabase.OPEN_READWRITE).use {
+            aVersion8(it)
+            it.execSQL("INSERT INTO ajuste_sublote (sublote_id, peso_anterior_kg, peso_nuevo_kg, motivo, fecha) VALUES (1, 100.0, 95.0, 'Pesaje', 1700000400000)")
+        }
+        val db = abrirActual()
+        try {
+            assertEquals(9, db.openHelper.readableDatabase.version)
+            assertEquals(1, contar(db, "SELECT COUNT(*) FROM ajuste_sublote WHERE tipo = 'MERMA' AND kg_costo = 0"))
+            assertEquals(2, contar(db, "SELECT COUNT(*) FROM venta_sublote WHERE kg_costo IS NULL"))
+            assertEquals(794.0, runBlocking { db.subloteDao().listar() }.sumOf { it.pesoDisponibleKg }, 0.0)
+        } finally {
+            db.close()
+        }
+    }
+
+    // Un teléfono con la versión 7 (main) recibe la tabla de ajustes (7→8) y las columnas de la merma (8→9); sus datos
+    // quedan igual. La base v7 es la v8 sin ajuste_sublote.
+    @Test
+    fun de7a8SoloAgregaLaTablaDeAjustes() {
+        crearBase(4, ::ventasV4)
+        abrirActual().apply { openHelper.writableDatabase }.close()
+        SQLiteDatabase.openDatabase(contexto.getDatabasePath(nombre).path, null, SQLiteDatabase.OPEN_READWRITE).use {
+            aVersion8(it)
+            it.execSQL("DROP TABLE ajuste_sublote")
+            it.version = 7
+        }
+        val db = abrirActual()
+        try {
+            assertEquals(9, db.openHelper.readableDatabase.version)
+            assertEquals(0, contar(db, "SELECT COUNT(*) FROM ajuste_sublote"))
+            assertEquals(2, contar(db, "SELECT COUNT(*) FROM venta_sublote"))
+            assertEquals(794.0, runBlocking { db.subloteDao().listar() }.sumOf { it.pesoDisponibleKg }, 0.0)
+        } finally {
+            db.close()
+        }
+    }
+
     @Test
     fun de4a5ConservaVentasGastosYSublotesConSusIds() = runBlocking<Unit> {
         crearBase(4, ::ventasV4)
         val db = abrirActual()
         try {
-            assertEquals(6, db.openHelper.readableDatabase.version)
+            assertEquals(9, db.openHelper.readableDatabase.version)   // 4→5, 5→6 (costo histórico), 6→7 (operación), 7→8 (ajustes) y 8→9 (merma de ajustes)
             assertEquals(1, db.productorDao().listar().size)
             assertEquals(1, db.compraDao().listar().size)
             assertEquals(listOf(1L, 2L), db.subloteDao().listar().map { it.id })
@@ -118,6 +185,20 @@ class MigracionesTest {
             assertEquals(2, contar(db, "SELECT COUNT(*) FROM gasto_sublote"))
             assertEquals(120000, contar(db, "SELECT SUM(monto_asignado) FROM gasto_sublote"))
             assertEquals(0, contar(db, "SELECT COUNT(*) FROM migracion_5_secado_huerfano"))
+            assertEquals(0, contar(db, "SELECT COUNT(*) FROM ajuste_sublote"))   // 7 → 8: tabla nueva y vacía
+            // 5 → 6: las ventas que ya existían quedan sin costo histórico (NULL): no se inventa.
+            assertEquals(2, contar(db, "SELECT COUNT(*) FROM venta_sublote WHERE costo_kg_registrado IS NULL AND gastos_registrados IS NULL AND ultimo_gasto_id IS NULL"))
+            assertEquals(30000, contar(db, "SELECT SUM(peso_kg * precio_kg) FROM venta_sublote") / 20)
+            // 6 → 7: compras y ventas anteriores sin identificador de operación (NULL); el índice único no los mezcla.
+            assertEquals(1, contar(db, "SELECT COUNT(*) FROM compra WHERE operacion_id IS NULL"))
+            assertEquals(1, contar(db, "SELECT COUNT(*) FROM venta WHERE operacion_id IS NULL"))
+            val w = db.openHelper.writableDatabase
+            w.execSQL("UPDATE venta SET operacion_id = 'op-unica' WHERE id = 1")
+            w.execSQL("INSERT INTO venta (id, cliente_id, fecha, total_recibido, operacion_id) VALUES (2, NULL, 1700000400000, 1, NULL)")
+            val repetida = runCatching {
+                w.execSQL("INSERT INTO venta (id, cliente_id, fecha, total_recibido, operacion_id) VALUES (3, NULL, 1700000400000, 1, 'op-unica')")
+            }.isFailure
+            assertTrue(repetida)
             db.openHelper.writableDatabase.query("PRAGMA foreign_key_check").use { assertEquals(0, it.count) }
             db.openHelper.writableDatabase.query("PRAGMA integrity_check").use { it.moveToFirst(); assertEquals("ok", it.getString(0)) }
             // La llave nueva funciona: un sublote seco que apunta a un secado real se guarda; uno a un secado
@@ -159,7 +240,7 @@ class MigracionesTest {
         val db = abrirActual()
         try {
             comprobarDatosV3(db)
-            assertEquals(6, db.openHelper.readableDatabase.version)
+            assertEquals(9, db.openHelper.readableDatabase.version)   // 4→5, 5→6 (costo histórico), 6→7 (operación), 7→8 (ajustes) y 8→9 (merma de ajustes)
             val sql = db.openHelper.writableDatabase
             sql.execSQL("INSERT INTO cliente (id, nombre, documento, tipo_documento, telefono) VALUES (1, 'Cliente QA', '900000001', 'NIT', '')")
             sql.execSQL("INSERT INTO venta (id, cliente_id, fecha, total_recibido) VALUES (1, 1, 1700000100000, 300000)")

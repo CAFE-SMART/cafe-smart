@@ -12,6 +12,7 @@ import com.cafesmart.app.data.purchase.CafeFormulario
 import com.cafesmart.app.data.purchase.ModoProductor
 import com.cafesmart.app.data.purchase.NuevoProductor
 import com.cafesmart.app.data.purchase.productoresDeEjemplo
+import com.cafesmart.app.viewmodel.purchase.AVISO_COMPRA_RECUPERADA
 import com.cafesmart.app.viewmodel.purchase.BorradorCompra
 import com.cafesmart.app.viewmodel.purchase.PurchaseViewModel
 import com.cafesmart.app.viewmodel.purchase.decodificarBorradorCompra
@@ -148,5 +149,66 @@ class RecuperarCompraTest {
         val b = BorradorCompra(2, ModoProductor.REGISTRADO, 7, NuevoProductor(TipoDocumento.CC, "123", "Ana | 50% ; sí, no", "3001234567"),
             listOf(CafeFormulario("Seco", Calidad.MALA, "1,5", "2000"), CafeFormulario()), 1, Fecha(2, 12, 2026))
         assertEquals(b, decodificarBorradorCompra(b.codificar()))
+    }
+
+    // ---------------- Aviso «Recuperamos tu compra sin terminar» (REC-01 a REC-10) ----------------
+
+    @Test fun rec01_compraNuevaSinAviso() {
+        assertNull(abrir().uiState.value.avisoRecuperacion)
+    }
+
+    @Test fun rec02_rec03_rec04_alRecuperarAvisaYConservaLoEscrito() {
+        val vm = abrir()
+        val productor = vm.uiState.value.productores[1]
+        vm.elegirModo(ModoProductor.REGISTRADO); vm.elegirProductor(productor); vm.continuarPaso1(); vm.cafe()
+        assertNull(vm.uiState.value.avisoRecuperacion)                  // mientras se escribe no hay aviso
+        val otraVez = abrir()                                            // la app se cerró y se volvió a abrir
+        assertEquals(AVISO_COMPRA_RECUPERADA, otraVez.uiState.value.avisoRecuperacion)
+        assertEquals("Recuperamos tu compra sin terminar.", AVISO_COMPRA_RECUPERADA)
+        assertEquals(2, otraVez.uiState.value.paso)
+        assertEquals(productor, otraVez.uiState.value.productorDeLaCompra)
+        assertEquals(CafeFormulario("Verde", Calidad.BUENA, "25", "14000"), otraVez.uiState.value.cafes[0])
+    }
+
+    @Test fun rec05_trasCerrarElProcesoTambienAvisa() {
+        val estado = SavedStateHandle()
+        abrir(estado).cafe()
+        telefono.borrar(clave)
+        val restaurado = SavedStateHandle(estado.keys().associateWith { estado.get<Any>(it) })
+        assertEquals(AVISO_COMPRA_RECUPERADA, abrir(restaurado).uiState.value.avisoRecuperacion)
+    }
+
+    @Test fun rec06_rec07_unaVezMostradoNoVuelve() {
+        abrir().cafe()
+        val vm = abrir()
+        vm.ocultarAvisoRecuperacion()
+        // Girar el teléfono conserva el mismo ViewModel: el aviso ya consumido no reaparece al seguir editando.
+        vm.cambiarPeso(0, "30")
+        assertNull(vm.uiState.value.avisoRecuperacion)
+    }
+
+    @Test fun rec08_compraYaConfirmadaNoAvisaNiSeDuplica() {
+        val vm = abrir().cafe()
+        vm.elegirModo(ModoProductor.SIN_REGISTRAR); vm.continuarPaso1(); vm.continuarPaso2()
+        val borrador = telefono.leer(clave)
+        vm.confirmarCompra()
+        // Caso límite: la app se cerró justo después de guardar y antes de borrar el borrador.
+        telefono.guardar(clave, borrador!!)
+        val otraVez = abrir()
+        assertNull(otraVez.uiState.value.avisoRecuperacion)
+        assertEquals(1, otraVez.uiState.value.paso)
+        assertEquals(1, repositorio.compras.size)
+    }
+
+    @Test fun rec09_trasCancelarNoAvisa() {
+        val vm = abrir().cafe()
+        vm.reiniciarCompra()
+        assertNull(abrir().uiState.value.avisoRecuperacion)
+    }
+
+    @Test fun rec10_otraCuentaNoRecibeElAviso() {
+        abrir().cafe()
+        val otraCuenta = abrir(claveCuenta = claveBorrador(TipoOperacion.COMPRA, "cuentaB"))
+        assertNull(otraCuenta.uiState.value.avisoRecuperacion)
     }
 }

@@ -13,6 +13,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -91,6 +96,8 @@ import com.cafesmart.app.viewmodel.inventory.detallePeso
 import com.cafesmart.app.viewmodel.inventory.etiquetaEstadoBodega
 import com.cafesmart.app.viewmodel.inventory.formatoBultos
 import com.cafesmart.app.viewmodel.inventory.formatoPorcentaje
+import com.cafesmart.app.viewmodel.inventory.mensajeExcesoCapacidad
+import com.cafesmart.app.viewmodel.inventory.porcentajeVisible
 import com.cafesmart.app.viewmodel.inventory.formatoSublotes
 import com.cafesmart.app.viewmodel.inventory.resumirInventario
 import com.cafesmart.app.viewmodel.purchase.formatoKg
@@ -120,7 +127,9 @@ fun InventoryScreen(
     onNavegar: (String) -> Unit,
     modifier: Modifier = Modifier,
     // Fila "Café secando" del filtro: lleva a "Secados en curso".
-    onSecadoClick: (() -> Unit)? = null
+    onSecadoClick: (() -> Unit)? = null,
+    // Hay secados en curso: sin café disponible (todo se está secando) la fila sigue visible en el estado vacío.
+    haySecadosEnCurso: Boolean = false
 ) {
     Scaffold(
         modifier = modifier,
@@ -135,6 +144,7 @@ fun InventoryScreen(
         } else if (estado.resumen.estaVacio) {
             EstadoVacio(
                 onRegistrarCompra = onRegistrarCompra,
+                onSecadoClick = onSecadoClick.takeIf { haySecadosEnCurso },
                 modifier = Modifier.padding(innerPadding)
             )
         } else {
@@ -208,7 +218,17 @@ internal fun ResumenBodega(resumen: ResumenInventario, onAjustarBodega: () -> Un
                 }
                 Text(text = detalle, style = AppTypography.bodyMd)
             }
-            AnilloCapacidad(porcentaje = resumen.ocupacion.porcentaje, color = colorEstado)
+            // Sin capacidad configurada no hay porcentaje real: se muestra "—" (igual que Inicio), no "0 %".
+            AnilloCapacidad(porcentaje = resumen.ocupacion.porcentaje, color = colorEstado, sinCapacidad = resumen.capacidadKg <= 0)
+        }
+
+        // Solo con exceso real: el anillo se queda en 100 % y aquí se dice cuánto sobra.
+        mensajeExcesoCapacidad(resumen.totalKg, resumen.capacidadKg)?.let { exceso ->
+            Text(
+                text = exceso,
+                style = AppTypography.bodyMd.copy(color = colorEstado, fontWeight = FontWeight.SemiBold),
+                modifier = Modifier.testTag("inventario_exceso_capacidad")
+            )
         }
 
         HorizontalDivider(color = BorderDefault)
@@ -251,15 +271,15 @@ private fun colorDelEstado(estado: EstadoBodega): Color = when (estado) {
 }
 
 // Anillo de 84 dp: pista gris y arco de color que empieza arriba y avanza en sentido horario.
-// El arco se limita a 100 %, pero el número muestra el porcentaje real (puede pasar de 100).
+// El arco y el número se limitan a 100 %; el exceso se cuenta en kg debajo (mensajeExcesoCapacidad).
 @Composable
-private fun AnilloCapacidad(porcentaje: Double, color: Color, modifier: Modifier = Modifier) {
-    val texto = formatoPorcentaje(porcentaje)
+private fun AnilloCapacidad(porcentaje: Double, color: Color, modifier: Modifier = Modifier, sinCapacidad: Boolean = false) {
+    val texto = if (sinCapacidad) "—" else formatoPorcentaje(porcentajeVisible(porcentaje))
     Box(
         modifier = modifier
             .size(84.dp)
             // Lector de pantalla: una sola frase en vez del "28%" suelto.
-            .clearAndSetSemantics { contentDescription = "Bodega ocupada al $texto" },
+            .clearAndSetSemantics { contentDescription = if (sinCapacidad) "Capacidad de bodega sin configurar" else "Bodega ocupada al $texto" },
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -279,7 +299,7 @@ private fun AnilloCapacidad(porcentaje: Double, color: Color, modifier: Modifier
                 style = Stroke(width = grosor)
             )
             // Progreso: -90° es arriba (las 12 en punto).
-            val barrido = (porcentaje.coerceIn(0.0, 100.0) / 100.0 * 360.0).toFloat()
+            val barrido = (porcentajeVisible(porcentaje) / 100.0 * 360.0).toFloat()
             if (barrido > 0f) {
                 drawArc(
                     color = color,
@@ -532,20 +552,33 @@ internal fun colorDelTipo(tipo: TipoCafe): Color = when (tipo) {
 
 // "Inventario · Vacío": título arriba y, en el centro del resto de la pantalla, ilustración, mensaje y botón.
 @Composable
-private fun EstadoVacio(onRegistrarCompra: () -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = Spacing.s20)
-            .padding(top = Spacing.s48, bottom = Spacing.s16)
-    ) {
-        Text(text = "Inventario", style = TituloPantalla)
-        Box(
+private fun EstadoVacio(onRegistrarCompra: () -> Unit, onSecadoClick: (() -> Unit)? = null, modifier: Modifier = Modifier) {
+    // Sin café no se muestra la tarjeta de la bodega (decisión de la usuaria); vuelve al haber sublotes.
+    // El bloque se centra en el espacio libre, pero con letra grande o pantalla pequeña se desplaza: antes un
+    // Box con weight(1f) recibía menos alto del que necesitaba y aplastaba "Registrar compra" sin texto.
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val altoDisponible = maxHeight
+        Column(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.Center
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.s20)
+                .padding(top = Spacing.s48, bottom = Spacing.s16)
         ) {
+            Text(text = "Inventario", style = TituloPantalla)
+            // Todo el café está secándose: el acceso a "Secados en curso" no desaparece.
+            if (onSecadoClick != null) {
+                Spacer(Modifier.height(Spacing.s16))
+                FilaEnSecado(onClick = onSecadoClick)
+            }
+            val altoFila = if (onSecadoClick != null) 64.dp else 0.dp
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // Ocupa al menos el alto que queda bajo el título (para centrar); si hace falta más, crece.
+                    .heightIn(min = (altoDisponible - Spacing.s48 - Spacing.s16 - 48.dp - altoFila).coerceAtLeast(0.dp)),
+                contentAlignment = Alignment.Center
+            ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(28.dp)
@@ -580,6 +613,7 @@ private fun EstadoVacio(onRegistrarCompra: () -> Unit, modifier: Modifier = Modi
                     }
                 )
             }
+        }
         }
     }
 }

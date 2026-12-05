@@ -78,7 +78,7 @@ class GastoMapeosTest {
     fun elResumenRecibeElMontoCompletoElConceptoYLaFecha() {
         assertEquals(
             // Ciclo 3: también llega la categoría, para la gráfica de distribución de gastos.
-            GastoRegistrado(fecha, 125_000, "Pago de jornaleros", "Gasto general", TipoGasto.TRANSPORTE),
+            GastoRegistrado(fecha, 125_000, "Pago de jornaleros", "Gasto general", TipoGasto.TRANSPORTE, general = true),
             gasto().aGastoRegistrado(),
         )
     }

@@ -1,6 +1,7 @@
 package com.cafesmart.app.data.session
 
 import android.content.Context
+import kotlin.coroutines.cancellation.CancellationException
 
 // "Recordar mi cuenta" (RF-G-04). Firebase guarda la sesión en el celular por sí solo; lo que hay que
 // recordar es si la persona quiso conservarla. Esa preferencia se guarda aparte y el Splash decide con ella.
@@ -25,6 +26,24 @@ fun decidirInicio(hayUsuario: Boolean, recordar: Boolean): DecisionInicial = whe
     else -> DecisionInicial(DestinoInicial.LOGIN, cerrarSesion = false)
 }
 
+/** Aplica la decisión de arranque. Si falla la comprobación, permite volver a iniciar sesión. */
+internal fun resolverInicio(
+    hayUsuario: () -> Boolean,
+    preferencia: PreferenciaSesion,
+    cerrarSesion: () -> Unit,
+    informarError: (Exception) -> Unit,
+): DestinoInicial = try {
+    val decision = decidirInicio(hayUsuario(), preferencia.recordar())
+    // La preferencia (casilla desmarcada) se conserva: el login la vuelve a mostrar desmarcada.
+    if (decision.cerrarSesion) cerrarSesion()
+    decision.destino
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    informarError(e)
+    DestinoInicial.LOGIN
+}
+
 /** Dónde se guarda si se pidió recordar la cuenta. Es una interfaz para probar la lógica sin Android. */
 interface PreferenciaSesion {
     /** true si la persona pidió recordar la cuenta. Sin dato guardado vale true, igual que la casilla del login. */
@@ -32,8 +51,23 @@ interface PreferenciaSesion {
 
     fun guardarRecordar(valor: Boolean)
 
-    /** Borra la preferencia (al cerrar sesión). */
-    fun olvidar()
+    /** Correo de la última cuenta que entró con «Recordar mi cuenta» marcada; vacío si no hay. Nunca la contraseña. */
+    fun correoRecordado(): String = ""
+
+    /** Guarda el correo recordado; null lo borra. */
+    fun guardarCorreo(correo: String?) = Unit
+}
+
+/**
+ * Qué hacer con lo recordado después de entrar bien (nunca con una contraseña errada): con la casilla marcada se
+ * guarda el correo (si llegó uno; con Google puede venir vacío y se deja el anterior); desmarcada, se borra.
+ */
+fun recordarTrasIngresar(preferencia: PreferenciaSesion, recordar: Boolean, correo: String) {
+    preferencia.guardarRecordar(recordar)
+    when {
+        !recordar -> preferencia.guardarCorreo(null)
+        correo.isNotBlank() -> preferencia.guardarCorreo(correo.trim())
+    }
 }
 
 /** Versión real, sobre SharedPreferences. */
@@ -47,12 +81,15 @@ class PreferenciaSesionLocal(context: Context) : PreferenciaSesion {
         prefs.edit().putBoolean(CLAVE_RECORDAR, valor).apply()
     }
 
-    override fun olvidar() {
-        prefs.edit().remove(CLAVE_RECORDAR).apply()
+    override fun correoRecordado(): String = prefs.getString(CLAVE_CORREO, null).orEmpty()
+
+    override fun guardarCorreo(correo: String?) {
+        prefs.edit().apply { if (correo.isNullOrBlank()) remove(CLAVE_CORREO) else putString(CLAVE_CORREO, correo) }.apply()
     }
 
     private companion object {
         const val ARCHIVO = "sesion"
         const val CLAVE_RECORDAR = "recordar_cuenta"
+        const val CLAVE_CORREO = "correo_recordado"
     }
 }

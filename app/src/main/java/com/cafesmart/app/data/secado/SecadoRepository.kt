@@ -24,6 +24,7 @@ import com.cafesmart.app.data.model.SecadoSublote
 import com.cafesmart.app.data.model.Sublote
 import com.cafesmart.app.data.model.SubloteConLote
 import com.cafesmart.app.data.model.TipoCafe
+import com.cafesmart.app.data.model.kgDeCompra
 import com.cafesmart.app.data.sale.sublotesParaVenderEjemplo
 import com.cafesmart.app.viewmodel.drying.costoKgSeco
 import com.cafesmart.app.viewmodel.drying.descontarEnvios
@@ -69,6 +70,10 @@ interface SecadoRepository {
     // Lanza IllegalArgumentException si el secado no existe o no esta EN_CURSO.
     suspend fun cancelarSecado(secadoId: Long)
 
+    // Un secado ya FINALIZADO con sus envios y los sublotes secos que dejo; null si no existe o no esta finalizado.
+    // Solo lee: sirve para retomar el gasto pendiente de un secado sin volver a finalizarlo.
+    suspend fun secadoFinalizado(secadoId: Long): SecadoConDetalle? = null
+
     companion object {
         /** Versión real, sobre Room. */
         fun de(context: Context): SecadoRepository {
@@ -78,6 +83,7 @@ interface SecadoRepository {
                 subloteDao = base.subloteDao(),
                 loteDao = base.loteDao(),
                 transaccion = TransaccionRoom(base),
+                kgCostoPendiente = base.costoSubloteDao()::pendiente,
             )
         }
     }
@@ -91,6 +97,8 @@ class RoomSecadoRepository(
     private val subloteDao: SubloteDao,
     private val loteDao: LoteDao,
     private val transaccion: Transaccion,
+    // Kg de compra pendientes de un sublote con merma de ajustes (null = sin ajustes). En pruebas sin Room: null.
+    private val kgCostoPendiente: suspend (Long) -> Double? = { null },
 ) : SecadoRepository {
 
     override suspend fun inventario(): List<SubloteConLote> {
@@ -104,9 +112,14 @@ class RoomSecadoRepository(
         require(envios.isNotEmpty()) { "Elige al menos un sublote para secar." }
         require(envios.map { it.subloteId }.toSet().size == envios.size) { "Un sublote no puede repetirse en el secado." }
         return transaccion.ejecutar {
+            val kgDeCompraPorSublote = HashMap<Long, Double?>()
             envios.forEach { envio ->
                 val sublote = subloteDao.buscarPorId(envio.subloteId)
                 requireNotNull(sublote) { "El sublote ${envio.subloteId} no existe." }
+                // Con merma de ajustes, lo enviado lleva su parte del costo de lo perdido (CostoMerma.kt).
+                val pendiente = kgCostoPendiente(envio.subloteId)
+                kgDeCompraPorSublote[envio.subloteId] =
+                    pendiente?.let { kgDeCompra(envio.pesoKg, it, sublote.pesoDisponibleKg) }
                 require(loteDao.buscarPorId(sublote.loteId)?.tipoCafe == TipoCafe.VERDE.name) { "Solo se seca cafe verde." }
                 require(cantidadValida(envio.pesoKg, sublote.pesoDisponibleKg)) {
                     "La cantidad del sublote ${envio.subloteId} debe ser mayor a 0 y no pasar de lo disponible."
@@ -116,7 +129,12 @@ class RoomSecadoRepository(
             // El secadoId 0 se reemplaza por el id nuevo dentro de guardarConEnvios.
             val id = secadoDao.guardarConEnvios(
                 secado.aEntidad(),
-                envios.map { SecadoSubloteEntity(secadoId = 0, subloteId = it.subloteId, pesoEnviadoKg = it.pesoKg) },
+                envios.map {
+                    SecadoSubloteEntity(
+                        secadoId = 0, subloteId = it.subloteId, pesoEnviadoKg = it.pesoKg,
+                        kgCosto = kgDeCompraPorSublote[it.subloteId],
+                    )
+                },
             )
             envios.forEach { envio ->
                 // 0 filas cambiadas = ya no alcanzaba el cafe: se lanza para que Room deshaga todo el secado.
@@ -189,6 +207,12 @@ class RoomSecadoRepository(
         }
     }
 
+    override suspend fun secadoFinalizado(secadoId: Long): SecadoConDetalle? {
+        val fila = secadoDao.buscarConEnvios(secadoId) ?: return null
+        if (fila.secado.estado != EstadoSecado.FINALIZADO.name) return null
+        return SecadoConDetalle(fila.secado.aModelo(), enviosDe(fila), secadoDao.resultantesDe(secadoId).map { it.aModelo() })
+    }
+
     // El secado con sus envios, si existe y sigue EN_CURSO.
     private suspend fun enCurso(secadoId: Long): SecadoConEnviosFila {
         val fila = secadoDao.buscarConEnvios(secadoId)
@@ -252,6 +276,9 @@ class SecadoRepositoryEjemplo(
         secados = secados + RegistroSecado(secado, enviados)
         return secado
     }
+
+    override suspend fun secadoFinalizado(secadoId: Long): SecadoConDetalle? =
+        secados.firstOrNull { it.secado.id == secadoId && it.secado.estado == EstadoSecado.FINALIZADO }?.conDetalle()
 
     override suspend fun secadosEnCurso(): List<SecadoConDetalle> =
         secados
