@@ -35,6 +35,7 @@ import com.cafesmart.app.data.inventario.MovimientosSubloteRepository
 import com.cafesmart.app.data.model.TipoMovimientoSublote
 import com.cafesmart.app.ui.components.AppIcons
 import com.cafesmart.app.ui.components.EncabezadoPantalla
+import com.cafesmart.app.ui.components.EtiquetaCalidad
 import com.cafesmart.app.ui.finance.IconoDinero
 import com.cafesmart.app.ui.finance.IconoRecibo
 import com.cafesmart.app.ui.theme.AppShapes

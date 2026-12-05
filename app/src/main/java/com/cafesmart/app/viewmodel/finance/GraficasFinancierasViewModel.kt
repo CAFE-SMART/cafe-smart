@@ -60,7 +60,7 @@ class GraficasFinancierasViewModel(
                 val fecha = hoy()
                 val distribucion = distribucionGastos(origen.gastos(), periodo, fecha)
                 val conectadas = origen.ventasConectadas
-                val balance = if (periodo == PeriodoFinanciero.SEMANA && conectadas) balanceSemanal(origen.ventas(), fecha) else null
+                val balance = if (periodo == PeriodoFinanciero.SEMANA && conectadas) balanceSemanal(origen.ventas(), fecha, origen.gastos(), origen.ajustes()) else null
                 // Si mientras tanto cambió el periodo, esta respuesta ya no sirve.
                 _estado.update {
                     if (it.periodo != periodo) it

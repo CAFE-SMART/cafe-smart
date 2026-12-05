@@ -33,6 +33,16 @@ sealed interface ResultadoProductor {
     data object DocumentoRepetido : ResultadoProductor
 }
 
+/**
+ * Resultado de eliminar un contacto (productor o cliente).
+ * ConOperaciones: tiene compras o ventas registradas; no se borra para conservar su historial. La regla final
+ * (borrar, desactivar o impedir) es decisión del equipo; mientras tanto se impide.
+ */
+sealed interface ResultadoEliminacion {
+    data object Eliminado : ResultadoEliminacion
+    data class ConOperaciones(val cantidad: Int) : ResultadoEliminacion
+}
+
 interface PurchaseRepository {
     /** Todos los productores, del más antiguo al más nuevo (la pantalla muestra los recientes primero). */
     suspend fun listarProductores(): List<Productor>
@@ -43,12 +53,26 @@ interface PurchaseRepository {
     /** Modifica al productor con ese id. Su propio documento no cuenta como repetido; el de otro sí. */
     suspend fun actualizarProductor(productor: Productor): ResultadoProductor
 
+    /** Elimina al productor si no tiene compras; si tiene, no borra nada (ver [ResultadoEliminacion]). */
+    suspend fun eliminarProductor(id: Long): ResultadoEliminacion =
+        throw UnsupportedOperationException("eliminarProductor no está disponible en este repositorio")
+
     /**
      * Registra la compra completa en una sola transacción: la Compra, el Lote de cada café (se crea si no
      * existe) y un Sublote por cada café. [productorId] null = compra "Sin registrar".
      * Devuelve el id de la compra. Si algo falla lanza una excepción y no queda nada guardado.
      */
     suspend fun registrarCompra(productorId: Long?, fecha: Fecha, cafes: List<CafeValidado>): Long
+
+    /**
+     * Igual que [registrarCompra], con el identificador de la operación (RN-G-35): si ya hay una compra guardada con
+     * [operacionId] (se confirmó y la app se interrumpió antes de borrar el borrador), devuelve su id sin guardar otra.
+     */
+    suspend fun registrarCompra(productorId: Long?, fecha: Fecha, cafes: List<CafeValidado>, operacionId: String?): Long =
+        registrarCompra(productorId, fecha, cafes)
+
+    /** true si ya existe una compra guardada con [operacionId]. */
+    suspend fun operacionRegistrada(operacionId: String): Boolean = false
 
     companion object {
         /** Versión real, sobre Room. */
@@ -88,6 +112,18 @@ class RoomPurchaseRepository(
         }
     }
 
+    override suspend fun eliminarProductor(id: Long): ResultadoEliminacion {
+        val compras = compraDao.contarDelProductor(id)
+        if (compras > 0) return ResultadoEliminacion.ConOperaciones(compras)
+        return try {
+            productorDao.eliminar(id)
+            ResultadoEliminacion.Eliminado
+        } catch (e: SQLiteConstraintException) {
+            // Se registró una compra suya entre la consulta y el borrado: la llave foránea lo frenó.
+            ResultadoEliminacion.ConOperaciones(compraDao.contarDelProductor(id))
+        }
+    }
+
     override suspend fun actualizarProductor(productor: Productor): ResultadoProductor {
         val conEseDocumento = productorDao.buscarPorDocumento(productor.documento)
         if (conEseDocumento != null && conEseDocumento.id != productor.id) return ResultadoProductor.DocumentoRepetido
@@ -100,9 +136,17 @@ class RoomPurchaseRepository(
         }
     }
 
-    override suspend fun registrarCompra(productorId: Long?, fecha: Fecha, cafes: List<CafeValidado>): Long {
+    override suspend fun registrarCompra(productorId: Long?, fecha: Fecha, cafes: List<CafeValidado>): Long =
+        registrarCompra(productorId, fecha, cafes, null)
+
+    override suspend fun operacionRegistrada(operacionId: String): Boolean = compraDao.idPorOperacion(operacionId) != null
+
+    override suspend fun registrarCompra(productorId: Long?, fecha: Fecha, cafes: List<CafeValidado>, operacionId: String?): Long {
         require(cafes.isNotEmpty()) { "una compra necesita al menos un café" }
         return transaccion.ejecutar {
+            // Ya confirmada antes (misma operación): no se guarda otra vez.
+            val yaGuardada = operacionId?.let { compraDao.idPorOperacion(it) }
+            if (yaGuardada != null) return@ejecutar yaGuardada
             val fechaMilis = fechaAMilis(fecha)
             // totalPagado: la misma cuenta del paso 3 (peso x precio de cada café), en pesos enteros.
             val compraId = compraDao.insertar(
@@ -110,6 +154,7 @@ class RoomPurchaseRepository(
                     productorId = productorId,
                     fecha = fechaMilis,
                     totalPagado = cafes.sumOf { totalDe(it) }.aPesos(),
+                    operacionId = operacionId,
                 ),
             )
             for (cafe in cafes) {

@@ -38,7 +38,7 @@ El resto (Ventas desde un sublote y Secado) son *placeholders* (`NavPlaceholder`
 (el splash y el login se sacan de la pila: "atrás" no vuelve a ellos).
 
 **Orden de pantallas (igual que el prototipo del Figma):**
-- Inventario: `inventory` (resumen) → `inventory_type/{tipo}` (calidades de un tipo: VERDE, SECO, TRILLADO o PASILLA) → `inventory_list/{loteId}` (sublotes del grupo) → `inventory_detail/{batchId}` → `inventory_movements/{batchId}`, `inventory_batch_expenses/{batchId}` o "Vender sublote" → `sale_step1` (Paso 1 de 2) → `sale_batch_step2` (Resumen de venta) → `sale_done`.
+- Inventario: `inventory` (resumen) → `inventory_type/{tipo}` (calidades de un tipo: VERDE, SECO, TRILLADO o PASILLA) → `inventory_list/{loteId}` (sublotes del grupo) → `inventory_detail/{batchId}` → `inventory_movements/{batchId}`, `inventory_adjust/{batchId}` ("Ajustar peso"), `inventory_batch_expenses/{batchId}` o "Vender sublote" → `sale_step1` (Paso 1 de 2) → `sale_batch_step2` (Resumen de venta) → `sale_done`.
 - Secado: `drying_step1` → `2` → `3` → `4` → `5` → `drying_step6` (sin gastos) **o** `5` → `drying_step7` (gastos) → `drying_step6`. El paso 6 siempre es el final.
 - Se entra a Secado desde `inventory_type` (botón "Iniciar secado"); a "Registrar gasto" (`expense_new`) desde `home`. `settings` es la pantalla real del Figma (perfil que se edita, cuatro pestañas: Negocio, Bodega, Calidades y Usuarios, resumen financiero y "Cerrar sesión"): "Gastos operativos" abre `expenses`, "Información de empresa" abre `settings_business`, "Límites de entrada" abre `settings_limits`, "Clientes y productores" abre `settings_contacts`, "Capacidad de bodega" abre `settings_warehouse` (también la abren los botones "Ajustar bodega" de `home` e `inventory`) y la tarjeta de resumen financiero abre `finance_summary`; las demás filas muestran el aviso "Esta opción estará disponible próximamente."
 - `finance_summary` pide la clave financiera propia (se crea en el primer acceso) y solo con ella muestra el resumen; desde ahí se llega a `finance_history`, que no tiene otra entrada.
@@ -62,6 +62,7 @@ El resto (Ventas desde un sublote y Secado) son *placeholders* (`NavPlaceholder`
 | Inventario | `inventory_type/{tipo}` | Lista · Verde (calidades de un tipo de café; el tipo viaja en la ruta) |
 | Inventario | `inventory_list/{loteId}` | Lista de sublotes de un grupo (el lote viaja en la ruta) |
 | Inventario | `inventory_detail/{batchId}` | Detalle del sublote |
+| Inventario | `inventory_adjust/{batchId}` | Ajustar sublote (peso, humedad y factor) |
 | Inventario | `inventory_movements/{batchId}` | Movimientos del sublote |
 | Inventario | `inventory_batch_expenses/{batchId}` | Gastos del sublote |
 | Ventas | `sale_batch_step2` | Vender sublote · Paso 2 de 2 · Resumen de venta (el Paso 1 es `sale_step1`) |
@@ -85,6 +86,8 @@ El resto (Ventas desde un sublote y Secado) son *placeholders* (`NavPlaceholder`
 | Ajustes | `settings_limits` | Límites de entrada (mínimos y máximos de peso, precio y gasto) |
 | Ajustes | `settings_contacts` | Contactos registrados (productores: ver, buscar y editar) |
 | Finanzas | `finance_summary` | Clave financiera y Resumen financiero (Hoy / Esta semana) |
+| Compras | `purchase_history` | Historial de compras con su detalle (reloj del paso 1) |
+| Ventas | `sales_history` | Historial de ventas con los sublotes afectados (reloj del paso 1) |
 | Finanzas | `finance_history` | Historial financiero (compras, ventas y gastos) |
 
 Reglas: nombres en `snake_case`; los argumentos van entre llaves (`{batchId}`) y se arman con los
@@ -103,13 +106,129 @@ Si agregas una pantalla, añade su constante en `Routes.kt`, su `composable` en 
 ## Configuración de Firebase
 `google-services.json` no está en el repositorio. Las credenciales están en el Google Doc del equipo (pestaña "Móvil — Credenciales y Firebase"); descárgalo de ahí y colócalo en `app/`. Como referencia de su estructura está `app/google-services.json.example` (quítale el `.example` al nombre).
 
-## Datos de ejemplo (solo debug)
-En la versión **debug**, la primera vez que se abre la app instalada limpia se cargan en Room 4 productores, 9 compras, 7 lotes y 10 sublotes de ejemplo (834 kg en bodega, las cifras del Figma), para probar y grabar las demos. En **release** no se carga nada: el código vive en `app/src/debug/.../data/seed/SemillaDeEjemplo.kt` y en `app/src/release/` hay una función del mismo nombre que no hace nada.
-- Solo se carga una vez y solo si la base no tiene productores ni sublotes (no pisa datos reales). Para repetirla: desinstalar la app o *Borrar almacenamiento*.
-- No crea el Negocio: se crea al registrarse; para el "de 3.000 kg" del Figma, configura la capacidad en Ajustes.
-- Los datos son del dispositivo, no de la cuenta: cualquier usuario que inicie sesión en esa instalación debug verá los mismos productores, compras y sublotes.
-- Se cargan mientras se dibuja la primera pantalla: si en la primera apertura algo muestra 0 kg, cierra y vuelve a abrir la app.
-- Para probar los estados vacíos (por ejemplo, cuenta nueva sin compras) en debug: la marca de "ya se cargó" queda guardada, así que borrar filas con *Database Inspector* no vuelve a sembrar. Bórralas en este orden por las llaves foráneas: `sublote`, `compra`, `lote`, `productor`. Desinstalar la app o *Borrar almacenamiento* sí vuelve a cargar los datos de ejemplo.
+## Modo demostración (datos de ejemplo)
+El modo demostración llena la app con datos ficticios para probar pantallas y grabar demos. Se carga en dos partes, cada una una sola vez:
+
+- **Compras (semilla de Carlos):** 4 productores, 9 compras, 7 lotes y 10 sublotes, con las cifras del Figma.
+- **Ampliación (versión 2):**
+  - 3 clientes.
+  - 4 compras con fechas relativas al día de carga; una de hoy tiene dos entradas.
+  - 7 gastos: generales, de un sublote, repartidos entre dos sublotes y de secado.
+  - Un secado terminado (parcial, con dos calidades) y otro en curso.
+  - 7 ventas: parciales, totales y de varios sublotes; con ganancia, en cero y con pérdida.
+  - Fechas de hoy, ayer, la semana, el mes y hasta casi 3 meses atrás.
+
+  Usa los mismos repositorios y reglas de la app (costo histórico incluido) y corre en una sola transacción.
+
+No crea el Negocio: se crea al registrarse.
+
+**Compilación normal (por defecto): sin datos de ejemplo.** Una cuenta nueva empieza vacía y los registros reales no se tocan.
+
+Windows:
+```
+.\gradlew.bat :app:assembleDebug
+```
+macOS/Linux:
+```
+./gradlew :app:assembleDebug
+```
+
+**Compilación con demostración:** se activa solo con la propiedad `cafeSmartDemo`.
+
+Windows:
+```
+.\gradlew.bat :app:assembleDebug -PcafeSmartDemo=true
+```
+macOS/Linux:
+```
+./gradlew :app:assembleDebug -PcafeSmartDemo=true
+```
+
+El comando solo compila la variante habilitada. Los datos se cargan después, al abrir esa app e iniciar sesión, no durante la compilación.
+
+Para instalar el APK (`app/build/outputs/apk/debug/app-debug.apk`), usa Run en Android Studio (agrega `-PcafeSmartDemo=true` en *Settings › Build › Gradle › Command-line options*) o ejecuta:
+```
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Cómo funciona:
+- **Aislada de los datos reales.** Los datos de ejemplo van en una base aparte por cuenta, `cafesmart-demo-<uid>.db`. Nunca se mezclan con la base real de la cuenta (`cafesmart-<uid>.db`) ni con la de otra cuenta.
+- **Una vez por cuenta.** Se cargan una sola vez para cada cuenta que inicia sesión. Reiniciar no duplica nada.
+- **Siempre visible.** Toda la app muestra arriba la franja «Modo demostración: los datos son ficticios».
+- **Accesos provisionales.** Solo en esta variante aparece «Vender sublote» en el Detalle del sublote. Hoy abre pantallas de relleno, porque la venta desde el detalle aún no está desarrollada. En la app normal se vende desde Ventas.
+- **Volver al modo normal.** Compila sin la propiedad e instala encima. La app vuelve a abrir la base real de cada cuenta. La base demo no se borra, pero no se usa.
+- **Activarlo más tarde.** Si se usó la app en modo normal, después se puede activar la demostración: el modo normal no marca nada.
+- **En release no existe.** Allí `BuildConfig.DATOS_DEMO` es siempre `false` y `app/src/release/.../SemillaDeEjemplo.kt` no hace nada, aunque se pase la propiedad.
+
+Las pantallas de solo lectura se abren desde registros reales. Por ejemplo, el **Detalle del sublote** se abre desde Inventario › tipo › calidad › sublote, o desde «Sublotes más antiguos» en Inicio, siempre con el id del sublote elegido.
+
+## Datos de cada cuenta
+Cada cuenta (uid de Firebase) tiene su propia base Room en el teléfono, `cafesmart-<uid>.db`, y sus propios límites de entrada. Una cuenta no puede ver las compras, ventas, gastos, inventario, contactos, secados ni el negocio de otra: la otra base ni siquiera se abre. Cerrar sesión no borra nada; al volver a entrar, la cuenta encuentra sus datos.
+
+También son de cada cuenta los límites de entrada, la preferencia de notificaciones, los borradores de compra y venta y la clave financiera. «Recordar mi cuenta» es del teléfono: decide si al abrir la app se conserva la sesión.
+
+Los repositorios se crean con la base de la cuenta que inició la operación: si la sesión cambia a mitad de una operación, esta termina en la base de su cuenta, nunca en la de otra. Al cerrar sesión se descartan las pantallas y sus ViewModels.
+
+La base compartida de versiones anteriores (`cafesmart.db`) no se asigna a ninguna cuenta, porque no se sabe de quién son sus registros. Queda intacta en el teléfono y la app no la abre. Asignarla a una cuenta es una decisión manual: copiar el archivo como `cafesmart-<uid>.db` con la app cerrada.
+
+## Compras y ventas interrumpidas
+Una compra o una venta a medio hacer se guarda como borrador de su cuenta: lo escrito y el paso en que iba. Se recupera al girar la pantalla, si Android cierra el proceso (SavedStateHandle) y si se cierra la app (preferencias del teléfono).
+
+- **Qué no hace:** el borrador no crea la operación ni cambia el inventario o Finanzas.
+- **Cuándo se borra:** al confirmar o con «Sí, cancelar». Un error al guardar lo conserva.
+- **Al recuperar una venta se revisa contra la base:**
+  - si el cliente ya no existe, vuelve al paso 1;
+  - si un sublote ya no está, vuelve al paso 2;
+  - si falta café, marca la cantidad para corregirla.
+
+  Nunca se confirma sola.
+- **Separación:** los borradores de la demostración van aparte de los reales.
+- **Sin duplicados:** cada compra y venta lleva un identificador único (RN-G-35). Si la app se interrumpe justo después de confirmar, confirmar otra vez no la guarda de nuevo.
+
+## Versiones de la base
+Room versión 8. Las migraciones conservan los datos y nunca borran la base:
+
+| Migración | Qué agrega |
+|---|---|
+| 3→4 | Ventas y clientes |
+| 4→5 | Secado, con respaldo de las referencias sin secado en `migracion_5_secado_huerfano` |
+| 5→6 | Costo histórico de cada venta |
+| 6→7 | Identificador de operación en compras y ventas |
+| 7→8 | Ajustes de peso y humedad del sublote (`ajuste_sublote`) |
+
+## Contactos registrados
+En Ajustes › Usuarios › Clientes y productores hay dos pestañas: productores (del repositorio de Compras) y clientes (del repositorio de Ventas, los mismos que se eligen en el paso 1 de una venta).
+
+- **Buscar:** por nombre (sin importar mayúsculas ni tildes) o por documento.
+- **Editar:** nombre, documento y teléfono; el contacto conserva su id. Los errores se muestran por campo y no se aceptan documentos repetidos.
+- **En Ventas:** un cliente editado se ve con sus datos nuevos, también si ya estaba elegido o en un borrador.
+- **Cerrar:** la X junto al título cierra sin guardar. Si hay cambios sin guardar, pregunta antes («¿Descartar cambios?»); lo mismo con el gesto de bajar la hoja o Atrás.
+- **Eliminar:** pide confirmación. Un contacto con compras o ventas no se elimina.
+
+Las ventas guardadas antes de la versión 6 de la base no tienen su costo guardado al vender. Se calculan con los datos actuales del sublote, y el Resumen financiero avisa cuántas son.
+
+## Inicio de sesión en pruebas locales (Firebase Auth Emulator)
+Las variantes de QA usan el **Firebase Auth Emulator** del computador, nunca Firebase real. El teléfono lo alcanza por `127.0.0.1:9099` gracias a `adb reverse`.
+
+**Ese reenvío se pierde** al reconectar el USB, al reiniciar `adb` o al reiniciar el teléfono. Si el emulador está apagado, el resultado es el mismo. En cualquiera de los dos casos la app muestra «El servicio de autenticación no está disponible en este momento» con el botón Reintentar. Antes salía «Algo salió mal».
+
+Para recuperar la conexión:
+1. Con el emulador iniciado, ejecuta `adb reverse tcp:9099 tcp:9099`.
+2. Pulsa Reintentar.
+
+En Logcat, la etiqueta `CafeSmartAuth` muestra la clase y el mensaje del fallo. Nunca guarda credenciales.
+
+**Para que las cuentas de prueba no se pierdan al reiniciar el emulador,** inícialo con un directorio de datos fuera del repositorio:
+```
+firebase emulators:start --only auth --project <proyecto-demo> --import <carpeta> --export-on-exit <carpeta>
+```
+
+`--export-on-exit` solo guarda si el emulador se cierra de forma ordenada (Ctrl+C). Ante un cierre abrupto, exporta antes en caliente:
+```
+firebase emulators:export <carpeta>
+```
+
+**Nunca subas al repositorio** las cuentas exportadas ni las contraseñas de prueba. Tampoco vuelvas a crear con el mismo correo una cuenta que ya tiene datos: tendría otro uid y no vería su base.
 
 ## Pruebas
 El proyecto usa **JUnit 4** para las pruebas unitarias. Están en `app/src/test/java/com/cafesmart/app/` y no necesitan emulador ni celular.
@@ -131,6 +250,22 @@ Para una sola clase:
 ```
 El reporte en HTML queda en `app/build/reports/tests/testDebugUnitTest/index.html` (ábrelo en el navegador) y los resultados en XML en `app/build/test-results/testDebugUnitTest/`.
 
+### Pruebas instrumentadas sin perder datos
+Las pruebas de `androidTest` necesitan un celular o emulador y no corren en el CI.
+
+**Cuidado:** `connectedAndroidTest`, y «Run» de Android Studio sobre la carpeta `androidTest`, **desinstalan la app y su APK de pruebas al terminar**, con todos sus datos. En un celular donde la app tiene datos que quieres conservar:
+
+1. **Respalda primero.** Detén la app con `am force-stop` (no borra nada). Copia cada `cafesmart-*.db` junto con su `-wal` y su `-shm`. Comprueba la copia con `pragma integrity_check`.
+2. **Instala conservando los datos:** `adb install -r app.apk` y `adb install -r app-androidTest.apk`. Si falla por firma distinta, detente: no desinstales.
+3. **Corre las pruebas sin desinstalar:**
+   ```
+   adb shell am instrument -w <paquete>.test/androidx.test.runner.AndroidJUnitRunner
+   ```
+   Para una clase, añade `-e class <clase>`.
+4. Si de todas formas usas `connectedAndroidTest`, añade en tu `~/.gradle/gradle.properties` (no en el repo) `android.injected.androidTest.leaveApksInstalledAfterRun=true`.
+
+Las pruebas usan bases y cuentas sintéticas: nunca la base de la cuenta con la sesión abierta.
+
 ### Reporte en GitHub Actions
 En cada pull request el workflow `CI` corre las pruebas y guarda el reporte:
 - En la pestaña *Summary* de la ejecución hay una tabla con las pruebas, fallos y errores de cada archivo.
@@ -139,6 +274,8 @@ En cada pull request el workflow `CI` corre las pruebas y guarda el reporte:
 ### Archivos de prueba
 | Archivo | Qué prueba                                                                                                                                                    | Pruebas |
 |---|---------------------------------------------------------------------------------------------------------------------------------------------------------------|---------|
+| `viewmodel/historial/HistorialOperacionesTest.kt` | Armado, periodos, totales y días de los historiales de compras y ventas | 11 |
+| `viewmodel/historial/HistorialOperacionesViewModelTest.kt` | Detalle, filtro y error al leer el historial | 3 |
 | `data/model/ModeloDatosTest.kt` | Cálculos del modelo de datos (merma del secado, valor en bodega, costos)                                                                                      | 12      |
 | `data/model/ReglasModeloTest.kt` | Validaciones de las entidades (sublotes, gastos, repartos)                                                                                                    | 15      |
 | `purchase/PurchaseRulesTest.kt` | Reglas del registro de compra (productores, peso con punto de miles y coma decimal, precios, total redondeado al peso)                                        | 25      |

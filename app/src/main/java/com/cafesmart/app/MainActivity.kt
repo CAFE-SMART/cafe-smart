@@ -11,31 +11,41 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.lifecycleScope
-import com.cafesmart.app.data.seed.cargarSemillaSiEsPrimeraVez
+import com.cafesmart.app.data.local.CuentaLocal
+import com.cafesmart.app.data.session.FirebaseSessionGateway
 import com.cafesmart.app.navigation.AppNavHost
+import com.cafesmart.app.ui.components.AvisoModoDemostracion
 import com.cafesmart.app.ui.theme.CafesmartTheme
-import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.Column
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        // El manifiesto abre con Theme.Cafesmart.Arranque (ventana azul oscuro, sin blanco antes del Splash);
+        // antes de dibujar se vuelve al tema de siempre.
+        setTheme(R.style.Theme_Cafesmart)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // Límites de entrada que el usuario guardó en Ajustes (o los predeterminados). Lectura corta de SharedPreferences.
-        ConfiguracionLimites(AlmacenLimitesPreferencias(applicationContext)).cargar()
-        // Datos de ejemplo para demos: solo en debug y solo la primera vez. En release la función no hace nada.
-        lifecycleScope.launch { cargarSemillaSiEsPrimeraVez(applicationContext) }
+        // Cada cuenta (uid de Firebase) tiene su propia base Room y sus propios límites: ver CuentaLocal.
+        CuentaLocal.uidActual = { FirebaseSessionGateway.usuarioActual()?.uid }
+        // Límites de entrada de la cuenta con sesión (o los predeterminados). Al cambiar de cuenta los recarga AppNavHost.
+        ConfiguracionLimites(AlmacenLimitesPreferencias(applicationContext, CuentaLocal.uidActual())).cargar()
+        // Los datos de ejemplo ya no se cargan al abrir: solo con el modo demostración (-PcafeSmartDemo=true),
+        // después de iniciar sesión y en una base aparte (AppNavHost llama a cargarDemoSiCorresponde).
         setContent {
             CafesmartTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     // padding aplica el espacio de las barras del sistema y consumeWindowInsets avisa a las
                     // pantallas que ya está aplicado. Sin consumirlo, cada Scaffold o safeDrawing interno
                     // lo sumaba otra vez y quedaba un hueco grande arriba y abajo.
-                    AppNavHost(
-                        modifier = Modifier
+                    Column(
+                        Modifier
                             .padding(innerPadding)
                             .consumeWindowInsets(innerPadding)
-                    )
+                    ) {
+                        // Solo en la variante de demostración: deja claro que los datos son ficticios.
+                        if (CuentaLocal.demo) AvisoModoDemostracion()
+                        AppNavHost(modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }

@@ -1,9 +1,26 @@
 package com.cafesmart.app.ui.inventory
 
+import com.cafesmart.app.ui.components.EtiquetaCalidad
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import com.cafesmart.app.ui.components.AccionDialogo
+import com.cafesmart.app.ui.components.DialogoCafeSmart
+import com.cafesmart.app.ui.components.EstiloAccion
+import com.cafesmart.app.ui.theme.BorderDashed
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -36,7 +53,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cafesmart.app.data.inventario.InventoryRepository
@@ -77,9 +93,8 @@ import com.cafesmart.app.viewmodel.inventory.DetalleSubloteViewModel
 import com.cafesmart.app.viewmodel.inventory.subtituloDatoCalidad
 
 // Inventario · Detalle del sublote (solo lectura), siguiendo el Figma "Inventario · Detalle del sublote".
-// Los datos salen de Room y se actualizan solos (por eso no hay botón de actualizar). Quedan fuera, por ser de
-// otras tarjetas o no tener tarjeta asignada: Análisis financiero, Ajustar peso y el
-// botón "Agregar" de Datos de calidad (humedad y peso: tarjeta #87). Así no hay botones que no hagan nada.
+// Los datos salen de Room y se actualizan solos (por eso no hay botón de actualizar). "Ajustar peso" abre "Ajustar
+// sublote". "Movimientos del sublote" abre la trazabilidad. Análisis financiero y "Agregar" de Datos de calidad todavía avisan "Próximamente".
 
 /** Conecta la pantalla con su ViewModel; [batchId] es el argumento de la ruta INVENTORY_DETAIL. */
 @Composable
@@ -88,7 +103,7 @@ fun DetalleSubloteRoute(
     batchId: String,
     onBack: () -> Unit,
     onVerGastos: () -> Unit,
-    onVender: () -> Unit,
+    onVender: (() -> Unit)?,
     onAjustar: () -> Unit = {},
     onVerMovimientos: () -> Unit = {},
     negocios: NegocioRepository? = null,
@@ -106,7 +121,7 @@ fun DetalleSubloteScreen(
     estado: DetalleSubloteUiState,
     onBack: () -> Unit,
     onVerGastos: () -> Unit,
-    onVender: () -> Unit,
+    onVender: (() -> Unit)?,
     onAjustar: () -> Unit = {},
     onVerMovimientos: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -129,78 +144,174 @@ fun DetalleSubloteScreen(
     }
 }
 
+/** Desde este ancho (teléfono girado) los tres botones del pie caben en una fila. */
+internal val ANCHO_PIE_EN_UNA_FILA = 600.dp
+
+/** Funciones del Figma que todavía no tienen tarjeta desarrollada: muestran "Próximamente" y no cambian nada. */
+internal enum class FuncionPendiente(val mensaje: String) {
+    ANALISIS("El análisis financiero del sublote estará disponible próximamente."),
+    VENDER("La venta desde el detalle del sublote estará disponible próximamente."),
+    HUMEDAD("Agregar la humedad del sublote estará disponible próximamente."),
+    FACTOR("Agregar el factor de rendimiento estará disponible próximamente."),
+}
+
 @Composable
 private fun Contenido(
     d: DetalleSublote,
     onVerGastos: () -> Unit,
-    onVender: () -> Unit,
+    onVender: (() -> Unit)?,
     onAjustar: () -> Unit,
     onVerMovimientos: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Un solo aviso para todas las funciones pendientes (se conserva al girar el teléfono).
+    var pendiente by rememberSaveable { mutableStateOf<FuncionPendiente?>(null) }
     Column(modifier.fillMaxWidth()) {
+        // Pocas secciones fijas: un Column con scroll basta (una LazyColumn no ganaría nada y no dejaría
+        // componer las secciones fuera de pantalla para TalkBack y las pruebas).
         Column(
             Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.s20, vertical = Spacing.s8),
-            verticalArrangement = Arrangement.spacedBy(Spacing.s28),
+                .padding(start = Spacing.s20, end = Spacing.s20, top = Spacing.s8, bottom = Spacing.s20),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s16),
         ) {
             Resumen(d)
+            TarjetaAcceso(
+                icono = IconoDetGrafica, titulo = "Análisis financiero", descripcion = "Utilidad, merma y valor del sublote",
+                tag = "detalle_sublote_analisis", onVer = { pendiente = FuncionPendiente.ANALISIS },
+            )
+            TarjetaAcceso(
+                icono = IconoDetReloj, titulo = "Movimientos del sublote", descripcion = "Entradas, salidas y ajustes",
+                tag = "detalle_sublote_movimientos", onVer = onVerMovimientos,
+            )
             InformacionBasica(d)
-            DatosDeCalidad(d)
-            TarjetaMovimientos(onVerMovimientos)
+            DatosDeCalidad(d, onAgregar = { pendiente = it })
         }
-        // Pie de acciones del Figma: "Vender sublote" y debajo "Ver gastos". "Ajustar peso" abre "Ajustar sublote" (humedad y peso).
+        // Pie del Figma: "Vender sublote" arriba; "Ajustar peso" (abre "Ajustar sublote") y "Ver gastos" debajo.
         Surface(color = SurfaceCard) {
             Column(Modifier.fillMaxWidth()) {
                 HorizontalDivider(color = BorderDefault)
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = Spacing.s20, vertical = Spacing.s16),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
+                val vender: @Composable (Modifier) -> Unit = { mod ->
                     ContinueButton(
                         text = "Vender sublote",
-                        onClick = onVender,
+                        // null = la venta desde el detalle no está desarrollada (solo hay relleno en la demostración).
+                        onClick = onVender ?: { pendiente = FuncionPendiente.VENDER },
                         enabled = !d.agotado,
-                        modifier = Modifier.fillMaxWidth().testTag("detalle_sublote_vender"),
+                        modifier = mod.testTag("detalle_sublote_vender"),
                         leadingIcon = {
                             Icon(IconoDinero, contentDescription = null, tint = OnPrimary, modifier = Modifier.size(20.dp))
                         },
                     )
-                    OutlinedButton(
-                        onClick = onAjustar,
-                        shape = AppShapes.medium,
-                        border = BorderStroke(1.5.dp, BorderField),
-                        colors = ButtonDefaults.outlinedButtonColors(containerColor = SurfaceCard, contentColor = PrimaryDark),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("detalle_sublote_ajustar_peso"),
-                    ) { Text("Ajustar peso", style = AppTypography.buttonLink.copy(color = PrimaryDark)) }
-                    OutlinedButton(
-                        onClick = onVerGastos,
-                        shape = AppShapes.medium,
-                        border = BorderStroke(1.5.dp, BorderField),
-                        colors = ButtonDefaults.outlinedButtonColors(containerColor = SurfaceCard, contentColor = PrimaryDark),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("detalle_sublote_ver_gastos"),
-                    ) { Text("Ver gastos", style = AppTypography.buttonLink.copy(color = PrimaryDark)) }
                 }
+                val secundarias = listOf(
+                    AccionSecundaria("Ajustar peso", IconoDetPeso, "detalle_sublote_ajustar_peso", onAjustar),
+                    AccionSecundaria("Ver gastos", IconoDetRecibo, "detalle_sublote_ver_gastos", onVerGastos),
+                )
+                BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Spacing.s20, vertical = Spacing.s12)) {
+                    // En horizontal (ancho de tableta o teléfono girado) los tres botones van en una fila: antes el pie
+                    // ocupaba casi la mitad de la altura y dejaba poco espacio al contenido.
+                    if (maxWidth >= ANCHO_PIE_EN_UNA_FILA) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            vender(Modifier.weight(1f))
+                            secundarias.forEach { BotonSecundario(it, Modifier.weight(1f)) }
+                        }
+                    } else {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            vender(Modifier.fillMaxWidth())
+                            AccionesSecundarias(secundarias)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    pendiente?.let { funcion ->
+        DialogoCafeSmart(
+            titulo = "Próximamente",
+            mensaje = funcion.mensaje,
+            onDismiss = { pendiente = null },
+            confirmar = AccionDialogo("Entendido", EstiloAccion.PRINCIPAL, { pendiente = null }, tag = "detalle_sublote_proximamente_ok"),
+        )
+    }
+}
+
+// Tarjeta de acceso del Figma (Análisis financiero, Movimientos del sublote): ícono, título, descripción y "Ver ›".
+// Toda la tarjeta se toca y TalkBack la lee como un botón.
+@Composable
+private fun TarjetaAcceso(icono: ImageVector, titulo: String, descripcion: String, tag: String, onVer: () -> Unit) {
+    Surface(
+        onClick = onVer,
+        shape = AppShapes.large,
+        color = SurfaceCard,
+        border = BorderStroke(1.dp, BorderDefault),
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { role = Role.Button }.testTag(tag),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(Spacing.s16),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
+        ) {
+            Box(
+                Modifier.size(36.dp).background(BorderSelectedSoft, RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(icono, contentDescription = null, tint = Primary, modifier = Modifier.size(20.dp)) }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(titulo, style = AppTypography.titleCard)
+                Text(descripcion, style = AppTypography.helper)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Ver", style = AppTypography.buttonLink)
+                Icon(AppIcons.ChevronRight, contentDescription = null, tint = Primary, modifier = Modifier.size(18.dp))
             }
         }
     }
 }
 
-// Entrada a "Movimientos del sublote" (RF-G-26): compra de origen, ventas, secados y ajustes de peso.
+internal class AccionSecundaria(val texto: String, val icono: ImageVector, val tag: String, val onClick: () -> Unit)
+
+// Botones blancos con borde e ícono azul. En una fila si los textos caben en la mitad del ancho; si no (letra
+// grande o pantalla angosta), uno debajo del otro, sin cortar el texto.
 @Composable
-private fun TarjetaMovimientos(onClick: () -> Unit) {
-    Box(Modifier.fillMaxWidth().clickable(onClick = onClick).testTag("detalle_sublote_movimientos")) {
-        Tarjeta {
-            EncabezadoSeccion(
-                icono = AppIcons.Calendar,
-                fondo = SurfaceSelected,
-                tinte = Primary,
-                titulo = "Movimientos del sublote",
-                subtitulo = "Compra, ventas, secados y ajustes",
-            )
+private fun AccionesSecundarias(acciones: List<AccionSecundaria>) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val medidor = rememberTextMeasurer()
+        val densidad = LocalDensity.current
+        val separacion = Spacing.s12
+        // Espacio del texto dentro de cada botón: mitad del ancho menos relleno (2 × 16 dp), ícono (20 dp) y su hueco (8 dp).
+        val anchoTexto = with(densidad) { ((maxWidth - separacion) / 2 - 32.dp - 28.dp).roundToPx() }
+        val enFila = acciones.all {
+            medidor.measure(it.texto, AppTypography.buttonLink, softWrap = false).size.width <= anchoTexto
         }
+        if (enFila) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(separacion)) {
+                acciones.forEach { BotonSecundario(it, Modifier.weight(1f)) }
+            }
+        } else {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                acciones.forEach { BotonSecundario(it, Modifier.fillMaxWidth()) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BotonSecundario(accion: AccionSecundaria, modifier: Modifier) {
+    OutlinedButton(
+        onClick = accion.onClick,
+        shape = AppShapes.medium,
+        border = BorderStroke(1.5.dp, BorderField),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = SurfaceCard, contentColor = PrimaryDark),
+        contentPadding = PaddingValues(horizontal = Spacing.s16, vertical = 10.dp),
+        modifier = modifier.heightIn(min = 50.dp).testTag(accion.tag),
+    ) {
+        Icon(accion.icono, contentDescription = null, tint = Primary, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(Spacing.s8))
+        Text(accion.texto, style = AppTypography.buttonLink.copy(color = PrimaryDark))
     }
 }
 
@@ -212,22 +323,77 @@ private fun Resumen(d: DetalleSublote) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s6)) {
                 Text(d.codigo, style = AppTypography.displayValor, modifier = Modifier.testTag("detalle_sublote_codigo"))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-                    EtiquetaCalidad(d.calidadTipo, "Calidad ${d.calidad.lowercase()}")
+                    EtiquetaCalidad(d.calidadTipo, "Calidad ${d.calidad.lowercase()}", rellenoHorizontal = 10.dp)
                     Text("Café ${d.tipo.lowercase()}", style = AppTypography.bodyMd)
                 }
             }
             HorizontalDivider(color = DividerOnBlue)
-            Row(
-                Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
-                verticalAlignment = Alignment.CenterVertically,
+            Metricas(
+                listOf(
+                    Triple("Peso", d.pesoActual, d.pesoActualBultos),
+                    Triple("Precio por kg", d.precioPorKg, null),
+                    Triple("Valor total", d.valorEnBodega, "en bodega"),
+                ),
+            )
+        }
+    }
+}
+
+// Las tres métricas en columnas, como en el Figma, si cada texto cabe en una línea de su columna. Si no (importes de
+// millones, letra grande o pantalla angosta), Peso y Precio por kg quedan arriba y Valor total debajo con todo el
+// ancho; y si tampoco caben, van una debajo de otra. Antes "$ 200.000" se partía en "$" y "200.000" con la letra 1,1.
+@Composable
+private fun Metricas(metricas: List<Triple<String, String, String?>>) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val medidor = rememberTextMeasurer()
+        val densidad = LocalDensity.current
+        val separacion = Spacing.s8
+        fun anchoColumna(columnas: Int) = with(densidad) {
+            ((maxWidth - (separacion * 2 + 1.dp) * (columnas - 1)) / columnas).roundToPx()
+        }
+        fun cabe(m: Triple<String, String, String?>, ancho: Int): Boolean = listOfNotNull(
+            medidor.measure(m.second, AppTypography.valueStrongBold, softWrap = false),
+            medidor.measure(m.first, AppTypography.caption, softWrap = false),
+            m.third?.let { medidor.measure(it, AppTypography.helper, softWrap = false) },
+        ).all { it.size.width <= ancho }
+        val enTres = metricas.all { cabe(it, anchoColumna(metricas.size)) }
+        val arriba = metricas.dropLast(1)
+        val enDosFilas = !enTres && arriba.all { cabe(it, anchoColumna(arriba.size)) } &&
+            cabe(metricas.last(), with(densidad) { maxWidth.roundToPx() })
+        when {
+            enTres -> FilaMetricas(metricas, separacion)
+            enDosFilas -> Column(
+                Modifier.fillMaxWidth().testTag("detalle_sublote_metricas_dos_filas"),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s12),
             ) {
-                Metrica("Peso", d.pesoActual, d.pesoActualBultos, Modifier.weight(1f))
-                DivisorVertical()
-                Metrica("Precio por kg", d.precioPorKg, null, Modifier.weight(1f))
-                DivisorVertical()
-                Metrica("Valor total", d.valorEnBodega, "en bodega", Modifier.weight(1f))
+                FilaMetricas(arriba, separacion)
+                HorizontalDivider(color = DividerOnBlue)
+                val (titulo, valor, nota) = metricas.last()
+                Metrica(titulo, valor, nota, Modifier.fillMaxWidth())
             }
+            else -> Column(
+                Modifier.fillMaxWidth().testTag("detalle_sublote_metricas_apiladas"),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s12),
+            ) {
+                metricas.forEachIndexed { i, (titulo, valor, nota) ->
+                    if (i > 0) HorizontalDivider(color = DividerOnBlue)
+                    Metrica(titulo, valor, nota, Modifier.fillMaxWidth())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilaMetricas(metricas: List<Triple<String, String, String?>>, separacion: androidx.compose.ui.unit.Dp) {
+    Row(
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(separacion),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        metricas.forEachIndexed { i, (titulo, valor, nota) ->
+            if (i > 0) DivisorVertical()
+            Metrica(titulo, valor, nota, Modifier.weight(1f))
         }
     }
 }
@@ -246,26 +412,6 @@ internal fun Metrica(titulo: String, valor: String, nota: String?, modifier: Mod
     }
 }
 
-// Etiqueta con punto de color según la calidad: buena (verde), regular (ámbar) y mala (rojo).
-@Composable
-internal fun EtiquetaCalidad(calidad: Calidad, texto: String) {
-    val (fondo, punto, letra) = when (calidad) {
-        Calidad.BUENA -> Triple(SuccessBg, SuccessDot, SuccessText)
-        Calidad.REGULAR -> Triple(WarningBg, WarningDot, WarningText)
-        Calidad.MALA -> Triple(ErrorBg, ErrorDot, ErrorText)
-    }
-    Surface(shape = CircleShape, color = fondo) {
-        Row(
-            Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Box(Modifier.size(8.dp).background(punto, CircleShape))
-            Text(texto, style = AppTypography.pill, color = letra)
-        }
-    }
-}
-
 @Composable
 private fun InformacionBasica(d: DetalleSublote) {
     Tarjeta {
@@ -273,7 +419,7 @@ private fun InformacionBasica(d: DetalleSublote) {
         HorizontalDivider(color = BorderDefault)
         FilaDato(AppIcons.Sprout, "Tipo de café") { Valor(d.tipo) }
         HorizontalDivider(color = BorderDefault)
-        FilaDato(IconoDetEstrella, "Calidad") { EtiquetaCalidad(d.calidadTipo, d.calidad) }
+        FilaDato(IconoDetEstrella, "Calidad") { EtiquetaCalidad(d.calidadTipo, d.calidad, rellenoHorizontal = 10.dp) }
         HorizontalDivider(color = BorderDefault)
         FilaDato(IconoDetPeso, "Peso inicial") { Valor(d.pesoInicial, "detalle_sublote_peso_inicial") }
         HorizontalDivider(color = BorderDefault)
@@ -297,7 +443,7 @@ private fun InformacionBasica(d: DetalleSublote) {
 
 // Humedad y factor de rendimiento: solo lectura. Sin dato muestra "Sin dato · entre 8 y 15 %" y sin botón Agregar.
 @Composable
-private fun DatosDeCalidad(d: DetalleSublote) {
+private fun DatosDeCalidad(d: DetalleSublote, onAgregar: (FuncionPendiente) -> Unit) {
     Tarjeta {
         EncabezadoSeccion(
             IconoDetFrasco, WarningBg, WarningText, "Datos de calidad",
@@ -307,11 +453,13 @@ private fun DatosDeCalidad(d: DetalleSublote) {
         FilaCalidad(
             IconoDetGota, "Humedad", subtituloDatoCalidad(d.rangoHumedad, d.humedadConDato),
             if (d.humedadConDato) d.humedad else null, "detalle_sublote_humedad",
+            onAgregar = { onAgregar(FuncionPendiente.HUMEDAD) },
         )
         HorizontalDivider(color = BorderDefault)
         FilaCalidad(
             IconoDetEtiqueta, "Factor de rendimiento", subtituloDatoCalidad(d.rangoFactor, d.factorConDato),
             if (d.factorConDato) d.factorRendimiento else null, "detalle_sublote_factor",
+            onAgregar = { onAgregar(FuncionPendiente.FACTOR) },
         )
     }
 }
@@ -356,8 +504,57 @@ internal fun FilaDato(icono: ImageVector, etiqueta: String, valor: @Composable (
         horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
     ) {
         IconoCircular(icono)
-        Text(etiqueta, style = AppTypography.bodyMd, modifier = Modifier.weight(1f))
-        valor()
+        EtiquetaYValor(
+            etiqueta = { Text(etiqueta, style = AppTypography.bodyMd) },
+            valor = valor,
+            etiquetaEnUnaLinea = true,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/**
+ * Etiqueta a la izquierda y valor a la derecha si caben; si no, el valor va debajo de la etiqueta.
+ * Antes el valor se medía primero con todo su ancho y la etiqueta recibía lo que sobraba: con
+ * "3 de noviembre de 2026" la etiqueta quedaba en "Fecha / de / comp / ra".
+ * [etiquetaEnUnaLinea]: la etiqueta debe caber en una línea; si no, basta con su palabra más larga y con la
+ * mitad del ancho (sirve para una etiqueta con subtítulo).
+ * [etiqueta] y [valor] deben dibujar un solo elemento cada uno.
+ */
+@Composable
+internal fun EtiquetaYValor(
+    etiqueta: @Composable () -> Unit,
+    valor: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    etiquetaEnUnaLinea: Boolean = true,
+) {
+    Layout(content = { etiqueta(); valor() }, modifier = modifier) { medibles, restricciones ->
+        val et = medibles[0]
+        val va = medibles[1]
+        val ancho = restricciones.maxWidth
+        val hueco = Spacing.s12.roundToPx()
+        val anchoValor = va.maxIntrinsicWidth(Constraints.Infinity)
+        val necesitaEtiqueta = if (etiquetaEnUnaLinea) et.maxIntrinsicWidth(Constraints.Infinity)
+        else maxOf(et.minIntrinsicWidth(Constraints.Infinity), ancho / 2)
+        val libre = Constraints(maxWidth = ancho)
+        if (necesitaEtiqueta + hueco + anchoValor <= ancho) {
+            val pv = va.measure(libre)
+            val pe = et.measure(Constraints(maxWidth = (ancho - hueco - pv.width).coerceAtLeast(0)))
+            val alto = maxOf(pe.height, pv.height, restricciones.minHeight)
+            layout(ancho, alto) {
+                pe.placeRelative(0, (alto - pe.height) / 2)
+                pv.placeRelative(ancho - pv.width, (alto - pv.height) / 2)
+            }
+        } else {
+            val pe = et.measure(libre)
+            val pv = va.measure(libre)
+            val separacion = Spacing.s4.roundToPx()
+            val alto = maxOf(pe.height + separacion + pv.height, restricciones.minHeight)
+            layout(ancho, alto) {
+                pe.placeRelative(0, 0)
+                pv.placeRelative(0, pe.height + separacion)
+            }
+        }
     }
 }
 
@@ -366,24 +563,41 @@ internal fun Valor(texto: String, tag: String? = null) {
     Text(
         texto,
         style = AppTypography.valueStrongBold,
-        textAlign = TextAlign.End,
         modifier = if (tag != null) Modifier.testTag(tag) else Modifier,
     )
 }
 
 @Composable
-private fun FilaCalidad(icono: ImageVector, titulo: String, subtitulo: String, valor: String?, tag: String) {
+private fun FilaCalidad(
+    icono: ImageVector, titulo: String, subtitulo: String, valor: String?, tag: String, onAgregar: () -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth().padding(Spacing.s16),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
     ) {
         IconoCircular(icono)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(titulo, style = AppTypography.valueStrong)
-            Text(subtitulo, style = AppTypography.helper, modifier = Modifier.testTag("${tag}_ayuda"))
-        }
-        if (valor != null) Valor(valor, tag) else Box(Modifier.testTag(tag))
+        EtiquetaYValor(
+            etiqueta = {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(titulo, style = AppTypography.valueStrong)
+                    Text(subtitulo, style = AppTypography.helper, modifier = Modifier.testTag("${tag}_ayuda"))
+                }
+            },
+            valor = {
+                if (valor != null) Valor(valor, tag)
+                else OutlinedButton(
+                    onClick = onAgregar,
+                    shape = AppShapes.medium,
+                    border = BorderStroke(1.dp, BorderDashed),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = SurfaceCard, contentColor = Primary),
+                    contentPadding = PaddingValues(horizontal = Spacing.s12),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("${tag}_agregar"),
+                ) { Text("Agregar", style = AppTypography.buttonLink) }
+            },
+            etiquetaEnUnaLinea = false,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
@@ -410,7 +624,16 @@ private val IconoDetFrasco by lazy {
         "M8.5 2h7", "M7 16h10",
     )
 }
-// Balanza (el ícono de Ajustar peso en el Figma) para las filas de peso.
+// Gráfica de barras (Análisis financiero) y recibo (Ver gastos), como en el Figma.
+private val IconoDetGrafica by lazy { icono("Grafica", "M3 3v16a2 2 0 0 0 2 2h16", "M18 17V9", "M13 17V5", "M8 17v-3") }
+private val IconoDetRecibo by lazy {
+    icono(
+        "Recibo",
+        "M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z",
+        "M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8", "M12 17.5v-11",
+    )
+}
+// Balanza (el ícono de Ajustar peso en el Figma) para las filas de peso y el botón.
 internal val IconoDetPeso by lazy {
     icono(
         "Balanza",

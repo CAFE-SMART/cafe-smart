@@ -22,8 +22,10 @@ import com.cafesmart.app.viewmodel.sale.diasDesde
 import com.cafesmart.app.viewmodel.sale.errorCantidad
 import com.cafesmart.app.viewmodel.sale.mensajeCantidad
 import com.cafesmart.app.viewmodel.sale.resumenGrupo
-import com.cafesmart.app.viewmodel.sale.textoComprado
+import com.cafesmart.app.viewmodel.sale.textoIngreso
 import com.cafesmart.app.viewmodel.sale.textoSeleccionados
+import com.cafesmart.app.data.borradores.BorradorDeOperacion
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -94,7 +96,15 @@ data class SecadoUiState(
     // Mensaje bajo "Iniciar secado" cuando el repositorio rechazo el inicio; null si no hay error. Se limpia al reintentar.
     val errorAlIniciar: String? = null,
     // true hasta que el repositorio entrega el inventario por primera vez
-    val cargando: Boolean = false
+    val cargando: Boolean = false,
+    // Paso en pantalla (1 elegir, 2 confirmar): lo informa la vista y se guarda en el borrador.
+    val paso: Int = 1,
+    // Aviso de arriba al recuperar un borrador; null = sin aviso.
+    val avisoRecuperacion: String? = null,
+    // Paso al que la vista debe ir después de recuperar un borrador (una sola vez). null = ninguno.
+    val irAPaso: Int? = null,
+    // Aviso verde del paso 3 cuando el secado ya quedó guardado en Room (una sola vez).
+    val avisoExito: String? = null
 ) {
     // ---------- Paso 1: elegir el cafe ----------
 
@@ -134,7 +144,7 @@ data class SecadoUiState(
             sublote = item,
             titulo = "Sublote $id",
             detalle = "${formatoKg(item.sublote.pesoDisponibleKg)} disponibles · " +
-                textoComprado(diasDesde(item.sublote.fechaIngreso, hoy)),
+                textoIngreso(diasDesde(item.sublote.fechaIngreso, hoy), item.sublote.secadoId != null),
             elegido = estaElegido(item),
             cantidadTexto = formatoKg(elegidos.firstOrNull { it.id == id }?.cantidadKg ?: 0.0)
         )
@@ -198,7 +208,11 @@ data class SecadoUiState(
 
 // ViewModel (MVVM): aqui esta la logica de los pasos 1 a 3 de Secado.
 // Guarda el estado en un StateFlow y recibe las acciones de la vista.
-class SecadoViewModel(private val repositorio: SecadoRepository) : ViewModel() {
+class SecadoViewModel(
+    private val repositorio: SecadoRepository,
+    // Recuperar un secado a medio armar (ver BorradorSecado). null = sin borrador (pruebas y vistas previas).
+    private val borrador: BorradorDeOperacion? = null
+) : ViewModel() {
 
     // _uiState es privado: solo el ViewModel puede cambiar el estado.
     // Empieza "cargando": el inventario llega del repositorio (suspend) un instante despues de crearse.
@@ -208,8 +222,43 @@ class SecadoViewModel(private val repositorio: SecadoRepository) : ViewModel() {
 
     init {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(inventario = repositorio.inventario(), cargando = false)
+            val inventario = repositorio.inventario()
+            _uiState.value = _uiState.value.copy(inventario = inventario, cargando = false)
+            if (borrador != null) {
+                recuperar(decodificarBorradorInicioSecado(borrador.leer()))
+                // Cada cambio se recuerda; sin sublotes, guardándose o ya iniciado, el borrador se borra.
+                // Se empieza después de recuperar: así el formulario vacío del arranque no borra lo guardado.
+                _uiState.collect { estado -> borrador.guardar(BorradorInicioSecado.de(estado)?.codificar()) }
+            }
         }
+    }
+
+    // Revisa el borrador contra Room antes de ponerlo: si ese secado ya se inició (la app se cerró justo después de
+    // guardarlo) o sus sublotes ya no están, no hay nada que recuperar y no se avisa.
+    private suspend fun recuperar(guardado: BorradorInicioSecado?) {
+        if (guardado == null) return
+        val enCurso = try { repositorio.secadosEnCurso() } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
+        if (guardado.yaIniciadoEn(enCurso) || !guardado.tieneSublotesEn(_uiState.value.inventario)) return
+        val r = guardado.aplicar(_uiState.value)
+        _uiState.value = r.estado.copy(avisoRecuperacion = r.aviso, irAPaso = r.paso.takeIf { it > 1 })
+    }
+
+    /** La vista avisa en qué paso está (se guarda en el borrador). */
+    fun estaEnPaso(paso: Int) {
+        if (_uiState.value.paso != paso) _uiState.value = _uiState.value.copy(paso = paso)
+    }
+
+    /** La vista ya navegó al paso recuperado. */
+    fun pasoRecuperadoAbierto() {
+        _uiState.value = _uiState.value.copy(irAPaso = null)
+    }
+
+    fun ocultarAvisoRecuperacion() {
+        _uiState.value = _uiState.value.copy(avisoRecuperacion = null)
+    }
+
+    fun ocultarAvisoExito() {
+        _uiState.value = _uiState.value.copy(avisoExito = null)
     }
 
     // ---------------- Paso 1: elegir el cafe ----------------
@@ -291,14 +340,19 @@ class SecadoViewModel(private val repositorio: SecadoRepository) : ViewModel() {
         viewModelScope.launch {
             try {
                 repositorio.iniciarSecado(estado.fechaInicio, estado.elegidos.map { EnvioASecar(it.id, it.cantidadKg) })
-            } catch (_: IllegalArgumentException) {
-                // El repositorio rechazo el envio: no se inicio nada, se puede volver a intentar y no se avisa exito.
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // El repositorio rechazo el envio (o Room fallo): no se inicio nada, se puede volver a intentar y no se
+                // avisa exito. Al quitar "iniciando" el borrador se vuelve a guardar con lo que habia.
                 _uiState.value = _uiState.value.copy(iniciando = false, errorAlIniciar = MENSAJE_NO_SE_PUDO_INICIAR_SECADO)
                 return@launch
             }
             // Se conservan los elegidos para el resumen del paso 3; el inventario ya trae lo que quedo.
+            // El borrador ya se borró al empezar a guardar (iniciando): no hay forma de iniciarlo dos veces.
             _uiState.value = _uiState.value.copy(
-                inventario = repositorio.inventario(), ajuste = null, secadoIniciado = true, iniciando = false
+                inventario = repositorio.inventario(), ajuste = null, secadoIniciado = true, iniciando = false,
+                avisoExito = AVISO_SECADO_INICIADO
             )
             onIniciado()
         }

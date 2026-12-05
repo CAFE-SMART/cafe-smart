@@ -122,6 +122,21 @@ fun formatoSublotes(cantidad: Int): String = when (cantidad) {
 // 27.8 -> "28%" (puede pasar de 100 si la bodega está sobrepasada)
 fun formatoPorcentaje(porcentaje: Double): String = "${porcentaje.roundToInt()}%"
 
+// Lo que dibuja el anillo de Inventario: el porcentaje real topado en 100. El estado (rojo, "Capacidad crítica")
+// sigue saliendo del porcentaje real de OcupacionBodega, que no se toca.
+fun porcentajeVisible(porcentaje: Double): Double = if (porcentaje.isNaN()) 0.0 else porcentaje.coerceIn(0.0, 100.0)
+
+// Kg por encima de la capacidad; 0 si no se supera o si la capacidad no está configurada (sin dividir por cero).
+fun kgExcedidos(totalKg: Double, capacidadKg: Double): Double =
+    if (capacidadKg <= 0.0) 0.0 else (totalKg - capacidadKg).coerceAtLeast(0.0)
+
+// 460 kg en 300 -> "Capacidad excedida en 160 kg"; null si no hay exceso real. Texto propuesto.
+fun mensajeExcesoCapacidad(totalKg: Double, capacidadKg: Double): String? {
+    val exceso = kgExcedidos(totalKg, capacidadKg)
+    // Menos de 1 g es ruido de la suma de decimales, no un exceso.
+    return if (exceso < 0.001) null else "Capacidad excedida en ${formatoKg(exceso)}"
+}
+
 // Texto junto al punto de color. Figma solo trae "Capacidad normal"; los otros dos son propuesta.
 fun etiquetaEstadoBodega(estado: EstadoBodega): String = when (estado) {
     EstadoBodega.NORMAL -> "Capacidad normal"

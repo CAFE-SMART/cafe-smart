@@ -18,17 +18,50 @@ import com.cafesmart.app.ui.theme.CafesmartTheme
 import com.cafesmart.app.viewmodel.gastos.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import androidx.test.core.app.ApplicationProvider
+import com.cafesmart.app.data.local.AppDatabase
+import com.cafesmart.app.data.local.CompraEntity
+import com.cafesmart.app.data.local.CuentaLocal
+import com.cafesmart.app.data.local.LoteEntity
+import com.cafesmart.app.data.local.SubloteEntity
 
-/** Recorre AppNavHost real; los datos sintéticos se inyectan exclusivamente en pruebas. */
+/**
+ * Recorre AppNavHost real; los datos sintéticos se inyectan exclusivamente en pruebas.
+ * El Detalle del sublote (#42) lee el sublote de Room y solo ofrece "Ver gastos" si existe: por eso cada prueba
+ * crea los sublotes 1 y 2 en la base de una cuenta SINTÉTICA aislada (CuentaLocal), que se borra al terminar.
+ */
 class GastosSubloteNavigationTest {
     @get:Rule val compose = createComposeRule()
     private lateinit var nav: NavHostController
     private val repo = DemoGastosRepository()
+    private val contexto = ApplicationProvider.getApplicationContext<android.content.Context>()
+    private val uidPrueba = "uid-prueba-gastos-nav-${System.nanoTime()}"
+    private val cuentaAnterior = CuentaLocal.uidActual
 
-    private fun abrir(batchId: String) {
+    @Before fun crearSublotesEnRoom() = runBlocking {
+        CuentaLocal.uidActual = { uidPrueba }
+        val db = AppDatabase.obtener(contexto, uidPrueba)
+        val lote = db.loteDao().insertar(LoteEntity(tipoCafe = TipoCafe.VERDE.name, calidad = Calidad.BUENA.name))
+        val compra = db.compraDao().insertar(CompraEntity(fecha = 1_700_000_000_000L, totalPagado = 2_800_000))
+        listOf(1L, 2L).forEach { id ->
+            db.subloteDao().insertar(SubloteEntity(id = id, loteId = lote, compraId = compra, pesoInicialKg = 100.0,
+                pesoDisponibleKg = 100.0, costoKg = 14_000, fechaIngreso = 1_700_000_000_000L))
+        }
+    }
+
+    @After fun borrarBaseSintetica() {
+        CuentaLocal.uidActual = cuentaAnterior
+        runCatching { AppDatabase.obtener(contexto, uidPrueba).close() }
+        contexto.deleteDatabase(CuentaLocal.nombreDeBase(uidPrueba))
+    }
+
+    /** Abre Inicio y luego el Detalle real del sublote [batchId]. */
+    private fun abrirDetalle(batchId: String) {
         compose.setContent {
             nav = rememberNavController()
             CafesmartTheme { Scaffold { AppNavHost(Modifier.padding(it), nav) } }
@@ -46,9 +79,14 @@ class GastosSubloteNavigationTest {
             ViewModelProvider(nav.getBackStackEntry(Routes.HOME), factory)[GastosViewModel::class.java]
             nav.navigate(Routes.inventoryDetail(batchId))
         }
-        // El detalle solo muestra "Ver gastos" si el sublote existe en Room; aquí los datos son sintéticos,
-        // así que se navega directo a la ruta de gastos (el detalle queda debajo en la pila).
-        compose.runOnIdle { nav.navigate(Routes.inventoryBatchExpenses(batchId)) }
+    }
+
+    /** Detalle real → botón "Ver gastos" (el que usa la persona) → Gastos del sublote. */
+    private fun abrir(batchId: String) {
+        abrirDetalle(batchId)
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("detalle_sublote_ver_gastos").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("detalle_sublote_ver_gastos").performClick()
+        compose.runOnIdle { assertEquals(Routes.INVENTORY_BATCH_EXPENSES, nav.currentDestination?.route) }
     }
 
     @Test fun vacioYVolverConservanElDetalleYBatchId() {
@@ -92,7 +130,12 @@ class GastosSubloteNavigationTest {
     }
 
     @Test fun identificadorInvalidoMuestraMensajeYPermiteVolver() {
-        abrir("invalido")
+        // Con un id inválido el Detalle real dice que no encontró el sublote y NO ofrece "Ver gastos".
+        abrirDetalle("invalido")
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("detalle_sublote_no_encontrado").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("detalle_sublote_ver_gastos").assertDoesNotExist()
+        // Si la ruta de gastos llega con ese id (por ejemplo, un enlace directo), la pantalla lo explica.
+        compose.runOnIdle { nav.navigate(Routes.inventoryBatchExpenses("invalido")) }
         compose.onNodeWithText("El identificador del sublote no es válido.").assertIsDisplayed()
         // Verifica el botón real de la pantalla y su callback a Navigation. La inyección
         // de KEYCODE_BACK con Espresso exige una raíz con foco; no es lo que prueba este caso.

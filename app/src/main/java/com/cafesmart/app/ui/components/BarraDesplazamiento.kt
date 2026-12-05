@@ -1,6 +1,7 @@
 package com.cafesmart.app.ui.components
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -39,4 +40,33 @@ fun Modifier.barraDeDesplazamiento(
             cornerRadius = CornerRadius(grosor.toPx() / 2)
         )
     }
+}
+
+// La misma barrita para una LazyColumn. Como no todas las filas están compuestas, el alto total se estima con el
+// alto promedio de las filas que se ven; basta para saber que hay más abajo y en qué parte de la lista se va.
+//   Modifier.barraDeDesplazamiento(estadoLista)  (en la LazyColumn, con state = estadoLista)
+fun Modifier.barraDeDesplazamiento(
+    estado: LazyListState,
+    color: Color = BorderField,
+    grosor: Dp = 4.dp,
+    margen: Dp = 2.dp,
+    altoMinimo: Dp = 32.dp
+): Modifier = drawWithContent {
+    drawContent()
+    val info = estado.layoutInfo
+    val visibles = info.visibleItemsInfo
+    // Sin filas, o todo cabe en la pantalla: no hace falta barra.
+    if (visibles.isEmpty() || (!estado.canScrollForward && !estado.canScrollBackward)) return@drawWithContent
+    val promedio = visibles.sumOf { it.size }.toFloat() / visibles.size
+    val visible = size.height
+    val total = maxOf(promedio * info.totalItemsCount, visible + 1f)
+    val desplazado = estado.firstVisibleItemIndex * promedio + estado.firstVisibleItemScrollOffset
+    val alto = maxOf(visible * visible / total, altoMinimo.toPx())
+    val y = (desplazado / (total - visible)).coerceIn(0f, 1f) * (visible - alto)
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(size.width - grosor.toPx() - margen.toPx(), y),
+        size = Size(grosor.toPx(), alto),
+        cornerRadius = CornerRadius(grosor.toPx() / 2)
+    )
 }

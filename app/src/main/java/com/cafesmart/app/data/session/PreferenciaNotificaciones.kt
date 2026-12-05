@@ -12,15 +12,16 @@ interface PreferenciaNotificaciones {
     fun guardar(activas: Boolean)
 }
 
-/** Versión real, sobre SharedPreferences. */
-class PreferenciaNotificacionesLocal(context: Context) : PreferenciaNotificaciones {
+/** Versión real, sobre SharedPreferences. Cada cuenta ([uid]) tiene su propia elección. */
+class PreferenciaNotificacionesLocal(context: Context, uid: String?) : PreferenciaNotificaciones {
 
     private val prefs = context.applicationContext.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
+    private val clave = "$CLAVE:${uid ?: "sin_sesion"}"
 
-    override fun activas(): Boolean = prefs.getBoolean(CLAVE, true)
+    override fun activas(): Boolean = prefs.getBoolean(clave, true)
 
     override fun guardar(activas: Boolean) {
-        prefs.edit().putBoolean(CLAVE, activas).apply()
+        prefs.edit().putBoolean(clave, activas).apply()
     }
 
     private companion object {

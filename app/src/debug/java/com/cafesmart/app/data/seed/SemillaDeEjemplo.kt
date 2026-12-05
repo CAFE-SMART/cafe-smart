@@ -3,7 +3,9 @@ package com.cafesmart.app.data.seed
 import android.content.Context
 import android.util.Log
 import androidx.room.withTransaction
+import com.cafesmart.app.BuildConfig
 import com.cafesmart.app.data.local.AppDatabase
+import com.cafesmart.app.data.local.CuentaLocal
 import com.cafesmart.app.data.local.CompraEntity
 import com.cafesmart.app.data.local.LoteEntity
 import com.cafesmart.app.data.local.ProductorEntity
@@ -18,7 +20,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-// Datos de ejemplo para demos y pruebas. SOLO EXISTE EN DEBUG: este archivo está en app/src/debug.
+// Datos de ejemplo del modo demostración. SOLO EXISTE EN DEBUG: este archivo está en app/src/debug, y además solo
+// se cargan si se compiló con -PcafeSmartDemo=true (ver README, "Modo demostración").
 // En release hay otro archivo con el mismo nombre (app/src/release) cuya función no hace nada,
 // así que la app publicada ni siquiera trae estos datos.
 //
@@ -97,23 +100,47 @@ internal val COMPRAS_SEMILLA = listOf(
 private val candado = Mutex()
 
 /**
- * Carga los datos de ejemplo la primera vez que se abre la app (instalación limpia).
- * Una sola vez: queda marcado aunque la base tuviera datos, para no volver a sembrar si luego se vacía.
+ * Modo demostración. Solo hace algo en la variante compilada con -PcafeSmartDemo=true (BuildConfig.DATOS_DEMO);
+ * en una compilación normal sale sin leer ni marcar nada, así que activar la demostración después sigue funcionando.
+ *
+ * Con la demostración activa, carga los datos de ejemplo en la base DEMO de la cuenta [uid]
+ * (cafesmart-demo-<uid>.db, ver CuentaLocal): nunca en la base real de esa cuenta ni en la de otra.
+ * Una sola vez por base: queda marcado para no volver a sembrar al reiniciar ni si luego se vacía.
  */
-suspend fun cargarSemillaSiEsPrimeraVez(context: Context) {
+suspend fun cargarDemoSiCorresponde(context: Context, uid: String) {
+    if (!BuildConfig.DATOS_DEMO) return
     val prefs = context.applicationContext.getSharedPreferences(ARCHIVO_PREFS, Context.MODE_PRIVATE)
+    val clave = "$CLAVE_YA_INTENTADA:${CuentaLocal.nombreDeBase(uid)}"
     // El candado evita sembrar dos veces si la Activity se recrea (por ejemplo, al rotar) mientras carga.
     candado.withLock {
-        if (prefs.getBoolean(CLAVE_YA_INTENTADA, false)) return
+        val db = AppDatabase.obtener(context, uid)
         try {
-            val sembro = sembrarDatosDeEjemplo(AppDatabase.obtener(context))
-            Log.i(TAG, if (sembro) "Datos de ejemplo cargados" else "La base ya tenía datos: no se cargó nada")
-            prefs.edit().putBoolean(CLAVE_YA_INTENTADA, true).apply()
+            // Versión 1 (compras, de Carlos): una sola vez por base.
+            if (!prefs.getBoolean(clave, false)) {
+                val sembro = sembrarDatosDeEjemplo(db)
+                Log.i(TAG, if (sembro) "Datos de demostración cargados" else "La base demo ya tenía datos: no se cargó nada")
+                prefs.edit().putBoolean(clave, true).apply()
+            }
+            // Versión 2 (ventas, gastos y secados): también una sola vez, y se agrega a una base demo que ya tenía
+            // la versión 1 sin duplicar ni borrar nada (ampliarDatosDeEjemplo revisa que no se haya cargado antes).
+            val claveV2 = "$clave:v2"
+            if (!prefs.getBoolean(claveV2, false)) {
+                val amplio = ampliarDatosDeEjemplo(db, com.cafesmart.app.data.finanzas.fechaDeHoy())
+                Log.i(TAG, if (amplio) "Ventas, gastos y secados de ejemplo cargados" else "Ampliación no aplicada (ya estaba o falta la semilla)")
+                prefs.edit().putBoolean(claveV2, true).apply()
+            }
+            // Versión 3 (datos de calidad): humedad en dos sublotes secos. También una sola vez y sin duplicar.
+            val claveV3 = "$clave:v3"
+            if (!prefs.getBoolean(claveV3, false)) {
+                val completo = completarDatosDeCalidad(db)
+                Log.i(TAG, if (completo) "Datos de calidad de ejemplo cargados" else "Datos de calidad no aplicados (ya estaban o falta la semilla)")
+                prefs.edit().putBoolean(claveV3, true).apply()
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             // Si falla no se marca, así se reintenta en la próxima apertura. No debe tumbar la app de demo.
-            Log.e(TAG, "No se pudieron cargar los datos de ejemplo", e)
+            Log.e(TAG, "No se pudieron cargar los datos de demostración", e)
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.cafesmart.app.viewmodel.sale
 
+import com.cafesmart.app.viewmodel.limitarBusqueda
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cafesmart.app.data.inventario.InventoryRepository
@@ -163,6 +164,14 @@ data class SaleUiState(
     val subloteDeInventarioId: Long? = null,
     val cargaSublote: CargaSubloteVenta = CargaSubloteVenta.GENERAL,
     val avisoCambioSaldo: String? = null,
+    // Paso en pantalla (1 cliente, 2 café, 3 confirmar): lo informa la vista y se guarda en el borrador.
+    val paso: Int = 1,
+    // Al recuperar un borrador: qué se recuperó o qué hay que corregir. null = sin aviso.
+    val avisoRecuperacion: String? = null,
+    // Paso al que la vista debe ir después de recuperar un borrador (una sola vez). null = ninguno.
+    val irAPaso: Int? = null,
+    // "Vender sublote" con otra venta sin terminar: el sublote espera hasta que la persona elija cuál seguir.
+    val ventaDesdeSubloteEnEspera: Long? = null
 ) {
     // ---------- Paso 1: cliente ----------
 
@@ -302,7 +311,7 @@ data class SaleUiState(
         return SubloteEnPantalla(
             sublote = item,
             titulo = "Sublote $id",
-            detalle = "${formatoKg(disponible)} disponibles · ${textoComprado(diasDesde(item.sublote.fechaIngreso, hoy))}",
+            detalle = "${formatoKg(disponible)} disponibles · ${textoIngreso(diasDesde(item.sublote.fechaIngreso, hoy), item.sublote.secadoId != null)}",
             elegido = estaElegido(item),
             cantidadTexto = formatoKg(elegidos.firstOrNull { it.id == id }?.cantidadKg ?: 0.0),
             cantidadCampo = campoCantidad(id),
@@ -465,6 +474,9 @@ const val MENSAJE_ERROR_GUARDAR_VENTA = "Hubo un problema al guardar tu venta. I
 class SaleViewModel(
     private val repositorio: VentaRepository,
     private val inventario: InventoryRepository,
+    // Recuperar una venta interrumpida (ver BorradorVenta). null = sin borrador (pruebas y vistas previas).
+    private val borrador: com.cafesmart.app.data.borradores.BorradorDeOperacion? = null,
+    // Sublote de "Vender sublote" (argumento de la ruta). null = venta normal.
     subloteInicialId: Long? = null,
 ) : ViewModel() {
 
@@ -478,6 +490,78 @@ class SaleViewModel(
     // uiState es de solo lectura: la vista lo observa y se redibuja cuando cambia.
     val uiState: StateFlow<SaleUiState> = _uiState
 
+    // Identificador de esta venta (RN-G-35): viaja en el borrador; si la app se interrumpe justo después de confirmar,
+    // al confirmar otra vez el repositorio reconoce la venta ya guardada y no la duplica ni descuenta otra vez.
+    private var operacionId: String = java.util.UUID.randomUUID().toString()
+
+    // Borrador recuperado que espera los clientes y el inventario de Room para revisarse (BorradorVenta.aplicar).
+    private var borradorPendiente: BorradorVenta? = null
+    private var clientesListos = false
+    private var inventarioListo = false
+
+    init {
+        if (borrador != null) {
+            decodificarBorradorVenta(borrador.leer())?.let { recuperado ->
+                recuperado.operacionId?.let { operacionId = it }
+                borradorPendiente = recuperado
+                // "Vender sublote" con otra venta sin terminar (normal o de otro sublote): no se pisa en silencio.
+                // Se recupera esa venta y el sublote espera a que la persona elija (ventaDesdeSubloteEnEspera).
+                if (subloteInicialId != null && recuperado.subloteDeInventarioId != subloteInicialId) {
+                    _uiState.value = SaleUiState(ventaDesdeSubloteEnEspera = subloteInicialId)
+                }
+                // Si esa venta ya se había guardado (se confirmó y la app se cerró antes de borrar el borrador),
+                // el borrador se descarta: no hay nada que recuperar.
+                recuperado.operacionId?.let { id ->
+                    viewModelScope.launch {
+                        val yaGuardada = try { repositorio.operacionRegistrada(id) } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+                        if (yaGuardada) {
+                            borradorPendiente = null
+                            val enEspera = _uiState.value.ventaDesdeSubloteEnEspera
+                            val subloteActual = _uiState.value.subloteDeInventarioId
+                            reiniciarVenta()
+                            // Ya no hay venta anterior que conservar: el sublote pedido empieza de cero.
+                            (enEspera ?: subloteActual)?.let(::aplicarSublote)
+                        }
+                    }
+                }
+            }
+            // Cada cambio se recuerda; un formulario vacío o una venta registrada borran el borrador. Mientras se
+            // espera Room para revisar el recuperado no se guarda, para no perderlo.
+            viewModelScope.launch {
+                _uiState.collect { estado ->
+                    if (borradorPendiente == null) borrador.guardar(BorradorVenta.de(estado, operacionId)?.codificar())
+                }
+            }
+        }
+    }
+
+    // Aplica el borrador recuperado cuando ya llegaron los clientes y el inventario (para revisarlo contra Room).
+    private fun intentarRecuperar() {
+        val pendiente = borradorPendiente ?: return
+        if (!clientesListos || !inventarioListo) return
+        borradorPendiente = null
+        _uiState.update { actual ->
+            val r = pendiente.aplicar(actual)
+            r.estado.copy(avisoRecuperacion = r.aviso, irAPaso = r.paso.takeIf { it > 1 })
+        }
+    }
+
+    /** La vista avisa en qué paso está (se guarda en el borrador). */
+    fun estaEnPaso(paso: Int) {
+        if (_uiState.value.paso != paso) _uiState.update { it.copy(paso = paso) }
+    }
+
+    /** La vista ya navegó al paso recuperado. */
+    fun pasoRecuperadoAbierto() = _uiState.update { it.copy(irAPaso = null) }
+
+    fun ocultarAvisoRecuperacion() = _uiState.update { it.copy(avisoRecuperacion = null) }
+
+    /** "Sí, cancelar": la venta se descarta y su borrador también. */
+    fun cancelarVenta() {
+        reiniciarVenta()
+        borrador?.guardar(null)
+    }
+
     // Lee los clientes guardados en Room. La vista lo pide al entrar al flujo de venta.
     fun cargarClientes() {
         viewModelScope.launch {
@@ -488,13 +572,25 @@ class SaleViewModel(
             } catch (e: Exception) {
                 // Se queda la lista que ya habia; la venta "Sin registrar" sigue funcionando.
                 _uiState.update { it.copy(errorCliente = MENSAJE_ERROR_CARGAR_CLIENTES) }
+                // Sin la lista, un cliente recuperado no se puede comprobar: el borrador vuelve al paso 1.
+                clientesListos = true
+                intentarRecuperar()
             }
         }
     }
 
     private suspend fun recargarClientes() {
         val clientes = repositorio.listarClientes()
-        _uiState.update { it.copy(clientes = clientes, errorCliente = null) }
+        // Un cliente editado en Contactos (mismo id) se ve con sus datos nuevos también si ya estaba elegido.
+        _uiState.update { actual ->
+            actual.copy(
+                clientes = clientes,
+                errorCliente = null,
+                cliente = actual.cliente?.let { elegido -> clientes.firstOrNull { it.id == elegido.id && it.id != 0L } ?: elegido },
+            )
+        }
+        clientesListos = true
+        intentarRecuperar()
     }
 
     // Trabajo que lee el inventario; se guarda para no leerlo dos veces si la vista lo pide otra vez.
@@ -509,6 +605,8 @@ class SaleViewModel(
                     val sublotes = lotes.flatMap { grupo -> grupo.sublotes.map { SubloteConLote(it, grupo.lote) } }
                     inventarioLeido = sublotes
                     _uiState.update { estado -> estado.conInventarioVigente(sublotes) }
+                    inventarioListo = true
+                    intentarRecuperar()
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -555,7 +653,9 @@ class SaleViewModel(
     }
 
     fun cambiarBusqueda(texto: String) {
-        _uiState.value = _uiState.value.copy(busqueda = texto)
+        val limitado = limitarBusqueda(texto)
+        if (limitado == _uiState.value.busqueda) return
+        _uiState.value = _uiState.value.copy(busqueda = limitado)
     }
 
     fun elegirCliente(cliente: Cliente) {
@@ -580,7 +680,9 @@ class SaleViewModel(
 
     // Hoja "Clientes" (Ver más clientes)
     fun cambiarBusquedaLista(texto: String) {
-        _uiState.value = _uiState.value.copy(busquedaLista = texto)
+        val limitado = limitarBusqueda(texto)
+        if (limitado == _uiState.value.busquedaLista) return
+        _uiState.value = _uiState.value.copy(busquedaLista = limitado)
     }
 
     // Al cerrar la hoja se limpia su buscador y se descarta la modificacion que quedo a medias,
@@ -699,13 +801,43 @@ class SaleViewModel(
 
     // ---------------- Venta desde el detalle de un sublote ----------------
 
+    // El sublote viene fijo desde Inventario: se elige con todo su peso disponible y el flujo pasa a ser de 2 pasos.
+    // Su disponibilidad se revisa con cada emisión del inventario (conInventarioVigente).
+    // Si hay otra venta sin terminar (recuperada o en curso) no se pisa en silencio: queda en espera y la vista pregunta
+    // (ventaDesdeSubloteEnEspera). Si la venta sin terminar es de este mismo sublote, simplemente se recupera.
     fun preseleccionarSublote(id: Long) {
-        if (_uiState.value.guardando || _uiState.value.subloteDeInventarioId == id) return
+        val actual = _uiState.value
+        if (actual.guardando || actual.subloteDeInventarioId == id) return
+        val pendiente = borradorPendiente
+        if (pendiente != null && pendiente.subloteDeInventarioId == id) return
+        // Sin borrador (pruebas y vistas previas) no hay venta guardada que proteger.
+        if (borrador != null && (pendiente != null || BorradorVenta.de(actual, operacionId) != null)) {
+            _uiState.update { it.copy(ventaDesdeSubloteEnEspera = id) }
+            return
+        }
+        aplicarSublote(id)
+    }
+
+    /** "Seguir esa venta": se conserva la venta sin terminar y no se empieza la del sublote. */
+    fun conservarVentaAnterior() = _uiState.update { it.copy(ventaDesdeSubloteEnEspera = null) }
+
+    /** "Vender este sublote": se descarta la venta sin terminar (y su borrador) y empieza la del sublote. */
+    fun venderSubloteEnEspera() {
+        val id = _uiState.value.ventaDesdeSubloteEnEspera ?: return
+        if (_uiState.value.guardando) return
+        borradorPendiente = null
+        reiniciarVenta()
+        borrador?.guardar(null)
+        aplicarSublote(id)
+    }
+
+    private fun aplicarSublote(id: Long) {
         _uiState.update { estado ->
             val seleccion = estado.copy(
                 subloteDeInventarioId = id,
                 cargaSublote = CargaSubloteVenta.CARGANDO,
                 avisoCambioSaldo = null,
+                ventaDesdeSubloteEnEspera = null,
                 elegidos = emptyList(),
                 precios = emptyMap(),
                 textosCantidad = emptyMap(),
@@ -793,6 +925,8 @@ class SaleViewModel(
     // Conserva tambien el inventario, que ya tiene descontado lo vendido.
     fun reiniciarVenta() {
         if (_uiState.value.guardando) return
+        // Una venta nueva es otra operación.
+        operacionId = java.util.UUID.randomUUID().toString()
         _uiState.value = SaleUiState(clientes = _uiState.value.clientes, inventario = _uiState.value.inventario)
     }
 
@@ -830,7 +964,7 @@ class SaleViewModel(
         _uiState.value = estado.copy(guardando = true, errorAlGuardar = null)
         viewModelScope.launch {
             try {
-                repositorio.registrarVenta(estado.clienteDeLaVenta?.id, estado.fecha, items)
+                repositorio.registrarVenta(estado.clienteDeLaVenta?.id, estado.fecha, items, operacionId)
                 _uiState.update { it.copy(ventaRegistrada = true) }
             } catch (e: CancellationException) {
                 throw e

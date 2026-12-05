@@ -17,6 +17,8 @@ import com.cafesmart.app.viewmodel.purchase.formatoKg
 import com.cafesmart.app.viewmodel.purchase.limpiarPeso
 import com.cafesmart.app.viewmodel.purchase.pesoEnPantalla
 import com.cafesmart.app.viewmodel.sale.cantidadDesdeTexto
+import com.cafesmart.app.data.borradores.BorradorDeOperacion
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -24,6 +26,9 @@ import java.util.Locale
 
 // Pasos 5 y 6 de Secado: datos de finalizacion (kilos secos por calidad, factor, fecha, gastos) y resumen final.
 // Un solo ViewModel para los dos pasos: el paso 6 se muestra con el resultado que guarda el paso 5.
+
+private fun calidadesDe(kilos: Map<Calidad, Double>): List<CalidadSecada> =
+    Calidad.entries.map { CalidadSecada(it, redondearKg(kilos[it] ?: 0.0)) }.filter { it.kg > 0 }
 
 // "6,9 %" (la merma del Figma lleva un decimal; formatoPorcentaje de Inventario redondea a entero)
 fun formatoMermaPorcentaje(porcentaje: Double): String =
@@ -79,7 +84,19 @@ data class FinalizarSecadoUiState(
     // true desde que se pulsa "Confirmar" (bloquea el doble toque); vuelve a false si el repositorio rechaza.
     val bloqueado: Boolean = false,
     // Mensaje del repositorio si rechazo la finalizacion (no deberia pasar si puedeConfirmar fue true).
-    val errorAlConfirmar: String? = null
+    val errorAlConfirmar: String? = null,
+    // Aviso de arriba al recuperar una finalizacion a medias; null = sin aviso.
+    val avisoRecuperacion: String? = null,
+    // Aviso verde despues de guardar de verdad (finalizar o registrar el gasto); se muestra una vez.
+    val avisoExito: String? = null,
+    // Se recupero un secado ya finalizado con el gasto pendiente: la vista abre el paso 7 una sola vez.
+    val irAGasto: Boolean = false,
+    // Lo escrito en el gasto del paso 7 (para el borrador); null = nada escrito todavia.
+    val gastoPendiente: GastoSecadoBorrador? = null,
+    // El gasto recuperado que el paso 7 debe volver a poner en el formulario (una vez); null = ninguno.
+    val gastoParaRestaurar: GastoSecadoBorrador? = null,
+    // Se llego al paso 6: ya no queda nada pendiente de este secado y el borrador se borra.
+    val terminado: Boolean = false
 ) {
     // ---------- Paso 5: datos ----------
 
@@ -192,19 +209,106 @@ data class FinalizarSecadoUiState(
 
 class FinalizarSecadoViewModel(
     private val repositorio: SecadoRepository,
-    private val secadoId: Long,
-    hoy: Fecha = fechaDeHoy()
+    secadoElegido: Long,
+    hoy: Fecha = fechaDeHoy(),
+    // Recuperar una finalizacion a medias (ver BorradorSecado). null = sin borrador (pruebas y vistas previas).
+    private val borrador: BorradorDeOperacion? = null
 ) : ViewModel() {
 
     // Empieza "cargando": el secado llega del repositorio (suspend) un instante despues de crearse.
     private val _uiState = MutableStateFlow(FinalizarSecadoUiState(cargando = true, hoy = hoy))
     val uiState: StateFlow<FinalizarSecadoUiState> = _uiState
 
+    private val guardado: BorradorFinSecado? = borrador?.let { decodificarBorradorFinSecado(it.leer()) }
+
+    // Sin secado elegido (Android recreo la pila en el paso 5, 6 o 7) se usa el del borrador.
+    val secadoId: Long = if (secadoElegido < 0 && guardado != null) guardado.secadoId else secadoElegido
+
     init {
         viewModelScope.launch {
             val secado = repositorio.secadosEnCurso().firstOrNull { it.secado.id == secadoId }
             _uiState.value = _uiState.value.copy(secado = secado, cargando = false)
+            if (borrador != null) {
+                // El borrador de OTRO secado no se toca: solo lo descarta la persona (dialogo del paso 4).
+                if (guardado != null && guardado.secadoId != secadoId) return@launch
+                recuperar(guardado, secado)
+                // Cada cambio se recuerda; sin nada escrito, o con el proceso terminado, el borrador se borra.
+                _uiState.collect { estado -> borrador.guardar(BorradorFinSecado.de(estado, secadoId)?.codificar()) }
+            }
         }
+    }
+
+    // Revisa el borrador contra Room: el formulario solo vuelve si el secado sigue en curso; el gasto pendiente solo
+    // si el secado ya esta finalizado. Nunca se vuelve a finalizar ni a descontar nada.
+    private suspend fun recuperar(b: BorradorFinSecado?, enCurso: SecadoConDetalle?) {
+        if (b == null) return
+        val conDatos = _uiState.value.copy(
+            kilosBuena = b.kilosBuena, kilosRegular = b.kilosRegular, kilosMala = b.kilosMala,
+            factorTexto = b.factorTexto, fechaFin = b.fechaFin, huboGastos = b.huboGastos,
+        )
+        when (b.fase) {
+            FaseFinSecado.FORMULARIO -> if (enCurso != null) {
+                _uiState.value = conDatos.copy(avisoRecuperacion = AVISO_FINALIZACION_RECUPERADA)
+            }
+            FaseFinSecado.GASTO -> {
+                val finalizado = try {
+                    repositorio.secadoFinalizado(b.secadoId)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                }
+                if (finalizado != null) {
+                    _uiState.value = conDatos.copy(
+                        resultado = finalizado,
+                        calidadesSecadas = calidadesDe(conDatos.kilosSecos),
+                        gastoPendiente = b.gasto,
+                        gastoParaRestaurar = b.gasto,
+                        irAGasto = true,
+                        avisoRecuperacion = AVISO_FINALIZACION_RECUPERADA,
+                    )
+                }
+            }
+        }
+        // Si no se pudo recuperar (cancelado o finalizado por otra via), el collect borra el borrador invalido.
+    }
+
+    fun ocultarAvisoRecuperacion() {
+        _uiState.value = _uiState.value.copy(avisoRecuperacion = null)
+    }
+
+    fun ocultarAvisoExito() {
+        _uiState.value = _uiState.value.copy(avisoExito = null)
+    }
+
+    /** La vista ya abrio el paso 7 recuperado. */
+    fun gastoAbierto() {
+        _uiState.value = _uiState.value.copy(irAGasto = false)
+    }
+
+    /** El paso 7 ya puso el gasto recuperado en su formulario. */
+    fun gastoRestaurado() {
+        _uiState.value = _uiState.value.copy(gastoParaRestaurar = null)
+    }
+
+    /** Lo que se va escribiendo en el gasto del paso 7 (solo se recuerda; guardarlo lo hace Gastos). */
+    fun recordarGasto(gasto: GastoSecadoBorrador) {
+        val estado = _uiState.value
+        if (estado.resultado == null || estado.terminado || estado.gastoPendiente == gasto) return
+        _uiState.value = estado.copy(gastoPendiente = gasto)
+    }
+
+    /**
+     * Se llego a "Secado registrado" (paso 6): el proceso termino y su borrador se borra. [conGastoRegistrado] = el
+     * gasto del paso 7 ya esta en Room: solo entonces se avisa (no se muestra exito sin guardar).
+     */
+    fun resumenAbierto(conGastoRegistrado: Boolean) {
+        val estado = _uiState.value
+        if (estado.resultado == null || estado.terminado) return
+        _uiState.value = estado.copy(
+            terminado = true,
+            avisoExito = if (estado.huboGastos && conGastoRegistrado) AVISO_GASTO_SECADO_REGISTRADO else estado.avisoExito,
+        )
     }
 
     // Despues de finalizar no se puede cambiar nada.
@@ -259,9 +363,8 @@ class FinalizarSecadoViewModel(
                 )
                 _uiState.value = _uiState.value.copy(
                     resultado = resultado,
-                    calidadesSecadas = Calidad.entries
-                        .map { CalidadSecada(it, redondearKg(kilos.getValue(it))) }
-                        .filter { it.kg > 0 }
+                    calidadesSecadas = calidadesDe(kilos),
+                    avisoExito = AVISO_SECADO_FINALIZADO
                 )
             } catch (e: IllegalArgumentException) {
                 _uiState.value = _uiState.value.copy(bloqueado = false, errorAlConfirmar = e.message)

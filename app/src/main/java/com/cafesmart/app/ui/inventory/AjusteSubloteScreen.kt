@@ -29,6 +29,7 @@ import com.cafesmart.app.data.inventario.AjusteSubloteRepository
 import com.cafesmart.app.data.inventario.InventoryRepository
 import com.cafesmart.app.ui.components.AppTextField
 import com.cafesmart.app.ui.components.EncabezadoPantalla
+import com.cafesmart.app.ui.components.EtiquetaCalidad
 import com.cafesmart.app.ui.components.PieDeAccion
 import com.cafesmart.app.ui.theme.AppShapes
 import com.cafesmart.app.ui.theme.AppTypography

@@ -62,6 +62,7 @@ import com.cafesmart.app.ui.components.CafeIcon
 
 // Tema de la aplicación
 import com.cafesmart.app.ui.theme.CafesmartTheme
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import com.cafesmart.app.data.model.Calidad
 import com.cafesmart.app.data.model.TipoCafe
@@ -72,6 +73,7 @@ import com.cafesmart.app.viewmodel.inventory.EstadoBodega
 import com.cafesmart.app.viewmodel.inventory.ResumenInventario
 import com.cafesmart.app.viewmodel.inventory.detallePeso
 import com.cafesmart.app.viewmodel.inventory.formatoPorcentaje
+import com.cafesmart.app.viewmodel.inventory.porcentajeVisible
 import com.cafesmart.app.viewmodel.inventory.resumirInventario
 import com.cafesmart.app.viewmodel.purchase.formatoKg
 
@@ -305,7 +307,9 @@ fun HomeScreen(
 
                     onSalir = onSalir,
 
-                    onActualizar = onActualizar
+                    onActualizar = onActualizar,
+
+                    actualizando = estado.actualizando
                 )
             }
 
@@ -320,16 +324,21 @@ fun HomeScreen(
 
                     delDia = estado.delDia,
                     ventasHoy = estado.indicadores.ventas?.ventas,
+                    kgVendidosHoy = estado.indicadores.ventas?.kgVendidos,
 
                     onRegistrarGasto = onRegistrarGasto,
                     onVerGastos = onVerGastos
                 )
             }
 
-            if (!estado.cargando && estado.error == null) {
-                item(key = "movimientos_recientes") {
-                    MovimientosRecientesInicio(estado.movimientos, estado.indicadores.ventas != null)
-                }
+            item(key = "movimientos_recientes") {
+                MovimientosRecientesInicio(
+                    estado = com.cafesmart.app.viewmodel.home.estadoMovimientosInicio(
+                        estado.cargando, estado.error, estado.movimientos, estado.hoy,
+                    ),
+                    ventasConectadas = estado.indicadores.ventas != null,
+                    onReintentar = onReintentar,
+                )
             }
 
 
@@ -390,7 +399,10 @@ private fun EncabezadoInicio(
 
     onSalir: () -> Unit,
 
-    onActualizar: () -> Unit
+    onActualizar: () -> Unit,
+
+    // true mientras se vuelve a leer Room: se ve un indicador y el botón no repite la lectura.
+    actualizando: Boolean = false
 ) {
 
     // Organiza verticalmente el encabezado
@@ -521,26 +533,35 @@ private fun EncabezadoInicio(
 
                     // Descripción para accesibilidad
                     .semantics {
-                        contentDescription = "Actualizar panel"
+                        contentDescription = if (actualizando) "Actualizando panel" else "Actualizar panel"
                     }
 
-                    // Ejecuta la acción al pulsar
+                    // Ejecuta la acción al pulsar (no mientras ya está actualizando)
                     .clickable(
+                        enabled = !actualizando,
                         onClick = onActualizar
-                    ),
+                    )
+                    .testTag("inicio_actualizar"),
 
                 contentAlignment = Alignment.Center
             ) {
 
-                // Ícono reutilizable del proyecto
-                CafeIcon(
+                if (actualizando) {
+                    CircularProgressIndicator(
+                        color = Color.White, strokeWidth = 2.dp,
+                        modifier = Modifier.size(22.dp).testTag("inicio_actualizando")
+                    )
+                } else {
+                    // Ícono reutilizable del proyecto
+                    CafeIcon(
 
-                    name = "actualizar",
+                        name = "actualizar",
 
-                    color = Color.White,
+                        color = Color.White,
 
-                    modifier = Modifier.size(23.dp)
-                )
+                        modifier = Modifier.size(23.dp)
+                    )
+                }
             }
 
 
@@ -836,24 +857,53 @@ private fun TituloSeccion(
  * Actualmente utiliza datos de ejemplo.
  */
 @Composable
-private fun MovimientosRecientesInicio(movimientos: List<com.cafesmart.app.data.finanzas.MovimientoFinanciero>, ventasConectadas: Boolean) {
-    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp)) {
+private fun MovimientosRecientesInicio(
+    estado: com.cafesmart.app.viewmodel.home.EstadoMovimientosInicio,
+    ventasConectadas: Boolean,
+    onReintentar: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp).testTag("inicio_movimientos")) {
         Text("Movimientos recientes", fontWeight = FontWeight.SemiBold, color = Texto, fontSize = 18.sp)
         Spacer(Modifier.height(12.dp))
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (movimientos.isEmpty()) {
-                    Text("Aún no hay compras registradas.", color = Gris)
-                } else {
-                    movimientos.forEach { movimiento ->
-                        Column {
-                            Text(movimiento.titulo, color = Texto, fontWeight = FontWeight.SemiBold)
-                            Text("${movimiento.detalle} · ${movimiento.fecha.dia}/${movimiento.fecha.mes}/${movimiento.fecha.anio}", color = Gris)
+                // Cuatro estados distintos: cargando, error, vacío y lista. Nunca se rellena con datos de ejemplo.
+                when (estado) {
+                    com.cafesmart.app.viewmodel.home.EstadoMovimientosInicio.Cargando -> CircularProgressIndicator(
+                        Modifier.size(28.dp).testTag("movimientos_cargando"), color = Azul
+                    )
+                    is com.cafesmart.app.viewmodel.home.EstadoMovimientosInicio.Error -> {
+                        Text(estado.mensaje, color = Texto)
+                        TextButton(onClick = onReintentar, modifier = Modifier.testTag("movimientos_reintentar")) {
+                            Text("Reintentar", color = Azul)
+                        }
+                    }
+                    com.cafesmart.app.viewmodel.home.EstadoMovimientosInicio.Vacio -> {
+                        Text(
+                            com.cafesmart.app.viewmodel.home.TITULO_SIN_MOVIMIENTOS,
+                            color = Texto, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.testTag("movimientos_vacio"),
+                        )
+                        Text(com.cafesmart.app.viewmodel.home.TEXTO_SIN_MOVIMIENTOS, color = Gris)
+                    }
+                    is com.cafesmart.app.viewmodel.home.EstadoMovimientosInicio.Lista -> {
+                        // Sin movimientos de hoy se avisa, pero se siguen mostrando los anteriores.
+                        if (estado.ningunoHoy) Text(
+                            com.cafesmart.app.viewmodel.home.AVISO_SIN_MOVIMIENTOS_HOY,
+                            color = Gris, fontSize = 13.sp, modifier = Modifier.testTag("movimientos_ninguno_hoy"),
+                        )
+                        estado.movimientos.forEach { movimiento ->
+                            Column(Modifier.testTag("movimiento_inicio")) {
+                                Text(movimiento.titulo, color = Texto, fontWeight = FontWeight.SemiBold)
+                                Text("${movimiento.detalle} · ${movimiento.fecha.dia}/${movimiento.fecha.mes}/${movimiento.fecha.anio}", color = Gris)
+                            }
                         }
                     }
                 }
-                if (!ventasConectadas) Text("Las ventas aparecerán cuando estén conectadas.", color = Gris, fontSize = 12.sp)
+                if (!ventasConectadas && estado !is com.cafesmart.app.viewmodel.home.EstadoMovimientosInicio.Cargando) {
+                    Text("Las ventas aparecerán cuando estén conectadas.", color = Gris, fontSize = 12.sp)
+                }
             }
         }
     }
@@ -864,6 +914,8 @@ private fun ResumenDelDia(
 
     delDia: ComprasDelDia,
     ventasHoy: Int?,
+    // null = las ventas no están conectadas: se muestra "—", nunca un 0 inventado.
+    kgVendidosHoy: Double?,
 
     onRegistrarGasto: () -> Unit,
     onVerGastos: () -> Unit
@@ -1030,7 +1082,7 @@ private fun ResumenDelDia(
 
 
                     // ========================================
-                    // PRODUCTORES
+                    // KILOGRAMOS VENDIDOS (decisión de Amelia: reemplaza "Productores" de RF-G-55)
                     // ========================================
 
                     Box(
@@ -1039,11 +1091,11 @@ private fun ResumenDelDia(
 
                         TarjetaResumen(
 
-                            titulo = "Productores",
+                            titulo = "Kg vendidos",
 
-                            valor = delDia.productores.toString(),
+                            valor = kgVendidosHoy?.let { formatoKg(it) } ?: "—",
 
-                            icono = "usuarios",
+                            icono = "balanza",
 
                             fondoIcono = Color(0xFFEEE7FF),
 
@@ -1134,128 +1186,97 @@ private fun ResumenDelDia(
  */
 @Composable
 private fun TarjetaResumen(
-
     titulo: String,
-
     valor: String,
-
     icono: String,
-
     fondoIcono: Color,
-
     colorIcono: Color
 ) {
+    val marco = Modifier
+        .fillMaxWidth()
+        // Altura mínima
+        .heightIn(min = 68.dp)
+        // Borde de la tarjeta
+        .border(
+            width = 1.dp,
+            color = Borde,
+            shape = RoundedCornerShape(12.dp)
+        )
+        // Espacio interno
+        .padding(10.dp)
 
-    Row(
-
-        modifier = Modifier
-
-            .fillMaxWidth()
-
-            // Altura mínima
-            .heightIn(min = 68.dp)
-
-            // Borde de la tarjeta
-            .border(
-
-                width = 1.dp,
-
-                color = Borde,
-
-                shape = RoundedCornerShape(12.dp)
-            )
-
-            // Espacio interno
-            .padding(10.dp),
-
-        verticalAlignment = Alignment.CenterVertically,
-
-        horizontalArrangement =
-            Arrangement.spacedBy(8.dp)
-    ) {
-
-
-        // ====================================================
-        // 29. ÍCONO DEL INDICADOR
-        // ====================================================
-
+    // ====================================================
+    // 29. ÍCONO DEL INDICADOR
+    // ====================================================
+    val iconoIndicador: @Composable () -> Unit = {
         Box(
-
             modifier = Modifier
-
                 .size(36.dp)
-
-                .clip(
-                    RoundedCornerShape(10.dp)
-                )
-
-                .background(
-                    fondoIcono
-                ),
-
+                .clip(RoundedCornerShape(10.dp))
+                .background(fondoIcono),
             contentAlignment = Alignment.Center
         ) {
-
             CafeIcon(
-
                 name = icono,
-
                 color = colorIcono,
-
                 modifier = Modifier.size(23.dp)
             )
         }
+    }
 
-
-        // ====================================================
-        // 30. INFORMACIÓN DEL INDICADOR
-        // ====================================================
-
-        Column(
-
-            modifier = Modifier.weight(1f)
-        ) {
-
-
-            // ================================================
-            // NOMBRE DEL INDICADOR
-            // ================================================
-
+    // ====================================================
+    // 30. INFORMACIÓN DEL INDICADOR
+    // ====================================================
+    val informacion: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier = modifier) {
+            // Nombre del indicador: máximo dos líneas; si aun así no cabe, puntos suspensivos.
             Text(
-
                 text = titulo,
-
                 color = Gris,
-
                 fontSize = 11.sp,
-
                 lineHeight = 13.sp,
-
-                // Máximo dos líneas
                 maxLines = 2,
-
-                // Agrega puntos suspensivos si no cabe
                 overflow = TextOverflow.Ellipsis
             )
-
-
-            // ================================================
-            // VALOR DEL INDICADOR
-            // ================================================
-
+            // Valor del indicador
             Text(
-
                 text = valor,
-
                 color = Texto,
-
                 fontSize = 18.sp,
-
                 fontWeight = FontWeight.Bold
             )
         }
     }
+
+    // Si la tarjeta queda angosta para su letra (pantalla pequeña o letra aumentada en Ajustes del teléfono),
+    // el ícono va encima del texto: así la etiqueta usa todo el ancho y "Kg comprados" no se corta.
+    // En un celular común con la letra normal la tarjeta se ve igual que antes.
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val angosta = maxWidth / LocalDensity.current.fontScale < ANCHO_MINIMO_EN_FILA
+        if (angosta) {
+            Column(
+                modifier = marco,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                iconoIndicador()
+                informacion(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(
+                modifier = marco,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                iconoIndicador()
+                informacion(Modifier.weight(1f))
+            }
+        }
+    }
 }
+
+// Ancho de tarjeta (medido sin la letra aumentada) por debajo del cual el ícono va arriba y no al lado.
+// Un celular común de 375 dp deja unos 144 dp por tarjeta; uno de 320 dp, unos 117 dp.
+internal val ANCHO_MINIMO_EN_FILA = 125.dp
 
 
 // ============================================================
@@ -1287,7 +1308,9 @@ private fun CapacidadBodega(
     // Mismo cálculo y mismo redondeo que Inventario (resumirInventario y formatoPorcentaje): kg disponibles de los
     // sublotes con café ÷ capacidad del Negocio de la cuenta. Antes eran 559 kg y 3.000 kg fijos (por eso salía 19 %).
     val sinCapacidad = inventario.ocupacion.estado == EstadoBodega.SIN_CAPACIDAD
-    val ocupacion = (inventario.ocupacion.porcentaje / 100).toFloat().coerceIn(0f, 1f)
+    // Solo lo que se ve se queda en 100 %; el porcentaje real sigue en inventario.ocupacion para el color y las reglas.
+    val porcentajeMostrado = porcentajeVisible(inventario.ocupacion.porcentaje)
+    val ocupacion = (porcentajeMostrado / 100).toFloat()
     val colorEstado = when (inventario.ocupacion.estado) {
         EstadoBodega.ADVERTENCIA -> Color(0xFFD99A00)
         EstadoBodega.CRITICA -> Color(0xFFDC2626)
@@ -1376,7 +1399,7 @@ private fun CapacidadBodega(
                     Text(
 
                         // Muestra el porcentaje calculado
-                        text = if (sinCapacidad) "—" else formatoPorcentaje(inventario.ocupacion.porcentaje),
+                        text = if (sinCapacidad) "—" else formatoPorcentaje(porcentajeMostrado),
 
                         color = colorEstado,
 

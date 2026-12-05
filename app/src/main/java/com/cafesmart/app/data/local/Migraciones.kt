@@ -67,16 +67,42 @@ val MIGRACION_4_5 = object : Migration(4, 5) {
     }
 }
 
-/** Todas las migraciones, en orden. 3 → 5 encadena las dos. */
 /**
- * 5 → 6: tabla ajuste_sublote (ajustes de peso y mediciones de humedad del sublote).
- * Solo agrega una tabla nueva: no toca ninguna fila existente, así que no se pierde nada.
+ * 5 → 6: costo histórico de cada venta (RN-G-29). Agrega tres columnas opcionales a venta_sublote; las ventas que ya
+ * existen quedan con NULL (no se inventa un costo que no se guardó). No toca ninguna otra tabla ni fila.
  */
 val MIGRACION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `venta_sublote` ADD COLUMN `costo_kg_registrado` INTEGER")
+        db.execSQL("ALTER TABLE `venta_sublote` ADD COLUMN `gastos_registrados` INTEGER")
+        db.execSQL("ALTER TABLE `venta_sublote` ADD COLUMN `ultimo_gasto_id` INTEGER")
+    }
+}
+
+/**
+ * 6 → 7: identificador único de operación (RN-G-35) en compra y venta, para no guardar dos veces una operación
+ * confirmada justo antes de que la app se interrumpiera. Columna opcional (NULL en lo anterior) e índice único
+ * (SQLite permite varios NULL). No toca ninguna otra tabla ni fila.
+ */
+val MIGRACION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `compra` ADD COLUMN `operacion_id` TEXT")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_compra_operacion_id` ON `compra` (`operacion_id`)")
+        db.execSQL("ALTER TABLE `venta` ADD COLUMN `operacion_id` TEXT")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_venta_operacion_id` ON `venta` (`operacion_id`)")
+    }
+}
+
+/**
+ * 7 → 8: tabla ajuste_sublote (ajustes de peso y mediciones de humedad del sublote).
+ * Solo agrega una tabla nueva: no toca ninguna fila existente, así que no se pierde nada.
+ */
+val MIGRACION_7_8 = object : Migration(7, 8) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS `ajuste_sublote` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sublote_id` INTEGER NOT NULL, `peso_anterior_kg` REAL NOT NULL, `peso_nuevo_kg` REAL NOT NULL, `humedad_porcentaje` REAL, `factor_rendimiento` INTEGER, `motivo` TEXT, `fecha` INTEGER NOT NULL, FOREIGN KEY(`sublote_id`) REFERENCES `sublote`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )")
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_ajuste_sublote_sublote_id` ON `ajuste_sublote` (`sublote_id`)")
     }
 }
 
-val MIGRACIONES: Array<Migration> = arrayOf(MIGRACION_3_4, MIGRACION_4_5, MIGRACION_5_6)
+/** Todas las migraciones, en orden. 3 → 8 las encadena. */
+val MIGRACIONES: Array<Migration> = arrayOf(MIGRACION_3_4, MIGRACION_4_5, MIGRACION_5_6, MIGRACION_6_7, MIGRACION_7_8)

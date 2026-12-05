@@ -3,8 +3,6 @@ package com.cafesmart.app.ui.components
 // ============================================================
 // 1. IMPORTACIONES POR RESPONSABILIDAD
 // ============================================================
-// Calendario nativo de Android.
-import android.app.DatePickerDialog
 // Fondos, formas, selección y acciones visuales de Compose.
 import androidx.compose.foundation.BorderStroke
 // Layouts, distribución del espacio y listas desplazables.
@@ -19,7 +17,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 // Modificadores, alineación, dibujo, tipografía, unidades y accesibilidad.
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
@@ -36,12 +33,12 @@ import com.cafesmart.app.ui.theme.*
 // 2. CAMPO REUTILIZABLE Y CALENDARIO NATIVO
 // ============================================================
 /**
- * Campo controlado de fecha con calendario nativo, compatible con API 24.
+ * Campo controlado de fecha. Al tocarlo abre CalendarioCafeSmart, el mismo calendario de Compras, Ventas y Secado.
  *
  * [fecha] usa el valor civil día/mes/año de [Fecha], sin convertir milisegundos ni zonas horarias.
  * [formato] pertenece a la presentación del consumidor; [onFechaChange] se emite solo al aceptar.
- * Cancelar no cambia el valor. [error] muestra el resultado de validaciones externas: aquí no
- * se prohíben fechas futuras ni se aplican reglas de Gastos, Compras o Secado.
+ * Cancelar no cambia el valor. [error] muestra el resultado de validaciones externas; las reglas siguen en
+ * el ViewModel. [fechaMinima] y [fechaMaxima] solo apagan en el calendario los días que el módulo no permite.
  * [trailingIcon] permite conservar recursos existentes sin acoplar el campo a ningún módulo.
  * La apertura se guarda en Compose y el diálogo se destruye al abandonar/recrear su contexto.
  *
@@ -58,6 +55,8 @@ import com.cafesmart.app.ui.theme.*
  * @param error Mensaje opcional producido por la validación externa.
  * @param calendarDescription Descripción de la acción para accesibilidad.
  * @param trailingIcon Contenido Composable del icono; permite reutilizar recursos del consumidor.
+ * @param fechaMinima Primer día que se puede elegir; null = sin límite.
+ * @param fechaMaxima Último día que se puede elegir (por ejemplo hoy, si el módulo no admite fechas futuras).
  */
 @Composable
 fun AppDatePickerField(
@@ -71,10 +70,10 @@ fun AppDatePickerField(
     calendarDescription: String = "Seleccionar fecha",
     trailingIcon: @Composable () -> Unit = {
         Icon(AppIcons.Calendar, null, tint = TextMuted, modifier = Modifier.size(20.dp))
-    }
+    },
+    fechaMinima: Fecha? = null,
+    fechaMaxima: Fecha? = null
 ) {
-    // LocalContext proporciona el contexto Android con el que se crea la ventana nativa.
-    val contexto = LocalContext.current
     // mutableStateOf hace observable abierto. rememberSaveable conserva esa apertura mediante
     // el estado guardable de Compose; no guarda la fecha en una base de datos. by simplifica su lectura y escritura.
     var abierto by rememberSaveable { mutableStateOf(false) }
@@ -87,27 +86,18 @@ fun AppDatePickerField(
 
     // Este efecto se ejecuta al cambiar enabled y cierra una apertura pendiente si se deshabilita el campo.
     LaunchedEffect(enabled) { if (!enabled) abierto = false }
-    // Un único efecto crea la ventana: dos pulsaciones no construyen dos DatePickerDialog.
-    // DisposableEffect crea recursos al cambiar sus claves y los libera en onDispose.
-    // Si abierto sigue en true al recomponer, no se añade otra ventana por ese simple redibujo.
-    DisposableEffect(abierto, contexto, enabled) {
-        val dialogo = if (abierto && enabled) {
-            DatePickerDialog(contexto, { _, anio, mes, dia ->
+    // Un solo calendario abierto a la vez: abierto vuelve a false al aceptar, cancelar o tocar fuera.
+    if (abierto && enabled) {
+        CalendarioCafeSmart(
+            fecha = fechaActual,
+            onAceptar = { elegida ->
                 abierto = false
-                // Android cuenta los meses desde cero; el modelo de fecha usa 1 a 12.
-                notificarCambio(Fecha(dia, mes + 1, anio))
-            }, fechaActual.anio, fechaActual.mes - 1, fechaActual.dia).apply {
-                // Cancelar o cerrar la ventana solo cambia abierto. No se llama a onFechaChange,
-                // por lo que el valor anterior del formulario permanece intacto.
-                setOnDismissListener { abierto = false }
-                show()
-            }
-        } else null
-        onDispose {
-            // Evita ventanas retenidas y callbacks de cierre sobre una composición destruida.
-            dialogo?.setOnDismissListener(null)
-            dialogo?.dismiss()
-        }
+                notificarCambio(elegida)
+            },
+            onCerrar = { abierto = false },
+            fechaMinima = fechaMinima,
+            fechaMaxima = fechaMaxima,
+        )
     }
 
     // Column coloca etiqueta, campo y error uno debajo de otro usando el espaciado del tema.
@@ -135,8 +125,7 @@ fun AppDatePickerField(
                 trailingIcon()
             }
         }
-        // El mensaje solo se dibuja cuando existe. La compatibilidad API 24 se mantiene
-        // usando DatePickerDialog y día/mes/año, sin introducir java.time ni conversiones de milisegundos.
+        // El mensaje solo se dibuja cuando existe.
         error?.let { Text(it, color = ErrorText, style = AppTypography.helper) }
     }
 }

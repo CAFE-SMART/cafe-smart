@@ -55,9 +55,11 @@ object FirebaseSessionGateway : SessionGateway {
         } catch (e: FirebaseAuthException) {
             authErrorDesdeCodigo(e.errorCode)
         } catch (e: FirebaseNetworkException) {
+            com.cafesmart.app.data.auth.registrarFallo(e)
             AuthError.SIN_CONEXION
         } catch (e: Exception) {
-            AuthError.DESCONOCIDO
+            com.cafesmart.app.data.auth.registrarFallo(e)
+            com.cafesmart.app.data.auth.authErrorDeExcepcion(e)
         }
     }
 }

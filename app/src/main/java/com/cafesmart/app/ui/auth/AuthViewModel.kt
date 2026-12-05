@@ -664,6 +664,26 @@ class AuthViewModel(
         reset()
     }
 
+    private var cuentaRecordadaCargada = false
+
+    /**
+     * «Recordar mi cuenta»: deja en el login el correo recordado y la casilla como quedó. La contraseña siempre vacía.
+     * [soloLaPrimeraVez] = true al abrir la app: se aplica una vez por ViewModel y solo con el formulario sin tocar
+     * (girar el teléfono no pisa lo que se está escribiendo). Al cerrar sesión se llama con false.
+     */
+    fun aplicarCuentaRecordada(correo: String, recordar: Boolean, soloLaPrimeraVez: Boolean = false) {
+        if (soloLaPrimeraVez) {
+            val actual = _state.value
+            if (cuentaRecordadaCargada || actual.loginEmail.isNotEmpty() || actual.loginPassword.isNotEmpty()) return
+        }
+        cuentaRecordadaCargada = true
+        _state.value = _state.value.copy(
+            loginEmail = if (recordar) correo else "",
+            loginPassword = "",
+            rememberMe = recordar
+        )
+    }
+
     // ========================================================
 
     /**

@@ -63,6 +63,13 @@ class RepositorioDeVentasFalso(clientes: List<Cliente> = emptyList()) : VentaRep
         return ResultadoCliente.Guardado(guardado)
     }
 
+    override suspend fun eliminarCliente(id: Long): com.cafesmart.app.data.purchase.ResultadoEliminacion {
+        val n = ventas.count { it.clienteId == id }
+        if (n > 0) return com.cafesmart.app.data.purchase.ResultadoEliminacion.ConOperaciones(n)
+        clientes.removeAll { it.id == id }
+        return com.cafesmart.app.data.purchase.ResultadoEliminacion.Eliminado
+    }
+
     override suspend fun actualizarCliente(cliente: Cliente): ResultadoCliente {
         intentosDeActualizarCliente++
         esperarAlGuardarCliente?.await()

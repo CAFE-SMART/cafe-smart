@@ -69,6 +69,10 @@ interface SecadoRepository {
     // Lanza IllegalArgumentException si el secado no existe o no esta EN_CURSO.
     suspend fun cancelarSecado(secadoId: Long)
 
+    // Un secado ya FINALIZADO con sus envios y los sublotes secos que dejo; null si no existe o no esta finalizado.
+    // Solo lee: sirve para retomar el gasto pendiente de un secado sin volver a finalizarlo.
+    suspend fun secadoFinalizado(secadoId: Long): SecadoConDetalle? = null
+
     companion object {
         /** Versión real, sobre Room. */
         fun de(context: Context): SecadoRepository {
@@ -189,6 +193,12 @@ class RoomSecadoRepository(
         }
     }
 
+    override suspend fun secadoFinalizado(secadoId: Long): SecadoConDetalle? {
+        val fila = secadoDao.buscarConEnvios(secadoId) ?: return null
+        if (fila.secado.estado != EstadoSecado.FINALIZADO.name) return null
+        return SecadoConDetalle(fila.secado.aModelo(), enviosDe(fila), secadoDao.resultantesDe(secadoId).map { it.aModelo() })
+    }
+
     // El secado con sus envios, si existe y sigue EN_CURSO.
     private suspend fun enCurso(secadoId: Long): SecadoConEnviosFila {
         val fila = secadoDao.buscarConEnvios(secadoId)
@@ -252,6 +262,9 @@ class SecadoRepositoryEjemplo(
         secados = secados + RegistroSecado(secado, enviados)
         return secado
     }
+
+    override suspend fun secadoFinalizado(secadoId: Long): SecadoConDetalle? =
+        secados.firstOrNull { it.secado.id == secadoId && it.secado.estado == EstadoSecado.FINALIZADO }?.conDetalle()
 
     override suspend fun secadosEnCurso(): List<SecadoConDetalle> =
         secados
