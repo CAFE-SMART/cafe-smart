@@ -85,7 +85,7 @@ fun armarMovimientos(
         .map {
             MovimientoSublote(
                 tipo = TipoMovimientoSublote.AJUSTE_PESO, fecha = milisLocalAFecha(it.fechaMillis, zona),
-                instanteMillis = it.fechaMillis, kg = it.mermaKg,
+                instanteMillis = it.fechaMillis, kg = it.mermaKg, tipoAjuste = it.tipo,
                 // Un motivo sin letras ni números (".", "-") no dice nada: no se muestra.
                 nota = it.motivo?.trim()?.takeIf { motivo -> motivo.any(Char::isLetterOrDigit) },
             )

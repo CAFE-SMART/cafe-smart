@@ -9,6 +9,7 @@ import com.cafesmart.app.data.inventario.resumenMovimientos
 import com.cafesmart.app.data.model.Calidad
 import com.cafesmart.app.data.model.Fecha
 import com.cafesmart.app.data.model.MovimientoSublote
+import com.cafesmart.app.data.model.TipoAjuste
 import com.cafesmart.app.data.model.TipoMovimientoSublote
 import com.cafesmart.app.viewmodel.purchase.fechaAMilis
 import com.cafesmart.app.viewmodel.purchase.fechaDeHoy
@@ -25,7 +26,8 @@ import kotlinx.coroutines.launch
  * la pantalla solo los dibuja.
  * - [cargando]: true hasta que Room entrega la primera lectura.
  * - [noEncontrado]: el id de la ruta no es un número o no hay un sublote con ese id.
- * - [sinMovimientos]: el sublote solo tiene su entrada (aún sin ventas, secados ni ajustes): se muestra un mensaje.
+ * - [sinMovimientos]: el sublote solo tiene su entrada (sin ventas, secados, ajustes ni gastos): se muestra un mensaje.
+ *   Con un gasto ya hay filas, así que el mensaje no sale.
  */
 data class MovimientosSubloteUiState(
     val cargando: Boolean = true,
@@ -87,8 +89,12 @@ internal fun filaMovimiento(m: MovimientoSublote): FilaMovimientoUi {
             )
         m.tipo == TipoMovimientoSublote.SECADO ->
             Triple("Secado", "Se enviaron $kg a secar" + if (m.enCurso) " · en curso" else "", "− $kg")
-        m.tipo == TipoMovimientoSublote.AJUSTE_PESO ->
-            Triple("Ajuste de peso", "Se perdieron $kg" + (m.nota?.let { " · $it" } ?: ""), "− $kg")
+        m.tipo == TipoMovimientoSublote.AJUSTE_PESO -> {
+            // El tipo del ajuste (#87): una corrección de registro no es merma.
+            val tipo = m.tipoAjuste ?: TipoAjuste.MERMA
+            val verbo = if (tipo == TipoAjuste.MERMA) "Se perdieron" else "Se corrigieron"
+            Triple("Ajuste de peso · ${tipo.etiqueta}", "$verbo $kg" + (m.nota?.let { " · $it" } ?: ""), "− $kg")
+        }
         else ->
             Triple(
                 "Gasto" + (m.nota?.let { " · $it" } ?: ""),

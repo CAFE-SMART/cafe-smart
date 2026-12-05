@@ -138,7 +138,8 @@ private fun Encabezado(e: MovimientosSubloteUiState) {
 private fun Resumen(r: ResumenMovimientosUi) {
     Surface(shape = AppShapes.large, color = SurfaceSelected, border = BorderStroke(1.dp, BorderSelectedSoft)) {
         Column(Modifier.fillMaxWidth().padding(Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+            // Arriba (no centradas): si la nota de "Salió" ocupa dos líneas, los títulos y números siguen alineados.
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.Top) {
                 MetricaCentrada("Entró", r.entro, r.notaEntrada, Modifier.weight(1f))
                 DivisorVertical()
                 MetricaCentrada("Salió", r.salio, "venta, secado y merma", Modifier.weight(1f))

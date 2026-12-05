@@ -22,6 +22,8 @@ data class MovimientoSublote(
     val nota: String? = null,
     val esOrigen: Boolean = false,
     val enCurso: Boolean = false,
+    // Solo en AJUSTE_PESO: pérdida física o corrección de registro (ver CostoMerma.kt).
+    val tipoAjuste: TipoAjuste? = null,
 ) {
     /** true = el café entró al sublote (su origen). */
     val entra: Boolean get() = esOrigen
