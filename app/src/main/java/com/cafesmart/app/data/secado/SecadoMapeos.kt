@@ -37,12 +37,14 @@ internal fun SecadoSublote.aEntidad(): SecadoSubloteEntity = SecadoSubloteEntity
     secadoId = secadoId,
     subloteId = subloteId,
     pesoEnviadoKg = pesoEnviadoKg,
+    kgCosto = kgCosto,
 )
 
 internal fun SecadoSubloteEntity.aModelo(): SecadoSublote = SecadoSublote(
     secadoId = secadoId,
     subloteId = subloteId,
     pesoEnviadoKg = pesoEnviadoKg,
+    kgCosto = kgCosto,
 )
 
 // El tipo y la calidad se guardan como el nombre del enum ("SECO", "BUENA"); valueOf lanza una excepción si el

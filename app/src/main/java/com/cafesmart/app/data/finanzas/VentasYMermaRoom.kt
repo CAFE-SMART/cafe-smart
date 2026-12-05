@@ -53,7 +53,8 @@ fun contribucionesDeGastos(
                 enviosPorSecado[secado].orEmpty().forEach { e ->
                     val origen = subPorId[e.subloteId]
                     if (origen != null && origen.pesoInicialKg > 0) {
-                        val fraccion = (e.pesoEnviadoKg / origen.pesoInicialKg).coerceAtMost(1.0)
+                        // Kg de compra enviados (con la merma de ajustes repartida, ver CostoMerma.kt).
+                        val fraccion = ((e.kgCosto ?: e.pesoEnviadoKg) / origen.pesoInicialKg).coerceAtMost(1.0)
                         total(origen.id, visitados + id).forEach { (gasto, pesos) ->
                             acumulado.merge(gasto, pesos * fraccion * parte, Double::plus)
                         }
@@ -75,14 +76,19 @@ fun gastosAcumulados(
     gastos: List<GastoEntity>,
 ): Map<Long, Double> = contribucionesDeGastos(sublotes, repartos, secados, gastos).mapValues { it.value.values.sum() }
 
-/** Lo que se guarda en venta_sublote al vender (costo histórico, RN-G-29). */
-data class RegistroHistorico(val costoKg: Long, val gastosPesos: Long, val ultimoGastoId: Long)
+/**
+ * Lo que se guarda en venta_sublote al vender (costo histórico, RN-G-29). [kgCosto]: kg de compra que representan los
+ * kg vendidos (iguales a los kg si el sublote no tiene merma de ajustes; ver data/model/CostoMerma.kt).
+ */
+data class RegistroHistorico(val costoKg: Long, val gastosPesos: Long, val ultimoGastoId: Long, val kgCosto: Double? = null)
 
 /**
  * Costo histórico de vender [kg] del sublote [sublote] ahora: su costo por kg y los gastos que ya existen (hasta el
- * gasto de id más alto, [ultimoGastoId]) en proporción a los kg vendidos.
- * Redondeo a pesos sin perder ni sumar pesos: se redondea lo acumulado ([kgVendidosAntes] + [kg]) y se resta lo
+ * gasto de id más alto, [ultimoGastoId]) en proporción a los kg de compra vendidos ([kgCosto]; con merma de ajustes
+ * es mayor que [kg], ver data/model/CostoMerma.kt).
+ * Redondeo a pesos sin perder ni sumar pesos: se redondea lo acumulado ([kgVendidosAntes] + [kgCosto]) y se resta lo
  * acumulado antes. Así tres ventas de un tercio de $50.000 dan 16.667 + 16.666 + 16.667 = 50.000.
+ * [kgVendidosAntes] va en kg de compra (kg_costo de las ventas anteriores, o sus kg si no tienen).
  */
 fun registroHistorico(
     sublote: SubloteEntity,
@@ -90,11 +96,12 @@ fun registroHistorico(
     contribuciones: Map<Long, Map<Long, Double>>,
     ultimoGastoId: Long,
     kgVendidosAntes: Double = 0.0,
+    kgCosto: Double = kg,
 ): RegistroHistorico {
     val p = sublote.pesoInicialKg
     val total = contribuciones[sublote.id].orEmpty().filterKeys { it <= ultimoGastoId }.values.sum()
-    val gastos = if (p > 0) Math.round(total * (kgVendidosAntes + kg) / p) - Math.round(total * kgVendidosAntes / p) else 0L
-    return RegistroHistorico(sublote.costoKg, gastos, ultimoGastoId)
+    val gastos = if (p > 0) Math.round(total * (kgVendidosAntes + kgCosto) / p) - Math.round(total * kgVendidosAntes / p) else 0L
+    return RegistroHistorico(sublote.costoKg, gastos, ultimoGastoId, kgCosto)
 }
 
 /**
@@ -118,16 +125,21 @@ fun ventasRegistradas(
     val lotePorId = lotes.associateBy { it.id }
     val nombreCliente = clientes.associate { it.id to it.nombre }
     val gastoPorSublote = gastosAcumulados(sublotes, repartos, secados, gastos)
+    val costoConMerma = costosConMerma(detalles)
     return detalles.sortedByDescending { it.ventaId }.mapNotNull { d ->
         val venta = ventaPorId[d.ventaId] ?: return@mapNotNull null
         val sub = subPorId[d.subloteId]
         val proporcion = if (sub != null && sub.pesoInicialKg > 0) d.pesoKg / sub.pesoInicialKg else 0.0
+        // Costo por kg de esta venta: el costo guardado al vender. Si la venta lleva merma de ajustes (kg_costo mayor
+        // que sus kg), sale de su costo en pesos con el redondeo repartido ([costosConMerma]).
+        val costoKgVenta = costoConMerma[d.ventaId to d.subloteId]?.let { it / d.pesoKg }
+            ?: (d.costoKgRegistrado ?: sub?.costoKg ?: 0L).toDouble()
         val tipo = sub?.let { lotePorId[it.loteId] }?.let { TipoCafe.entries.firstOrNull { t -> t.name == it.tipoCafe } }
         VentaRegistrada(
             fecha = milisAFecha(venta.fecha),
             kgVendidos = d.pesoKg,
             precioVentaKg = d.precioKg.toDouble(),
-            precioCompraKg = (d.costoKgRegistrado ?: sub?.costoKg ?: 0L).toDouble(),
+            precioCompraKg = costoKgVenta,
             gastos = d.gastosRegistrados?.toDouble() ?: ((gastoPorSublote[d.subloteId] ?: 0.0) * proporcion),
             cliente = venta.clienteId?.let { nombreCliente[it] ?: "Cliente no disponible" } ?: "Sin registrar",
             detalle = listOfNotNull(tipo?.let { "Café ${it.etiqueta.lowercase()}" }, kgTexto(d.pesoKg)).joinToString(" · "),
@@ -136,6 +148,27 @@ fun ventasRegistradas(
             ventaId = venta.id,
         )
     }
+}
+
+/**
+ * Costo en pesos enteros de cada venta con merma de ajustes ((venta, sublote) → pesos): costo guardado × kg de compra.
+ * Igual que los gastos ([registroHistorico]), se redondea lo acumulado del sublote (en orden de venta) y se resta lo
+ * acumulado antes, para no perder ni sumar pesos: 3 ventas de 30 kg de un sublote de $1.000.000 que bajó a 90 kg dan
+ * 333.333 + 333.334 + 333.333 = 1.000.000. Las ventas sin merma no entran: su costo no cambia.
+ */
+internal fun costosConMerma(detalles: List<VentaSubloteEntity>): Map<Pair<Long, Long>, Double> {
+    val resultado = HashMap<Pair<Long, Long>, Double>()
+    detalles.filter { d -> d.costoKgRegistrado != null && d.pesoKg > 0 && d.kgCosto != null && d.kgCosto > d.pesoKg + 1e-9 }
+        .groupBy { it.subloteId }
+        .forEach { (_, filas) ->
+            var acumulado = 0.0
+            filas.sortedBy { it.ventaId }.forEach { d ->
+                val antes = Math.round(acumulado)
+                acumulado += d.costoKgRegistrado!! * d.kgCosto!!
+                resultado[d.ventaId to d.subloteId] = (Math.round(acumulado) - antes).toDouble()
+            }
+        }
+    return resultado
 }
 
 /**
@@ -157,7 +190,7 @@ fun ajustesDeGastos(
         val ultimo = d.ultimoGastoId ?: return@flatMap emptyList()
         val sub = subPorId[d.subloteId] ?: return@flatMap emptyList()
         if (sub.pesoInicialKg <= 0) return@flatMap emptyList()
-        val proporcion = d.pesoKg / sub.pesoInicialKg
+        val proporcion = (d.kgCosto ?: d.pesoKg) / sub.pesoInicialKg
         contribuciones[sub.id].orEmpty().filterKeys { it > ultimo }.mapNotNull { (gastoId, pesos) ->
             val gasto = gastoPorId[gastoId] ?: return@mapNotNull null
             AjusteGasto(milisAFecha(gasto.fecha), pesos * proporcion)
@@ -180,7 +213,7 @@ fun mermasRegistradas(finalizados: List<SecadoConEnviosFila>, sublotes: List<Sub
         val enviados = fila.envios.sumOf { it.pesoEnviadoKg }
         val secos = secosPorSecado[fila.secado.id].orEmpty().sumOf { it.pesoInicialKg }
         val merma = redondearKg((enviados - secos).coerceAtLeast(0.0))
-        val costoEnviado = fila.envios.sumOf { it.pesoEnviadoKg * (subPorId[it.subloteId]?.costoKg ?: 0L) }
+        val costoEnviado = fila.envios.sumOf { (it.kgCosto ?: it.pesoEnviadoKg) * (subPorId[it.subloteId]?.costoKg ?: 0L) }
         val costoKg = if (enviados > 0) costoEnviado / enviados else 0.0
         MermaRegistrada(
             fecha = milisAFecha(fin),
