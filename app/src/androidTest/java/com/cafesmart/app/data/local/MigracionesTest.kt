@@ -105,6 +105,27 @@ class MigracionesTest {
     private fun contar(db: AppDatabase, sql: String): Int =
         db.openHelper.readableDatabase.query(sql).use { it.moveToFirst(); it.getInt(0) }
 
+    // Un teléfono con la versión 7 (main) solo recibe la tabla de ajustes; sus datos quedan igual. La base v7 es la
+    // actual sin ajuste_sublote, que es lo único que agrega la versión 8.
+    @Test
+    fun de7a8SoloAgregaLaTablaDeAjustes() {
+        crearBase(4, ::ventasV4)
+        abrirActual().apply { openHelper.writableDatabase }.close()
+        SQLiteDatabase.openDatabase(contexto.getDatabasePath(nombre).path, null, SQLiteDatabase.OPEN_READWRITE).use {
+            it.execSQL("DROP TABLE ajuste_sublote")
+            it.version = 7
+        }
+        val db = abrirActual()
+        try {
+            assertEquals(8, db.openHelper.readableDatabase.version)
+            assertEquals(0, contar(db, "SELECT COUNT(*) FROM ajuste_sublote"))
+            assertEquals(2, contar(db, "SELECT COUNT(*) FROM venta_sublote"))
+            assertEquals(794.0, runBlocking { db.subloteDao().listar() }.sumOf { it.pesoDisponibleKg }, 0.0)
+        } finally {
+            db.close()
+        }
+    }
+
     @Test
     fun de4a5ConservaVentasGastosYSublotesConSusIds() = runBlocking<Unit> {
         crearBase(4, ::ventasV4)
