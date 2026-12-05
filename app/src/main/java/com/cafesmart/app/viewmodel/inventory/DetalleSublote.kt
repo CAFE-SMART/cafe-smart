@@ -41,7 +41,7 @@ data class DetalleSublote(
     val pesoActual: String,    // "120,5 kg"
     val pesoActualBultos: String, // "3,0 bultos"
     val precioPorKg: String,   // "$ 14.000" (precio de compra original; no cambia con los ajustes)
-    val costoConMerma: String? = null, // "Con merma $ 11.111": solo si hay merma de ajustes repartida
+    val costoConMerma: String? = null, // "Con ajustes $ 11.111": solo si un ajuste (merma o corrección sin cambio de pago) repartió costo
     val valorEnBodega: String, // "$ 1.687.000"
     val etiquetaFecha: String, // "Fecha de compra" (o "Fecha de ingreso" si el sublote nació de un secado)
     val fecha: String,         // "3 de junio de 2026"
@@ -90,7 +90,7 @@ fun armarDetalle(
         pesoActual = formatoKg(redondearKg(s.pesoDisponibleKg)),
         pesoActualBultos = formatoBultos(redondearKg(s.pesoDisponibleKg), pesoBultoKg),
         precioPorKg = formatoDinero(s.costoKg.toDouble()),
-        costoConMerma = s.costoEfectivoKg.takeIf { Math.round(it) > s.costoKg }?.let { "Con merma ${formatoDinero(it)}" },
+        costoConMerma = s.costoEfectivoKg.takeIf { Math.round(it) > s.costoKg }?.let { "Con ajustes ${formatoDinero(it)}" },
         valorEnBodega = formatoDinero(s.valorEnBodega.toDouble()),
         etiquetaFecha = if (s.compraId != null) "Fecha de compra" else "Fecha de ingreso",
         fecha = formatoFecha(s.fechaIngreso),
