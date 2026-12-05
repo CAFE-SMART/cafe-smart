@@ -195,7 +195,8 @@ fun resumenGrupo(cantidad: Int, kg: Double): String =
 fun costoPromedio(elegidos: List<SubloteElegido>): Long {
     val kg = elegidos.sumOf { it.cantidadKg }
     if (kg <= 0.0) return 0
-    return (elegidos.sumOf { it.cantidadKg * it.sublote.sublote.costoKg } / kg).aPesos()
+    // Con merma de ajustes cuenta el costo efectivo (CostoMerma.kt), que es lo que costará vender ese café.
+    return (elegidos.sumOf { it.cantidadKg * it.sublote.sublote.costoEfectivoKg } / kg).aPesos()
 }
 
 // Ayuda del campo de precio: "Entre $ 1.000 y $ 100.000. Costo promedio: $ 18.000 por kg."

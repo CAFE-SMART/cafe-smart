@@ -27,7 +27,7 @@ import androidx.room.RoomDatabase
         VentaSubloteEntity::class,
         AjusteSubloteEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -43,6 +43,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun ventaDao(): VentaDao
     abstract fun ajusteSubloteDao(): AjusteSubloteDao
     abstract fun movimientosSubloteDao(): MovimientosSubloteDao
+    abstract fun costoSubloteDao(): CostoSubloteDao
 
     companion object {
         // Una instancia por archivo (abrir la base es costoso). Cada cuenta tiene su archivo: ver CuentaLocal.

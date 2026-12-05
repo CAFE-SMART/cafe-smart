@@ -34,7 +34,10 @@ data class Sublote(
     val costoKg: Long,                 // $/kg. Comprado: precio de compra. Seco de secado: costo trasladado
     val fechaIngreso: Fecha,
     val humedadPorcentaje: Double? = null,   // opcional, entre 8 y 15 (Figma: "Datos de calidad")
-    val factorRendimiento: Int? = null       // opcional, entre 70 y 140 (Figma: "Datos de calidad")
+    val factorRendimiento: Int? = null,      // opcional, entre 70 y 140 (Figma: "Datos de calidad")
+    // Kg de compra que aún no se reconocen como costo (ver CostoMerma.kt). null = sin ajustes que bajen el peso:
+    // igual al disponible. Se calcula al leer; no es una columna.
+    val kgCostoPendiente: Double? = null
 ) {
     init {
         require(compraId == null || secadoId == null) {
@@ -61,8 +64,11 @@ data class Sublote(
     // Estos dos se calculan al leerlos; no son columnas.
     val estaAgotado: Boolean get() = pesoDisponibleKg <= EPSILON_KG
 
-    // "Valor total en bodega" del detalle del sublote: kg disponibles x costo por kg.
-    val valorEnBodega: Long get() = (pesoDisponibleKg * costoKg).aPesos()
+    // Costo por kg de lo que queda, con la merma de los ajustes repartida (igual a costoKg si no hay ajustes).
+    val costoEfectivoKg: Double get() = costoEfectivoKg(costoKg, kgCostoPendiente, pesoDisponibleKg)
+
+    // "Valor total en bodega" del detalle del sublote: kg disponibles x costo por kg (con la merma repartida).
+    val valorEnBodega: Long get() = (pesoDisponibleKg * costoEfectivoKg).aPesos()
 }
 
 // Sublote con su lote: da acceso directo a tipo y calidad para las listas de inventario.

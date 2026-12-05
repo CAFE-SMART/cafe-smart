@@ -63,7 +63,7 @@ fun armarGrupo(
     val sublotes = items.map { it.sublote }
     val kg = redondearKg(sublotes.sumOf { it.pesoDisponibleKg })
     val valor = sublotes.sumOf { it.valorEnBodega }
-    val costoPromedio = (sublotes.sumOf { it.pesoDisponibleKg * it.costoKg } / kg).roundToLong()
+    val costoPromedio = (sublotes.sumOf { it.pesoDisponibleKg * it.costoEfectivoKg } / kg).roundToLong()
     val humedades = sublotes.mapNotNull { it.humedadPorcentaje }
     return GrupoSublotes(
         tipo = lote.tipoCafe,

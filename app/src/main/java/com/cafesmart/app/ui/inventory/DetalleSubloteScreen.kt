@@ -331,7 +331,7 @@ private fun Resumen(d: DetalleSublote) {
             Metricas(
                 listOf(
                     Triple("Peso", d.pesoActual, d.pesoActualBultos),
-                    Triple("Precio por kg", d.precioPorKg, null),
+                    Triple("Precio por kg", d.precioPorKg, d.costoConMerma),
                     Triple("Valor total", d.valorEnBodega, "en bodega"),
                 ),
             )
