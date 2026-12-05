@@ -46,13 +46,13 @@ class CostoMermaTest {
         assertTrue(TipoAjuste.MERMA.repartirCosto)
         assertTrue(TipoAjuste.CORRECCION.repartirCosto)
         assertFalse(TipoAjuste.CORRECCION_CON_PAGO.repartirCosto)
-        assertEquals(0.0, kgDeCompraQueSalen(TipoAjuste.MERMA, 100.0, 90.0, null), 0.0)
-        assertEquals(0.0, kgDeCompraQueSalen(TipoAjuste.CORRECCION, 100.0, 90.0, null), 0.0)
-        assertEquals(10.0, kgDeCompraQueSalen(TipoAjuste.CORRECCION_CON_PAGO, 100.0, 90.0, null), 0.0)
-        // Si ya había merma (100 kg de compra en 90 kg), corregir 9 kg pagados saca 10 kg de compra.
-        assertEquals(10.0, kgDeCompraQueSalen(TipoAjuste.CORRECCION_CON_PAGO, 90.0, 81.0, 100.0), 1e-9)
+        assertEquals(0.0, kgDeCompraQueSalen(TipoAjuste.MERMA, 100.0, 90.0), 0.0)
+        assertEquals(0.0, kgDeCompraQueSalen(TipoAjuste.CORRECCION, 100.0, 90.0), 0.0)
+        assertEquals(10.0, kgDeCompraQueSalen(TipoAjuste.CORRECCION_CON_PAGO, 100.0, 90.0), 0.0)
+        // Aunque ya hubiera merma, cada kg corregido descuenta solo lo que se pagó por él: 1 kg = 1 kg de compra.
+        assertEquals(9.0, kgDeCompraQueSalen(TipoAjuste.CORRECCION_CON_PAGO, 90.0, 81.0), 1e-9)
         // Solo humedad (sin baja de peso): no sale nada.
-        assertEquals(0.0, kgDeCompraQueSalen(TipoAjuste.CORRECCION_CON_PAGO, 90.0, 90.0, null), 0.0)
+        assertEquals(0.0, kgDeCompraQueSalen(TipoAjuste.CORRECCION_CON_PAGO, 90.0, 90.0), 0.0)
     }
 
     @Test fun elTipoGuardadoSeLeeYUnoDesconocidoEsMerma() {

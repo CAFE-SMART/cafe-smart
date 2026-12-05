@@ -129,13 +129,12 @@ class AjusteSubloteRepositoryTest {
         assertEquals(12.0, registro.kgCosto, 1e-9)
     }
 
-    @Test fun correccionConPago_conMermaPrevia_sacaAlCostoVigente() = runTest {
+    @Test fun correccionConPago_conMermaPrevia_sacaSoloLosKgPagadosDeMas() = runTest {
         val id = sublote120()
-        // 120 kg de compra quedaron en 108 kg (merma previa). Corregir 10,8 kg pagados de más saca 12 kg de compra.
-        val conPendiente = RoomAjusteSubloteRepository(ajustes, sublotes, transaccion, ahoraMillis = { 3_000L }, kgCostoPendiente = { 120.0 })
+        // Una merma dejó 108 de 120 kg. Corregir 10,8 kg anotados de más saca 10,8 kg de compra, no más.
         sublotes.ajustarPeso(id, 108.0)
-        conPendiente.registrar(SolicitudAjuste(id, 97.2, tipo = com.cafesmart.app.data.model.TipoAjuste.CORRECCION_CON_PAGO))
-        assertEquals(12.0, ajustes.filas.value.single().kgCosto, 1e-9)
+        repositorio.registrar(SolicitudAjuste(id, 97.2, tipo = com.cafesmart.app.data.model.TipoAjuste.CORRECCION_CON_PAGO))
+        assertEquals(10.8, ajustes.filas.value.single().kgCosto, 1e-9)
     }
 
     @Test fun correccionSinPago_noSacaCosto() = runTest {

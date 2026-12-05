@@ -170,6 +170,7 @@ class RoomVentaRepository(
                         gastosRegistrados = historico?.gastosPesos,
                         ultimoGastoId = historico?.ultimoGastoId,
                         kgCosto = historico?.kgCosto,
+                        kgGasto = historico?.kgGasto,
                     )
                 )
                 // 0 filas cambiadas = no alcanzaba el café: se lanza para que Room deshaga toda la venta.
@@ -210,11 +211,12 @@ fun costoHistoricoRoom(base: AppDatabase): suspend (Long, Double) -> RegistroHis
         val contribuciones = contribucionesDeGastos(
             sublotes, base.gastoDao().todosLosRepartos(), base.secadoDao().listarFinalizados(), gastos,
         )
-        // kg de compra ya vendidos de este sublote con costo histórico: para repartir el redondeo sin perder pesos.
+        // kg de gasto ya vendidos de este sublote con costo histórico: para repartir el redondeo sin perder pesos.
         val antes = base.ventaDao().listarDetalles().filter { it.subloteId == subloteId && it.costoKgRegistrado != null }
-            .sumOf { it.kgCosto ?: it.pesoKg }
-        // Merma de ajustes (CostoMerma.kt): estos kg llevan su parte del costo de lo que se perdió.
+            .sumOf { it.kgGasto ?: it.kgCosto ?: it.pesoKg }
+        // Ajustes (CostoMerma.kt): estos kg llevan su parte del costo y de los gastos de lo que bajó.
         val kgCosto = kgDeCompra(kg, base.costoSubloteDao().pendiente(subloteId), sublote.pesoDisponibleKg)
-        registroHistorico(sublote, kg, contribuciones, gastos.maxOfOrNull { it.id } ?: 0L, antes, kgCosto)
+        val kgGasto = kgDeCompra(kg, base.costoSubloteDao().pendienteDeGasto(subloteId), sublote.pesoDisponibleKg)
+        registroHistorico(sublote, kg, contribuciones, gastos.maxOfOrNull { it.id } ?: 0L, antes, kgCosto, kgGasto)
     }
 }

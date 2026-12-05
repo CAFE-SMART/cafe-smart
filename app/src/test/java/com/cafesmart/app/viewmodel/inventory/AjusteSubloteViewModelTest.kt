@@ -87,6 +87,17 @@ class AjusteSubloteViewModelTest {
         assertEquals("$ 100.000", vm.uiState.value.mermaValor)
     }
 
+    @Test fun conMermaPrevia_elPagoCorregidoValeLoQueNoSePago() {
+        // Los 9 kg corregidos nunca se pagaron: salen 9 kg × $ 10.000, no el costo con la merma repartida.
+        lotes.value = listOf(LoteConSublotes(Lote(1, TipoCafe.VERDE, Calidad.BUENA), listOf(sublote.copy(pesoDisponibleKg = 90.0, kgCostoPendiente = 100.0))))
+        val vm = AjusteSubloteViewModel(inventario, ajustes, "1")
+        vm.cambiarPeso("81")
+        vm.elegirCorreccion(true)
+        assertEquals("$ 100.000", vm.uiState.value.mermaValor)
+        vm.elegirPagoCorregido(true)
+        assertEquals("$ 90.000", vm.uiState.value.mermaValor)
+    }
+
     @Test fun sinPesoValido_noHayValorNiNota() {
         val vm = AjusteSubloteViewModel(inventario, ajustes, "1")
         vm.cambiarPeso("120")

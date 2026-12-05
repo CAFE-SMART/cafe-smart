@@ -33,12 +33,13 @@ data class Secado(
 // Tabla intermedia Secado <-> Sublote: cuántos kg de cada sublote verde se enviaron a secar.
 // Llave primaria: (secadoId, subloteId).
 // kgCosto: kg de compra que representan los kg enviados (merma de ajustes repartida, ver CostoMerma.kt); null = los
-// mismos kg enviados.
+// mismos kg enviados. kgGasto: lo mismo para los gastos; null = kgCosto.
 data class SecadoSublote(
     val secadoId: Long,
     val subloteId: Long,
     val pesoEnviadoKg: Double,
-    val kgCosto: Double? = null
+    val kgCosto: Double? = null,
+    val kgGasto: Double? = null
 ) {
     init {
         require(pesoEnviadoKg > 0) { "pesoEnviadoKg debe ser mayor a 0" }
