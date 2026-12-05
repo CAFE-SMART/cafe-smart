@@ -38,7 +38,7 @@ El resto (Ventas desde un sublote y Secado) son *placeholders* (`NavPlaceholder`
 (el splash y el login se sacan de la pila: "atrás" no vuelve a ellos).
 
 **Orden de pantallas (igual que el prototipo del Figma):**
-- Inventario: `inventory` (resumen) → `inventory_type/{tipo}` (calidades de un tipo: VERDE, SECO, TRILLADO o PASILLA) → `inventory_list/{loteId}` (sublotes del grupo) → `inventory_detail/{batchId}` → `inventory_adjust/{batchId}` ("Ajustar peso"), `inventory_batch_expenses/{batchId}` o "Vender sublote" → `sale_step1` (Paso 1 de 2) → `sale_batch_step2` (Resumen de venta) → `sale_done`.
+- Inventario: `inventory` (resumen) → `inventory_type/{tipo}` (calidades de un tipo: VERDE, SECO, TRILLADO o PASILLA) → `inventory_list/{loteId}` (sublotes del grupo) → `inventory_detail/{batchId}` → `inventory_movements/{batchId}`, `inventory_adjust/{batchId}` ("Ajustar peso"), `inventory_batch_expenses/{batchId}` o "Vender sublote" → `sale_step1` (Paso 1 de 2) → `sale_batch_step2` (Resumen de venta) → `sale_done`.
 - Secado: `drying_step1` → `2` → `3` → `4` → `5` → `drying_step6` (sin gastos) **o** `5` → `drying_step7` (gastos) → `drying_step6`. El paso 6 siempre es el final.
 - Se entra a Secado desde `inventory_type` (botón "Iniciar secado"); a "Registrar gasto" (`expense_new`) desde `home`. `settings` es la pantalla real del Figma (perfil que se edita, cuatro pestañas: Negocio, Bodega, Calidades y Usuarios, resumen financiero y "Cerrar sesión"): "Gastos operativos" abre `expenses`, "Información de empresa" abre `settings_business`, "Límites de entrada" abre `settings_limits`, "Clientes y productores" abre `settings_contacts`, "Capacidad de bodega" abre `settings_warehouse` (también la abren los botones "Ajustar bodega" de `home` e `inventory`) y la tarjeta de resumen financiero abre `finance_summary`; las demás filas muestran el aviso "Esta opción estará disponible próximamente."
 - `finance_summary` pide la clave financiera propia (se crea en el primer acceso) y solo con ella muestra el resumen; desde ahí se llega a `finance_history`, que no tiene otra entrada.
@@ -63,6 +63,7 @@ El resto (Ventas desde un sublote y Secado) son *placeholders* (`NavPlaceholder`
 | Inventario | `inventory_list/{loteId}` | Lista de sublotes de un grupo (el lote viaja en la ruta) |
 | Inventario | `inventory_detail/{batchId}` | Detalle del sublote |
 | Inventario | `inventory_adjust/{batchId}` | Ajustar sublote (peso, humedad y factor) |
+| Inventario | `inventory_movements/{batchId}` | Movimientos del sublote |
 | Inventario | `inventory_batch_expenses/{batchId}` | Gastos del sublote |
 | Ventas | `sale_batch_step2` | Vender sublote · Paso 2 de 2 · Resumen de venta (el Paso 1 es `sale_step1`) |
 | Ventas | `sale_step1` | Paso 1 · Cliente |

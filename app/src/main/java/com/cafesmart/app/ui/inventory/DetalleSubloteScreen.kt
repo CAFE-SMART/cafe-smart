@@ -94,7 +94,7 @@ import com.cafesmart.app.viewmodel.inventory.subtituloDatoCalidad
 
 // Inventario · Detalle del sublote (solo lectura), siguiendo el Figma "Inventario · Detalle del sublote".
 // Los datos salen de Room y se actualizan solos (por eso no hay botón de actualizar). "Ajustar peso" abre "Ajustar
-// sublote". Análisis financiero, Movimientos del sublote y "Agregar" de Datos de calidad todavía avisan "Próximamente".
+// sublote". "Movimientos del sublote" abre la trazabilidad. Análisis financiero y "Agregar" de Datos de calidad todavía avisan "Próximamente".
 
 /** Conecta la pantalla con su ViewModel; [batchId] es el argumento de la ruta INVENTORY_DETAIL. */
 @Composable
@@ -105,6 +105,7 @@ fun DetalleSubloteRoute(
     onVerGastos: () -> Unit,
     onVender: (() -> Unit)?,
     onAjustar: () -> Unit = {},
+    onVerMovimientos: () -> Unit = {},
     negocios: NegocioRepository? = null,
     uid: String? = null,
 ) {
@@ -112,7 +113,7 @@ fun DetalleSubloteRoute(
         DetalleSubloteViewModel(inventario, batchId, negocios, uid)
     }
     val estado by modelo.uiState.collectAsState()
-    DetalleSubloteScreen(estado, onBack, onVerGastos, onVender, onAjustar)
+    DetalleSubloteScreen(estado, onBack, onVerGastos, onVender, onAjustar, onVerMovimientos)
 }
 
 @Composable
@@ -122,6 +123,7 @@ fun DetalleSubloteScreen(
     onVerGastos: () -> Unit,
     onVender: (() -> Unit)?,
     onAjustar: () -> Unit = {},
+    onVerMovimientos: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize().background(SurfaceScreen).safeDrawingPadding()) {
@@ -137,7 +139,7 @@ fun DetalleSubloteScreen(
                     modifier = Modifier.testTag("detalle_sublote_no_encontrado"),
                 )
             }
-            else -> Contenido(estado.detalle, onVerGastos, onVender, onAjustar, Modifier.weight(1f))
+            else -> Contenido(estado.detalle, onVerGastos, onVender, onAjustar, onVerMovimientos, Modifier.weight(1f))
         }
     }
 }
@@ -148,7 +150,6 @@ internal val ANCHO_PIE_EN_UNA_FILA = 600.dp
 /** Funciones del Figma que todavía no tienen tarjeta desarrollada: muestran "Próximamente" y no cambian nada. */
 internal enum class FuncionPendiente(val mensaje: String) {
     ANALISIS("El análisis financiero del sublote estará disponible próximamente."),
-    MOVIMIENTOS("Los movimientos del sublote estarán disponibles próximamente."),
     VENDER("La venta desde el detalle del sublote estará disponible próximamente."),
     HUMEDAD("Agregar la humedad del sublote estará disponible próximamente."),
     FACTOR("Agregar el factor de rendimiento estará disponible próximamente."),
@@ -160,6 +161,7 @@ private fun Contenido(
     onVerGastos: () -> Unit,
     onVender: (() -> Unit)?,
     onAjustar: () -> Unit,
+    onVerMovimientos: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Un solo aviso para todas las funciones pendientes (se conserva al girar el teléfono).
@@ -181,7 +183,7 @@ private fun Contenido(
             )
             TarjetaAcceso(
                 icono = IconoDetReloj, titulo = "Movimientos del sublote", descripcion = "Entradas, salidas y ajustes",
-                tag = "detalle_sublote_movimientos", onVer = { pendiente = FuncionPendiente.MOVIMIENTOS },
+                tag = "detalle_sublote_movimientos", onVer = onVerMovimientos,
             )
             InformacionBasica(d)
             DatosDeCalidad(d, onAgregar = { pendiente = it })
@@ -632,7 +634,7 @@ private val IconoDetRecibo by lazy {
     )
 }
 // Balanza (el ícono de Ajustar peso en el Figma) para las filas de peso y el botón.
-private val IconoDetPeso by lazy {
+internal val IconoDetPeso by lazy {
     icono(
         "Balanza",
         "m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z",
