@@ -12,6 +12,8 @@ import com.cafesmart.app.data.model.FACTOR_RENDIMIENTO_MAX
 import com.cafesmart.app.data.model.FACTOR_RENDIMIENTO_MIN
 import com.cafesmart.app.data.model.HUMEDAD_MAX_PORCENTAJE
 import com.cafesmart.app.data.model.HUMEDAD_MIN_PORCENTAJE
+import com.cafesmart.app.data.model.TipoAjuste
+import com.cafesmart.app.data.model.kgDeCompraQueSalen
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -25,6 +27,8 @@ data class SolicitudAjuste(
     val humedadPorcentaje: Double? = null,
     val factorRendimiento: Int? = null,
     val motivo: String? = null,
+    // Pérdida física (merma) o corrección de registro; define cómo se trata el costo (ver data/model/CostoMerma.kt).
+    val tipo: TipoAjuste = TipoAjuste.MERMA,
 )
 
 /** El sublote no existe. */
@@ -56,6 +60,7 @@ interface AjusteSubloteRepository {
                 ajusteDao = base.ajusteSubloteDao(),
                 subloteDao = base.subloteDao(),
                 transaccion = TransaccionRoom(base),
+                kgCostoPendiente = base.costoSubloteDao()::pendiente,
             )
         }
     }
@@ -66,6 +71,8 @@ class RoomAjusteSubloteRepository(
     private val subloteDao: SubloteDao,
     private val transaccion: Transaccion,
     private val ahoraMillis: () -> Long = System::currentTimeMillis,
+    // Kg de compra pendientes del sublote (null = sin ajustes previos que bajen el peso). En pruebas sin Room: null.
+    private val kgCostoPendiente: suspend (Long) -> Double? = { null },
 ) : AjusteSubloteRepository {
 
     override suspend fun registrar(solicitud: SolicitudAjuste) {
@@ -83,6 +90,11 @@ class RoomAjusteSubloteRepository(
         transaccion.ejecutar {
             val sublote = subloteDao.buscarPorId(solicitud.subloteId)
                 ?: throw SubloteInexistenteException(solicitud.subloteId)
+            val pesoNuevo = Math.round(solicitud.pesoNuevoKg * 1000.0) / 1000.0
+            // Se calcula antes de bajar el peso: con la corrección de pago salen los kg de compra al costo vigente.
+            val kgQueSalen = kgDeCompraQueSalen(
+                solicitud.tipo, sublote.pesoDisponibleKg, pesoNuevo, kgCostoPendiente(solicitud.subloteId),
+            )
             // El UPDATE es condicional: si el peso supera el disponible (o es <= 0) no cambia ninguna fila.
             if (subloteDao.ajustarPeso(solicitud.subloteId, solicitud.pesoNuevoKg) == 0) {
                 throw PesoAjusteInvalidoException(sublote.pesoDisponibleKg)
@@ -94,11 +106,13 @@ class RoomAjusteSubloteRepository(
                 AjusteSubloteEntity(
                     subloteId = solicitud.subloteId,
                     pesoAnteriorKg = sublote.pesoDisponibleKg,
-                    pesoNuevoKg = Math.round(solicitud.pesoNuevoKg * 1000.0) / 1000.0,
+                    pesoNuevoKg = pesoNuevo,
                     humedadPorcentaje = solicitud.humedadPorcentaje,
                     factorRendimiento = solicitud.factorRendimiento,
                     motivo = solicitud.motivo?.trim()?.takeIf { it.isNotEmpty() },
                     fecha = ahoraMillis(),
+                    tipo = solicitud.tipo.name,
+                    kgCosto = kgQueSalen,
                 ),
             )
         }
@@ -116,6 +130,8 @@ class RoomAjusteSubloteRepository(
                     factorRendimiento = it.factorRendimiento,
                     motivo = it.motivo,
                     fechaMillis = it.fecha,
+                    tipo = TipoAjuste.deTexto(it.tipo),
+                    kgCosto = it.kgCosto,
                 )
             }
         }

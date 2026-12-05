@@ -5,6 +5,8 @@ import com.cafesmart.app.data.model.FACTOR_RENDIMIENTO_MAX
 import com.cafesmart.app.data.model.FACTOR_RENDIMIENTO_MIN
 import com.cafesmart.app.data.model.HUMEDAD_MAX_PORCENTAJE
 import com.cafesmart.app.data.model.HUMEDAD_MIN_PORCENTAJE
+import com.cafesmart.app.data.model.TipoAjuste
+import com.cafesmart.app.viewmodel.purchase.formatoDinero
 import com.cafesmart.app.viewmodel.purchase.formatoKg
 
 // Reglas de "Ajustar sublote" (Inventario). Son funciones puras para probarlas con JUnit sin Room ni pantalla.
@@ -76,6 +78,37 @@ fun errorFactorAjuste(texto: String): String? {
 /** Kg que bajó el peso frente al disponible (3 decimales, nunca negativo). */
 fun mermaDelAjusteKg(disponibleKg: Double, nuevoKg: Double): Double =
     (Math.round((disponibleKg - nuevoKg) * 1000.0) / 1000.0).coerceAtLeast(0.0)
+
+/** Kg con 3 decimales (para los textos). */
+fun redondearKgAjuste(kg: Double): Double = (Math.round(kg * 1000.0) / 1000.0).coerceAtLeast(0.0)
+
+// ---------------- Tipo de ajuste y costo (ver data/model/CostoMerma.kt) ----------------
+
+/** Pérdida física o corrección de registro, y si en la corrección también se corrigió lo pagado. */
+fun tipoAjuste(esCorreccion: Boolean, pagoCorregido: Boolean): TipoAjuste = when {
+    !esCorreccion -> TipoAjuste.MERMA
+    pagoCorregido -> TipoAjuste.CORRECCION_CON_PAGO
+    else -> TipoAjuste.CORRECCION
+}
+
+/** Textos de la tarjeta de lo que bajó: título, valor y qué pasa con su costo. */
+data class TextoCostoAjuste(val titulo: String, val valor: String, val nota: String)
+
+/**
+ * [bajaKg] × [costoEfectivoKg] (costo por kg antes del ajuste, con la merma anterior ya repartida).
+ * - Pérdida física: es merma; su costo se reparte entre los [quedanKg].
+ * - Corrección sin cambio de pago: no es merma, pero lo pagado sigue: su costo también se reparte.
+ * - Corrección con pago corregido: esos kg no se pagaron; su costo sale del inventario.
+ */
+fun textoCostoAjuste(tipo: TipoAjuste, bajaKg: Double, costoEfectivoKg: Double, quedanKg: Double): TextoCostoAjuste {
+    val valor = formatoDinero(bajaKg * costoEfectivoKg)
+    val reparto = "Su costo se reparte entre los ${formatoKg(quedanKg)} que quedan."
+    return when (tipo) {
+        TipoAjuste.MERMA -> TextoCostoAjuste("Merma de este ajuste", valor, reparto)
+        TipoAjuste.CORRECCION -> TextoCostoAjuste("Kg corregidos", valor, "No es merma. Lo pagado no cambia: $reparto".replace(": Su", ": su"))
+        TipoAjuste.CORRECCION_CON_PAGO -> TextoCostoAjuste("Kg corregidos", valor, "No es merma. Como no se pagaron, su costo sale del inventario.")
+    }
+}
 
 /** Porcentaje de merma frente al disponible (0 si no había café). */
 fun mermaDelAjustePorcentaje(disponibleKg: Double, nuevoKg: Double): Double =

@@ -104,5 +104,21 @@ val MIGRACION_7_8 = object : Migration(7, 8) {
     }
 }
 
-/** Todas las migraciones, en orden. 3 → 8 las encadena. */
-val MIGRACIONES: Array<Migration> = arrayOf(MIGRACION_3_4, MIGRACION_4_5, MIGRACION_5_6, MIGRACION_6_7, MIGRACION_7_8)
+/**
+ * 8 → 9: merma de los ajustes de peso (ver data/model/CostoMerma.kt). Solo agrega columnas:
+ * - ajuste_sublote.tipo (MERMA por defecto: los ajustes ya guardados eran pérdidas) y ajuste_sublote.kg_costo (0).
+ * - venta_sublote.kg_costo y secado_sublote.kg_costo, opcionales: NULL en lo anterior = sus mismos kg.
+ * No cambia ninguna fila: ventas, secados y costos ya registrados quedan igual.
+ */
+val MIGRACION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `ajuste_sublote` ADD COLUMN `tipo` TEXT NOT NULL DEFAULT 'MERMA'")
+        db.execSQL("ALTER TABLE `ajuste_sublote` ADD COLUMN `kg_costo` REAL NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `venta_sublote` ADD COLUMN `kg_costo` REAL")
+        db.execSQL("ALTER TABLE `secado_sublote` ADD COLUMN `kg_costo` REAL")
+    }
+}
+
+/** Todas las migraciones, en orden. 3 → 9 las encadena. */
+val MIGRACIONES: Array<Migration> =
+    arrayOf(MIGRACION_3_4, MIGRACION_4_5, MIGRACION_5_6, MIGRACION_6_7, MIGRACION_7_8, MIGRACION_8_9)

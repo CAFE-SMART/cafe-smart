@@ -28,6 +28,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cafesmart.app.data.inventario.AjusteSubloteRepository
 import com.cafesmart.app.data.inventario.InventoryRepository
 import com.cafesmart.app.ui.components.AppTextField
+import com.cafesmart.app.ui.components.ChoiceButton
 import com.cafesmart.app.ui.components.EncabezadoPantalla
 import com.cafesmart.app.ui.components.EtiquetaCalidad
 import com.cafesmart.app.ui.components.PieDeAccion
@@ -70,6 +71,8 @@ fun AjusteSubloteRoute(
         onFactor = modelo::cambiarFactor,
         onMotivo = modelo::cambiarMotivo,
         onGuardar = modelo::guardar,
+        onCorreccion = modelo::elegirCorreccion,
+        onPagoCorregido = modelo::elegirPagoCorregido,
     )
 }
 
@@ -83,6 +86,8 @@ fun AjusteSubloteScreen(
     onMotivo: (String) -> Unit,
     onGuardar: () -> Unit,
     modifier: Modifier = Modifier,
+    onCorreccion: (Boolean) -> Unit = {},
+    onPagoCorregido: (Boolean) -> Unit = {},
 ) {
     Column(modifier.fillMaxSize().background(SurfaceScreen).safeDrawingPadding()) {
         EncabezadoPantalla(titulo = "Ajustar sublote", onBack = onBack)
@@ -128,6 +133,7 @@ fun AjusteSubloteScreen(
                         error = estado.errorPeso,
                         modifier = Modifier.testTag("ajuste_sublote_peso"),
                     )
+                    TipoDeAjuste(estado, onCorreccion, onPagoCorregido)
                     AppTextField(
                         label = "Humedad (%) · opcional",
                         value = estado.humedad,
@@ -164,14 +170,20 @@ fun AjusteSubloteScreen(
                                 horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("Merma de este ajuste", style = AppTypography.titleCard)
+                                    Text(estado.mermaTitulo, style = AppTypography.titleCard, modifier = Modifier.testTag("ajuste_sublote_merma_titulo"))
                                     Text(estado.mermaDescripcion, style = AppTypography.helper)
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(estado.mermaKg, style = AppTypography.titleCard.copy(color = WarningText), modifier = Modifier.testTag("ajuste_sublote_merma_kg"))
                                     Text(estado.mermaPorcentaje.orEmpty(), style = AppTypography.helper.copy(color = WarningText), textAlign = TextAlign.End)
+                                    estado.mermaValor?.let {
+                                        Text(it, style = AppTypography.helper.copy(color = WarningText), textAlign = TextAlign.End, modifier = Modifier.testTag("ajuste_sublote_merma_valor"))
+                                    }
                                 }
                             }
+                        }
+                        estado.mermaNota?.let {
+                            Text(it, style = AppTypography.helper, modifier = Modifier.testTag("ajuste_sublote_merma_nota"))
                         }
                     }
                     if (estado.errorGeneral != null) {
@@ -186,6 +198,26 @@ fun AjusteSubloteScreen(
                     onEnlace = onBack,
                     cargando = estado.guardando,
                 )
+            }
+        }
+    }
+}
+
+// Tipo de ajuste: pérdida física (merma) o corrección de un peso mal anotado. En la corrección se pregunta si lo pagado
+// también se corrigió, porque de eso depende qué pasa con el costo (data/model/CostoMerma.kt).
+@Composable
+private fun TipoDeAjuste(estado: AjusteSubloteUiState, onCorreccion: (Boolean) -> Unit, onPagoCorregido: (Boolean) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+        Text("Tipo de ajuste", style = AppTypography.labelField)
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s12), modifier = Modifier.fillMaxWidth()) {
+            ChoiceButton("Pérdida física", !estado.esCorreccion, { onCorreccion(false) }, Modifier.weight(1f).testTag("ajuste_tipo_perdida"))
+            ChoiceButton("Corrección de registro", estado.esCorreccion, { onCorreccion(true) }, Modifier.weight(1f).testTag("ajuste_tipo_correccion"))
+        }
+        if (estado.esCorreccion) {
+            Text("¿También se corrigió lo que se pagó?", style = AppTypography.labelField)
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s12), modifier = Modifier.fillMaxWidth()) {
+                ChoiceButton("No", !estado.pagoCorregido, { onPagoCorregido(false) }, Modifier.weight(1f).testTag("ajuste_pago_no"))
+                ChoiceButton("Sí", estado.pagoCorregido, { onPagoCorregido(true) }, Modifier.weight(1f).testTag("ajuste_pago_si"))
             }
         }
     }

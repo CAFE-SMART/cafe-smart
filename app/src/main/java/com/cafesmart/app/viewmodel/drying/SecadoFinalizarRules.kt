@@ -89,11 +89,12 @@ fun errorFechaFin(fechaInicio: Fecha, fechaFin: Fecha, hoy: Fecha): String? = wh
 // Costo por kg del cafe seco (igual para las tres calidades), en pesos enteros:
 // Σ(kg enviados de cada sublote x su costo por kg) / kg secos totales, redondeado con HALF_UP.
 // El costo de lo que se perdio en la merma se reparte entre los kg que si quedaron.
+// Cada envio aporta sus kg de compra (kgDeCompra): si el verde tenia merma de ajustes, su costo tambien pasa al seco.
 // Es la unica funcion que decide este costo: si el equipo cambia la regla, se cambia aqui.
 fun costoKgSeco(enviados: List<EnvioSecado>, kgSecosTotal: Double): Long {
     require(kgSecosTotal > 0) { "kgSecosTotal debe ser mayor a 0" }
     val costoTotal = enviados.fold(BigDecimal.ZERO) { suma, e ->
-        suma + BigDecimal.valueOf(e.envio.pesoEnviadoKg).multiply(BigDecimal.valueOf(e.sublote.costoKg))
+        suma + BigDecimal.valueOf(e.envio.kgDeCompra).multiply(BigDecimal.valueOf(e.sublote.costoKg))
     }
     return costoTotal.divide(BigDecimal.valueOf(kgSecosTotal), 0, RoundingMode.HALF_UP).toLong()
 }

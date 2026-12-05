@@ -17,6 +17,7 @@ import com.cafesmart.app.data.local.VentaSubloteEntity
 import com.cafesmart.app.data.model.Cliente
 import com.cafesmart.app.data.model.Fecha
 import com.cafesmart.app.data.model.TipoDocumento
+import com.cafesmart.app.data.model.kgDeCompra
 import com.cafesmart.app.viewmodel.purchase.fechaAMilis
 import com.cafesmart.app.viewmodel.sale.subtotal
 
@@ -168,6 +169,7 @@ class RoomVentaRepository(
                         costoKgRegistrado = historico?.costoKg,
                         gastosRegistrados = historico?.gastosPesos,
                         ultimoGastoId = historico?.ultimoGastoId,
+                        kgCosto = historico?.kgCosto,
                     )
                 )
                 // 0 filas cambiadas = no alcanzaba el café: se lanza para que Room deshaga toda la venta.
@@ -208,8 +210,11 @@ fun costoHistoricoRoom(base: AppDatabase): suspend (Long, Double) -> RegistroHis
         val contribuciones = contribucionesDeGastos(
             sublotes, base.gastoDao().todosLosRepartos(), base.secadoDao().listarFinalizados(), gastos,
         )
-        // kg ya vendidos de este sublote con costo histórico: para repartir el redondeo sin perder pesos.
-        val antes = base.ventaDao().listarDetalles().filter { it.subloteId == subloteId && it.costoKgRegistrado != null }.sumOf { it.pesoKg }
-        registroHistorico(sublote, kg, contribuciones, gastos.maxOfOrNull { it.id } ?: 0L, antes)
+        // kg de compra ya vendidos de este sublote con costo histórico: para repartir el redondeo sin perder pesos.
+        val antes = base.ventaDao().listarDetalles().filter { it.subloteId == subloteId && it.costoKgRegistrado != null }
+            .sumOf { it.kgCosto ?: it.pesoKg }
+        // Merma de ajustes (CostoMerma.kt): estos kg llevan su parte del costo de lo que se perdió.
+        val kgCosto = kgDeCompra(kg, base.costoSubloteDao().pendiente(subloteId), sublote.pesoDisponibleKg)
+        registroHistorico(sublote, kg, contribuciones, gastos.maxOfOrNull { it.id } ?: 0L, antes, kgCosto)
     }
 }

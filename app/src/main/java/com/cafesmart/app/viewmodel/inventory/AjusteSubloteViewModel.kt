@@ -42,6 +42,12 @@ data class AjusteSubloteUiState(
     val mermaKg: String? = null,
     val mermaPorcentaje: String? = null,
     val mermaDescripcion: String = "",
+    // Tipo de ajuste (ampliación de reglas, ver data/model/CostoMerma.kt): pérdida física o corrección de registro.
+    val esCorreccion: Boolean = false,
+    val pagoCorregido: Boolean = false,
+    val mermaTitulo: String = "Merma de este ajuste",
+    val mermaValor: String? = null,   // "$ 100.000": kg que bajan × costo efectivo por kg antes del ajuste
+    val mermaNota: String? = null,    // qué pasa con ese costo
     val puedeGuardar: Boolean = false,
     val guardando: Boolean = false,
     val guardado: Boolean = false,
@@ -64,6 +70,8 @@ class AjusteSubloteViewModel(
     private var humedad = ""
     private var factor = ""
     private var motivo = ""
+    private var esCorreccion = false
+    private var pagoCorregido = false
     private var intentoGuardar = false
     private var guardando = false
     private var guardado = false
@@ -88,6 +96,14 @@ class AjusteSubloteViewModel(
     fun cambiarFactor(texto: String) { factor = limpiarFactor(texto); errorGeneral = null; publicar() }
     fun cambiarMotivo(texto: String) { motivo = limpiarMotivo(texto); publicar() }
 
+    /** false = pérdida física (merma); true = corrección de registro (el peso estaba mal anotado). */
+    fun elegirCorreccion(correccion: Boolean) { esCorreccion = correccion; if (!correccion) pagoCorregido = false; publicar() }
+
+    /** Solo en una corrección: true si lo pagado también se corrigió (esos kg nunca se pagaron). */
+    fun elegirPagoCorregido(corregido: Boolean) { pagoCorregido = esCorreccion && corregido; publicar() }
+
+    private fun tipo() = tipoAjuste(esCorreccion, pagoCorregido)
+
     fun guardar() {
         val actual = item ?: return
         if (guardando || guardado) return
@@ -106,6 +122,7 @@ class AjusteSubloteViewModel(
                         humedadPorcentaje = humedadANumero(humedad),
                         factorRendimiento = factor.toIntOrNull(),
                         motivo = motivo,
+                        tipo = tipo(),
                     ),
                 )
                 guardado = true
@@ -142,6 +159,8 @@ class AjusteSubloteViewModel(
         val errorFactor = errorFactorAjuste(factor)
         val nuevo = peso.toDoubleOrNull()
         val hayMerma = nuevo != null && errorPeso == null
+        val bajaKg = if (hayMerma) mermaDelAjusteKg(disponible, nuevo!!) else 0.0
+        val texto = textoCostoAjuste(tipo(), bajaKg, s.costoEfectivoKg, redondearKgAjuste(disponible - bajaKg))
         _uiState.value = AjusteSubloteUiState(
             cargando = false,
             codigo = "Sublote ${s.id}",
@@ -161,6 +180,11 @@ class AjusteSubloteViewModel(
             mermaKg = if (hayMerma) formatoKg(mermaDelAjusteKg(disponible, nuevo!!)) else null,
             mermaPorcentaje = if (hayMerma) porcentaje(mermaDelAjustePorcentaje(disponible, nuevo!!)) else null,
             mermaDescripcion = "Lo que bajó frente al peso anterior (${formatoKg(disponible)}).",
+            esCorreccion = esCorreccion,
+            pagoCorregido = pagoCorregido,
+            mermaTitulo = texto.titulo,
+            mermaValor = if (hayMerma) texto.valor else null,
+            mermaNota = if (hayMerma) texto.nota else null,
             puedeGuardar = !guardando && !guardado && formularioValido(disponible),
             guardando = guardando,
             guardado = guardado,

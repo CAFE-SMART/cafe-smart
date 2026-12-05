@@ -24,6 +24,7 @@ import com.cafesmart.app.data.model.SecadoSublote
 import com.cafesmart.app.data.model.Sublote
 import com.cafesmart.app.data.model.SubloteConLote
 import com.cafesmart.app.data.model.TipoCafe
+import com.cafesmart.app.data.model.kgDeCompra
 import com.cafesmart.app.data.sale.sublotesParaVenderEjemplo
 import com.cafesmart.app.viewmodel.drying.costoKgSeco
 import com.cafesmart.app.viewmodel.drying.descontarEnvios
@@ -82,6 +83,7 @@ interface SecadoRepository {
                 subloteDao = base.subloteDao(),
                 loteDao = base.loteDao(),
                 transaccion = TransaccionRoom(base),
+                kgCostoPendiente = base.costoSubloteDao()::pendiente,
             )
         }
     }
@@ -95,6 +97,8 @@ class RoomSecadoRepository(
     private val subloteDao: SubloteDao,
     private val loteDao: LoteDao,
     private val transaccion: Transaccion,
+    // Kg de compra pendientes de un sublote con merma de ajustes (null = sin ajustes). En pruebas sin Room: null.
+    private val kgCostoPendiente: suspend (Long) -> Double? = { null },
 ) : SecadoRepository {
 
     override suspend fun inventario(): List<SubloteConLote> {
@@ -108,9 +112,14 @@ class RoomSecadoRepository(
         require(envios.isNotEmpty()) { "Elige al menos un sublote para secar." }
         require(envios.map { it.subloteId }.toSet().size == envios.size) { "Un sublote no puede repetirse en el secado." }
         return transaccion.ejecutar {
+            val kgDeCompraPorSublote = HashMap<Long, Double?>()
             envios.forEach { envio ->
                 val sublote = subloteDao.buscarPorId(envio.subloteId)
                 requireNotNull(sublote) { "El sublote ${envio.subloteId} no existe." }
+                // Con merma de ajustes, lo enviado lleva su parte del costo de lo perdido (CostoMerma.kt).
+                val pendiente = kgCostoPendiente(envio.subloteId)
+                kgDeCompraPorSublote[envio.subloteId] =
+                    pendiente?.let { kgDeCompra(envio.pesoKg, it, sublote.pesoDisponibleKg) }
                 require(loteDao.buscarPorId(sublote.loteId)?.tipoCafe == TipoCafe.VERDE.name) { "Solo se seca cafe verde." }
                 require(cantidadValida(envio.pesoKg, sublote.pesoDisponibleKg)) {
                     "La cantidad del sublote ${envio.subloteId} debe ser mayor a 0 y no pasar de lo disponible."
@@ -120,7 +129,12 @@ class RoomSecadoRepository(
             // El secadoId 0 se reemplaza por el id nuevo dentro de guardarConEnvios.
             val id = secadoDao.guardarConEnvios(
                 secado.aEntidad(),
-                envios.map { SecadoSubloteEntity(secadoId = 0, subloteId = it.subloteId, pesoEnviadoKg = it.pesoKg) },
+                envios.map {
+                    SecadoSubloteEntity(
+                        secadoId = 0, subloteId = it.subloteId, pesoEnviadoKg = it.pesoKg,
+                        kgCosto = kgDeCompraPorSublote[it.subloteId],
+                    )
+                },
             )
             envios.forEach { envio ->
                 // 0 filas cambiadas = ya no alcanzaba el cafe: se lanza para que Room deshaga todo el secado.

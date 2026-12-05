@@ -13,7 +13,10 @@ import com.cafesmart.app.data.model.Sublote
 import com.cafesmart.app.data.model.SubloteConLote
 import com.cafesmart.app.data.model.TipoCafe
 import com.cafesmart.app.viewmodel.purchase.milisAFecha
+import com.cafesmart.app.data.local.KgCostoPendienteFila
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 // Lectura del inventario guardado en Room: los lotes con sus sublotes. Es una interfaz para probar con JUnit
@@ -47,7 +50,11 @@ interface InventoryRepository {
         /** Versión real, sobre Room. */
         fun de(context: Context): InventoryRepository {
             val base = AppDatabase.obtener(context)
-            return RoomInventoryRepository(loteDao = base.loteDao(), subloteDao = base.subloteDao())
+            return RoomInventoryRepository(
+                loteDao = base.loteDao(),
+                subloteDao = base.subloteDao(),
+                pendientes = base.costoSubloteDao().observarPendientes(),
+            )
         }
     }
 }
@@ -56,15 +63,23 @@ class RoomInventoryRepository(
     private val loteDao: LoteDao,
     // Ya no se usa para leer (observarConSublotes trae ambas tablas); se conserva para no cambiar a quienes lo crean.
     @Suppress("unused") private val subloteDao: SubloteDao,
+    // Kg de compra pendientes de los sublotes con merma de ajustes (CostoMerma.kt). Sin Room (pruebas): ninguno.
+    private val pendientes: Flow<List<KgCostoPendienteFila>> = flowOf(emptyList()),
 ) : InventoryRepository {
 
     // Una sola consulta (@Transaction + @Relation) para lotes y sublotes. Antes se juntaban dos Flows
     // independientes con combine(): tras una compra podía llegar el lote nuevo sin su sublote, y en la
     // primera compra la pantalla mostraba un instante "Aún no tienes café". Los sublotes se ordenan por id.
+    // Los kg de compra pendientes llegan en otro Flow (otra consulta): solo cambian el costo efectivo y el valor en
+    // bodega de los sublotes con merma de ajustes, nunca qué café hay.
     override fun observarLotes(): Flow<List<LoteConSublotes>> =
-        loteDao.observarConSublotes().map { filas ->
+        loteDao.observarConSublotes().combine(pendientes) { filas, pendiente ->
+            val porSublote = pendiente.associate { it.subloteId to it.kgCostoPendiente }
             filas.map { fila ->
-                LoteConSublotes(fila.lote.aModelo(), fila.sublotes.sortedBy { it.id }.map { it.aModelo() })
+                LoteConSublotes(
+                    fila.lote.aModelo(),
+                    fila.sublotes.sortedBy { it.id }.map { it.aModelo(porSublote[it.id]) },
+                )
             }
         }
 }
@@ -79,7 +94,7 @@ private fun LoteEntity.aModelo() = Lote(
     calidad = Calidad.valueOf(calidad),
 )
 
-private fun SubloteEntity.aModelo() = Sublote(
+private fun SubloteEntity.aModelo(kgCostoPendiente: Double? = null) = Sublote(
     id = id,
     loteId = loteId,
     compraId = compraId,
@@ -91,4 +106,5 @@ private fun SubloteEntity.aModelo() = Sublote(
     fechaIngreso = milisAFecha(fechaIngreso),
     humedadPorcentaje = humedadPorcentaje,
     factorRendimiento = factorRendimiento,
+    kgCostoPendiente = kgCostoPendiente,
 )
