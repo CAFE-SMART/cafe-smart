@@ -154,6 +154,26 @@ class RecordatorioCuentasTest {
         assertNull(avisoDe(a))
     }
 
+    @Test fun alSonarLaAlarmaQuienEscuchaSeEnteraYYaNoHayPendiente() = runBlocking {
+        // La tarjeta del detalle escucha así: con la pantalla abierta pasa sola a "Sin recordatorio".
+        uidSesionDelTelefono = { a }
+        gestorRecordatorios(contexto, a).programar(1, manana)
+        val cambios = java.util.concurrent.atomic.AtomicInteger()
+        val dejar = escucharRecordatorios(contexto) { cambios.incrementAndGet() }
+        try {
+            assertTrue(procesarRecordatorio(contexto, claveCuenta(a), 1))
+            assertTrue(esperar { cambios.get() > 0 })
+            assertNull(gestorRecordatorios(contexto, a).pendiente(1))
+        } finally {
+            dejar()
+        }
+        // Después de dejar de escuchar ya no llegan avisos.
+        val antes = cambios.get()
+        gestorRecordatorios(contexto, a).programar(1, manana)
+        Thread.sleep(500)
+        assertEquals(antes, cambios.get())
+    }
+
     @Test fun laAlarmaUsaElAlarmManagerConLaCuentaEnLaDireccion() {
         gestorRecordatorios(contexto, a).programar(1, manana)
         val alarmas = contexto.getSystemService(AlarmManager::class.java)

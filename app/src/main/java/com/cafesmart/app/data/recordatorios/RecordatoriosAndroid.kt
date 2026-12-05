@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -56,6 +57,18 @@ fun gestorRecordatorios(context: Context, uid: String?): GestorRecordatorios {
 internal fun cuentasConRecordatorios(context: Context): Set<String> =
     context.applicationContext.getSharedPreferences(PREFERENCIAS, Context.MODE_PRIVATE).all.keys
         .mapNotNull { leerClave(it)?.first }.toSet()
+
+/**
+ * Avisa cuando cambia algún recordatorio guardado (por ejemplo, cuando la alarma lo consume con la pantalla abierta).
+ * Devuelve la función que deja de escuchar. Android guarda el listener con referencia débil: quien llama debe
+ * conservar la función devuelta mientras escuche.
+ */
+fun escucharRecordatorios(context: Context, alCambiar: () -> Unit): () -> Unit {
+    val prefs = context.applicationContext.getSharedPreferences(PREFERENCIAS, Context.MODE_PRIVATE)
+    val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> alCambiar() }
+    prefs.registerOnSharedPreferenceChangeListener(listener)
+    return { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+}
 
 private class AlmacenRecordatoriosLocal(context: Context, private val cuenta: String) : AlmacenRecordatorios {
     private val prefs = context.getSharedPreferences(PREFERENCIAS, Context.MODE_PRIVATE)

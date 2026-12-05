@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.cafesmart.app.R
+import com.cafesmart.app.data.recordatorios.escucharRecordatorios
 import com.cafesmart.app.data.recordatorios.gestorRecordatorios
 import com.cafesmart.app.data.session.PreferenciaNotificacionesLocal
 import com.cafesmart.app.ui.components.AppIcons
@@ -58,6 +59,7 @@ import com.cafesmart.app.viewmodel.recordatorios.momentoAtajo
 import com.cafesmart.app.viewmodel.recordatorios.momentoSugerido
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.Color
@@ -80,6 +82,11 @@ fun RecordatorioHumedadCard(subloteId: Long) {
     val gestor = remember(uid) { gestorRecordatorios(context, uid) }
     val activas = remember(uid) { PreferenciaNotificacionesLocal(context, uid).activas() }
     var guardado by remember(subloteId) { mutableStateOf(gestor.pendiente(subloteId)?.momento) }
+    // Si la alarma suena (o cambia el recordatorio) con esta pantalla abierta, la tarjeta se actualiza sola.
+    DisposableEffect(uid, subloteId) {
+        val dejarDeEscuchar = escucharRecordatorios(context) { guardado = gestor.pendiente(subloteId)?.momento }
+        onDispose { dejarDeEscuchar() }
+    }
     // Lo que la persona va eligiendo; no se programa hasta tocar "Guardar".
     var elegido by rememberSaveable(subloteId) { mutableStateOf<Long?>(null) }
     var abierta by rememberSaveable(subloteId) { mutableStateOf(false) }
