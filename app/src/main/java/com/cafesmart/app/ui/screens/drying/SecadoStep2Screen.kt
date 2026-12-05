@@ -1,5 +1,6 @@
 package com.cafesmart.app.ui.screens.drying
 
+import com.cafesmart.app.ui.components.TarjetaFecha
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,8 +23,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.cafesmart.app.data.sale.SubloteElegido
 import com.cafesmart.app.data.secado.SecadoRepositoryEjemplo
 import com.cafesmart.app.ui.components.ContinueButton
-import com.cafesmart.app.ui.screens.purchase.PurchaseBottomBar
-import com.cafesmart.app.ui.screens.purchase.PurchaseDatePickerDialog
+import com.cafesmart.app.ui.components.CalendarioCafeSmart
 import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.CafesmartTheme
 import com.cafesmart.app.ui.theme.ErrorText
@@ -79,7 +79,13 @@ fun SecadoStep2Screen(
             }
         }
 
-        PurchaseBottomBar {
+        PieSecado(
+            secundario = {
+                TextButton(onClick = onCancelar, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text(text = "Cancelar", style = AppTypography.labelSection)
+                }
+            }
+        ) {
             // Solo se activa cuando el ViewModel dice que el secado se puede iniciar.
             ContinueButton(text = "Iniciar secado", enabled = estado.puedeIniciar, onClick = onIniciar)
             // Mismo estilo de error que el paso 5 ("Confirmar resultado"): texto pequeno en rojo y centrado.
@@ -91,14 +97,11 @@ fun SecadoStep2Screen(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-            TextButton(onClick = onCancelar, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text(text = "Cancelar", style = AppTypography.labelSection)
-            }
         }
     }
 
     if (mostrarCalendario) {
-        PurchaseDatePickerDialog(
+        CalendarioCafeSmart(
             fechaMilis = estado.fechaMilis,
             onFechaChange = onFechaChange,
             onCerrar = { mostrarCalendario = false }

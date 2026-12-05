@@ -11,6 +11,7 @@ import com.cafesmart.app.viewmodel.purchase.cafesCompletos
 import com.cafesmart.app.viewmodel.purchase.crearSublote
 import com.cafesmart.app.viewmodel.purchase.errorPeso
 import com.cafesmart.app.viewmodel.purchase.errorPrecio
+import com.cafesmart.app.viewmodel.purchase.errorPrecioAlSalir
 import com.cafesmart.app.viewmodel.purchase.fechaAMilis
 import com.cafesmart.app.viewmodel.purchase.filtrarProductores
 import com.cafesmart.app.viewmodel.purchase.formatoDinero
@@ -211,6 +212,11 @@ class PurchaseRulesTest {
         assertNotNull(errorPeso(cafeCompleto.copy(peso = "100000")))
         assertNull(errorPrecio("100000"))
         assertNotNull(errorPrecio("100001"))
+        // Al salir del campo, "500" ya es error aunque tenga menos de 4 dígitos; vacío no.
+        assertNull(errorPrecio("500"))
+        assertNotNull(errorPrecioAlSalir("500"))
+        assertNull(errorPrecioAlSalir(""))
+        assertNull(errorPrecioAlSalir("14000"))
         assertNotNull(errorPeso(cafeCompleto.copy(peso = "0")))
         assertNotNull(errorPeso(cafeCompleto.copy(peso = "0.999")))
         assertNull(errorPeso(cafeCompleto.copy(peso = "1")))

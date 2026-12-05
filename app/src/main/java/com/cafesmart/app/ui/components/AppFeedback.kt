@@ -434,7 +434,7 @@ private fun CafeSmartFeedbackNoConnectionPreview() {
     CafesmartTheme {
         AppErrorDialog(
             title = "Sin conexión",
-            message = "No hay conexión a Internet. Revisa tu red e inténtalo de nuevo.",
+            message = "No pudimos conectarnos. Comprueba tu conexión e inténtalo nuevamente.",
             icon = AppIcons.WifiOff,
             onRetry = {},
             onBack = {}

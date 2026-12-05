@@ -805,4 +805,15 @@ class ClienteViewModelTest {
         assertEquals(ModoCliente.SIN_REGISTRAR, viewModel.uiState.value.modo)
         assertTrue(viewModel.uiState.value.continuarPaso1Habilitado)
     }
+
+    @Test
+    fun busquedas_seQuedanEnCienCaracteres() {
+        val viewModel = viewModelDeVentasDePrueba()
+        viewModel.cambiarBusqueda("c".repeat(1_000))
+        assertEquals(100, viewModel.uiState.value.busqueda.length)
+        viewModel.cambiarBusquedaLista("p".repeat(101))
+        assertEquals(100, viewModel.uiState.value.busquedaLista.length)
+        viewModel.cambiarBusqueda("carlos")
+        assertEquals("carlos", viewModel.uiState.value.busqueda)
+    }
 }

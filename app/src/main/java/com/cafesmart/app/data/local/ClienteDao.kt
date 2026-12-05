@@ -29,4 +29,8 @@ interface ClienteDao {
     /** Reemplaza los datos del cliente con ese id. */
     @Update
     suspend fun actualizar(cliente: ClienteEntity)
+
+    /** Borra el cliente. Si tiene ventas, la llave foránea (RESTRICT) lo impide. Devuelve las filas borradas. */
+    @Query("DELETE FROM cliente WHERE id = :id")
+    suspend fun eliminar(id: Long): Int
 }

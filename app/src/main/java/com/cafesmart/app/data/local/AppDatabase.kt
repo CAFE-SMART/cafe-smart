@@ -27,7 +27,7 @@ import androidx.room.RoomDatabase
         VentaSubloteEntity::class,
         AjusteSubloteEntity::class,
     ],
-    version = 6,
+    version = 8,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -44,18 +44,22 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun ajusteSubloteDao(): AjusteSubloteDao
 
     companion object {
-        private const val NOMBRE = "cafesmart.db"
+        // Una instancia por archivo (abrir la base es costoso). Cada cuenta tiene su archivo: ver CuentaLocal.
+        private val instancias = HashMap<String, AppDatabase>()
 
-        @Volatile
-        private var instancia: AppDatabase? = null
+        /** Base de la cuenta con sesión iniciada (o la de "sin sesión", vacía). */
+        fun obtener(context: Context): AppDatabase = obtener(context, CuentaLocal.uidActual())
 
-        /** Una sola instancia para toda la app (abrir la base es costoso). */
-        fun obtener(context: Context): AppDatabase =
-            instancia ?: synchronized(this) {
-                instancia ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, NOMBRE)
-                    .addMigrations(*MIGRACIONES)
-                    .build()
-                    .also { instancia = it }
+        /** Base de la cuenta [uid]: solo sus registros. Nunca abre la base de otra cuenta. */
+        fun obtener(context: Context, uid: String?): AppDatabase {
+            val nombre = CuentaLocal.nombreDeBase(uid)
+            return synchronized(instancias) {
+                instancias.getOrPut(nombre) {
+                    Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, nombre)
+                        .addMigrations(*MIGRACIONES)
+                        .build()
+                }
             }
+        }
     }
 }

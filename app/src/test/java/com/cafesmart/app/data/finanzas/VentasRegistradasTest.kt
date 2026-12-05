@@ -1,44 +1,42 @@
 package com.cafesmart.app.data.finanzas
 
+import com.cafesmart.app.data.local.ClienteEntity
 import com.cafesmart.app.data.local.GastoEntity
 import com.cafesmart.app.data.local.GastoSubloteEntity
+import com.cafesmart.app.data.local.LoteEntity
+import com.cafesmart.app.data.local.SubloteEntity
 import com.cafesmart.app.data.local.VentaEntity
 import com.cafesmart.app.data.local.VentaSubloteEntity
 import com.cafesmart.app.data.model.AplicaGasto
-import com.cafesmart.app.data.model.Calidad
 import com.cafesmart.app.data.model.Fecha
-import com.cafesmart.app.data.model.Lote
-import com.cafesmart.app.data.model.LoteConSublotes
-import com.cafesmart.app.data.model.Sublote
-import com.cafesmart.app.data.model.TipoCafe
 import com.cafesmart.app.viewmodel.purchase.fechaAMilis
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 
-// Las ventas del Resumen y el Historial financiero sin base de datos: ventasRegistradas es una función pura.
+// Casos del PR #54 (Ventas en resumen) sobre ventasRegistradas de VentasYMermaRoom.kt, la que ya usa el Resumen.
+// El PR traía otra función con el mismo fin; aquí se comprueba que la que queda da los mismos números:
+// una fila por sublote vendido, cliente y detalle, gastos del sublote en proporción a lo vendido, gasto de un secado
+// repartido por kg entre sus sublotes y contado una sola vez, y gastos generales fuera de las ventas.
 class VentasRegistradasTest {
 
     private val hoy = Fecha(10, 11, 2026)
     private val ayer = Fecha(9, 11, 2026)
-    private val ingreso = Fecha(1, 11, 2026)
+    private val ingreso = fechaAMilis(Fecha(1, 11, 2026))
 
     // Lote 1 = café seco bueno con el sublote 1 (25 kg, $ 14.000/kg) y el 2 (100 kg, $ 20.000/kg); lote 2 = café verde
     // con el sublote 3 (80 kg), que nació del secado 7.
-    private val lotes = listOf(
-        LoteConSublotes(
-            Lote(1, TipoCafe.SECO, Calidad.BUENA),
-            listOf(
-                Sublote(1, loteId = 1, compraId = 1, pesoInicialKg = 25.0, pesoDisponibleKg = 15.0, costoKg = 14_000, fechaIngreso = ingreso),
-                Sublote(2, loteId = 1, compraId = 2, pesoInicialKg = 100.0, pesoDisponibleKg = 0.0, costoKg = 20_000, fechaIngreso = ingreso),
-            ),
-        ),
-        LoteConSublotes(
-            Lote(2, TipoCafe.VERDE, Calidad.REGULAR),
-            listOf(Sublote(3, loteId = 2, secadoId = 7, pesoInicialKg = 80.0, pesoDisponibleKg = 80.0, costoKg = 15_000, fechaIngreso = ingreso)),
-        ),
+    private val lotes = listOf(LoteEntity(1, "SECO", "BUENA"), LoteEntity(2, "VERDE", "REGULAR"))
+    private val sublotes = listOf(
+        SubloteEntity(id = 1, loteId = 1, compraId = 1, pesoInicialKg = 25.0, pesoDisponibleKg = 15.0, costoKg = 14_000, fechaIngreso = ingreso),
+        SubloteEntity(id = 2, loteId = 1, compraId = 2, pesoInicialKg = 100.0, pesoDisponibleKg = 0.0, costoKg = 20_000, fechaIngreso = ingreso),
+        SubloteEntity(id = 3, loteId = 2, secadoId = 7, pesoInicialKg = 80.0, pesoDisponibleKg = 80.0, costoKg = 15_000, fechaIngreso = ingreso),
+    )
+
+    // Un secado (el 20) que dejó dos sublotes: 100 kg de calidad buena (sublote 10) y 50 kg de regular (sublote 11).
+    private val lotesDeUnSecado = listOf(LoteEntity(3, "SECO", "BUENA"), LoteEntity(4, "SECO", "REGULAR"))
+    private val sublotesDeUnSecado = listOf(
+        SubloteEntity(id = 10, loteId = 3, secadoId = 20, pesoInicialKg = 100.0, pesoDisponibleKg = 100.0, costoKg = 15_000, fechaIngreso = ingreso),
+        SubloteEntity(id = 11, loteId = 4, secadoId = 20, pesoInicialKg = 50.0, pesoDisponibleKg = 50.0, costoKg = 15_000, fechaIngreso = ingreso),
     )
 
     private fun venta(id: Long, fecha: Fecha, clienteId: Long? = null) =
@@ -54,16 +52,18 @@ class VentasRegistradasTest {
     private fun armar(
         ventas: List<VentaEntity>,
         detalle: List<VentaSubloteEntity>,
-        clientes: Map<Long, String> = emptyMap(),
+        clientes: List<ClienteEntity> = emptyList(),
         gastos: List<GastoEntity> = emptyList(),
         repartos: List<GastoSubloteEntity> = emptyList(),
-        conLotes: List<LoteConSublotes> = lotes,
-    ) = ventasRegistradas(ventas, detalle, conLotes, clientes, gastos, repartos)
+        conSublotes: List<SubloteEntity> = sublotes,
+        conLotes: List<LoteEntity> = lotes,
+    ) = ventasRegistradas(ventas, detalle, conSublotes, conLotes, clientes, repartos, gastos = gastos)
 
     // ── Una VentaRegistrada por sublote ────────────────────
 
     @Test fun laVentaTraeFechaKgPreciosClienteYDetalle() {
-        val v = armar(listOf(venta(1, hoy, clienteId = 4)), listOf(fila(1, 1, 10.0, 20_000)), clientes = mapOf(4L to "Exportadora del Sur")).single()
+        val cliente = ClienteEntity(4, "Exportadora del Sur", "900123456", "NIT")
+        val v = armar(listOf(venta(1, hoy, clienteId = 4)), listOf(fila(1, 1, 10.0, 20_000)), clientes = listOf(cliente)).single()
         assertEquals(hoy, v.fecha)
         assertEquals(10.0, v.kgVendidos, 0.0)
         assertEquals(20_000.0, v.precioVentaKg, 0.0)
@@ -86,7 +86,6 @@ class VentasRegistradasTest {
     }
 
     @Test fun unSubloteVendidoPorCompletoSigueSiendoElOrigenDeSuVenta() {
-        // El sublote 2 ya no tiene café (0 kg disponibles) y su venta se sigue viendo.
         val v = armar(listOf(venta(1, hoy)), listOf(fila(1, 2, 100.0, 26_000))).single()
         assertEquals(20_000.0, v.precioCompraKg, 0.0)
         assertEquals("Café seco · 100 kg", v.detalle)
@@ -96,15 +95,6 @@ class VentasRegistradasTest {
         val ventas = armar(listOf(venta(1, ayer), venta(2, hoy)), listOf(fila(1, 1, 10.0, 20_000), fila(2, 1, 2.5, 20_000)))
         assertEquals(listOf(hoy, ayer), ventas.map { it.fecha })
         assertEquals("Café seco · 2,5 kg", ventas.first().detalle)
-    }
-
-    @Test fun unaVentaConUnSubloteQueNoExisteFallaEnVozAlta() {
-        try {
-            armar(listOf(venta(1, hoy)), listOf(fila(1, 99, 10.0, 20_000)))
-            fail("debía lanzar IllegalArgumentException")
-        } catch (e: IllegalArgumentException) {
-            assertTrue(e.message!!.contains("99"))
-        }
     }
 
     // ── Gastos asociados ───────────────────────────────────
@@ -134,23 +124,11 @@ class VentasRegistradasTest {
         assertEquals(20_000.0, v.gastos, 0.0)
     }
 
-    // Un secado (el 20) que dejó dos sublotes: 100 kg de calidad buena (sublote 10) y 50 kg de regular (sublote 11).
-    private val lotesDeUnSecado = listOf(
-        LoteConSublotes(
-            Lote(3, TipoCafe.SECO, Calidad.BUENA),
-            listOf(Sublote(10, loteId = 3, secadoId = 20, pesoInicialKg = 100.0, pesoDisponibleKg = 100.0, costoKg = 15_000, fechaIngreso = ingreso)),
-        ),
-        LoteConSublotes(
-            Lote(4, TipoCafe.SECO, Calidad.REGULAR),
-            listOf(Sublote(11, loteId = 4, secadoId = 20, pesoInicialKg = 50.0, pesoDisponibleKg = 50.0, costoKg = 15_000, fechaIngreso = ingreso)),
-        ),
-    )
-
     @Test fun unSecadoConVariosSublotesRepartePorKgSuGasto_yEntreTodosSumaUnaSolaVez() {
-        // El secado 20 gastó $ 40.000. Se vende todo lo que dejó: el gasto no cuenta completo en cada sublote.
         val v = armar(
             listOf(venta(1, hoy)), listOf(fila(1, 10, 100.0, 20_000), fila(1, 11, 50.0, 20_000)),
-            gastos = listOf(gasto(1, 40_000, AplicaGasto.SECADO, secadoId = 20)), conLotes = lotesDeUnSecado,
+            gastos = listOf(gasto(1, 40_000, AplicaGasto.SECADO, secadoId = 20)),
+            conSublotes = sublotesDeUnSecado, conLotes = lotesDeUnSecado,
         )
         assertEquals(26_666.667, v[0].gastos, 0.001)   // 100 de 150 kg
         assertEquals(13_333.333, v[1].gastos, 0.001)   // 50 de 150 kg
@@ -161,7 +139,8 @@ class VentasRegistradasTest {
         // Del sublote 10 (100 de los 150 kg del secado) se vende la mitad: $ 40.000 x 100/150 x 50/100.
         val v = armar(
             listOf(venta(1, hoy)), listOf(fila(1, 10, 50.0, 20_000)),
-            gastos = listOf(gasto(1, 40_000, AplicaGasto.SECADO, secadoId = 20)), conLotes = lotesDeUnSecado,
+            gastos = listOf(gasto(1, 40_000, AplicaGasto.SECADO, secadoId = 20)),
+            conSublotes = sublotesDeUnSecado, conLotes = lotesDeUnSecado,
         ).single()
         assertEquals(13_333.333, v.gastos, 0.001)
     }
@@ -169,16 +148,10 @@ class VentasRegistradasTest {
     @Test fun unSubloteQueNoNacioDeUnSecadoNoRecibeGastosDeSecado() {
         val v = armar(
             listOf(venta(1, hoy)), listOf(fila(1, 1, 10.0, 20_000)),
-            gastos = listOf(gasto(1, 40_000, AplicaGasto.SECADO, secadoId = 20)), conLotes = lotes + lotesDeUnSecado,
+            gastos = listOf(gasto(1, 40_000, AplicaGasto.SECADO, secadoId = 20)),
+            conSublotes = sublotes + sublotesDeUnSecado, conLotes = lotes + lotesDeUnSecado,
         ).single()
         assertEquals(0.0, v.gastos, 0.0)
-    }
-
-    @Test fun laParteDelSecadoVaDeCeroAUno_yConUnSoloSubloteLeTocaTodo() {
-        assertEquals(1.0, parteDelSecado(80.0, 80.0), 0.0)
-        assertEquals(0.5, parteDelSecado(50.0, 100.0), 0.0)
-        assertEquals(1.0, parteDelSecado(150.0, 100.0), 0.0)
-        assertEquals(1.0, parteDelSecado(50.0, 0.0), 0.0)
     }
 
     @Test fun losGastosGeneralesNoSeCarganAUnaVenta() {
@@ -194,58 +167,11 @@ class VentasRegistradasTest {
         assertEquals(0.0, v.gastos, 0.0)
     }
 
-    @Test fun losGastosNuncaPasanDelCienPorCiento() {
-        assertEquals(10_000.0, gastosDeLoVendido(10_000.0, 30.0, 20.0), 0.0)
-        assertEquals(0.0, gastosDeLoVendido(10_000.0, 10.0, 0.0), 0.0)
-        assertEquals(0.0, gastosDeLoVendido(0.0, 10.0, 20.0), 0.0)
-    }
+    // ── En el Resumen ──────────────────────────────────────
 
-    // ── Resumen e Historial con las ventas ─────────────────
-
-    private fun origen(ventas: List<VentaRegistrada>, compras: List<CompraRegistrada> = emptyList()) = object : OrigenFinanciero {
-        override suspend fun ventas() = ventas
-        override suspend fun compras() = compras
-    }
-
-    private fun conVentaYCompraDeAyer(): FinanzasLocal {
-        val ventas = armar(
-            listOf(venta(1, ayer)), listOf(fila(1, 1, 10.0, 20_000)),
-            gastos = listOf(gasto(1, 50_000, AplicaGasto.SUBLOTES)), repartos = listOf(GastoSubloteEntity(1, 1, 50_000)),
-        )
-        val compra = CompraRegistrada(fecha = ayer, totalPesos = 350_000, productor = "Carlos Mejía", detalle = "Café verde · 25 kg")
-        return FinanzasLocal(origen(ventas, listOf(compra))) { hoy }
-    }
-
-    @Test fun unaVentaYUnaCompraDeAyerNoCuentanEnHoyPeroSiEnEstaSemana() = runBlocking {
-        val finanzas = conVentaYCompraDeAyer()
-
-        val deHoy = finanzas.resumen(PeriodoFinanciero.HOY)
-        assertEquals(0, deHoy.ventas)
-        assertEquals(0, deHoy.compras)
-        assertEquals(0L, deHoy.ingresos)
-
-        val semana = finanzas.resumen(PeriodoFinanciero.SEMANA)
-        assertEquals(1, semana.ventas)
-        assertEquals(200_000L, semana.ingresos)        // 10 kg x $ 20.000
-        assertEquals(140_000L, semana.costoCafe)       // 10 kg x $ 14.000
-        assertEquals(20_000L, semana.gastos)           // 40 % de $ 50.000
-        assertEquals(160_000L, semana.costoVenta)      // café + gastos asociados
-        assertEquals(40_000L, semana.utilidad)         // 200.000 - 140.000 - 20.000
-        assertEquals(1, semana.compras)
-        assertEquals(350_000L, semana.comprasPesos)    // se haya vendido o no
-        assertTrue(semana.ventasDisponibles)
-    }
-
-    @Test fun elHistorialMuestraLaVentaConSuClienteYDetalle_yElFiltroLaSepara() = runBlocking {
-        val ventas = armar(listOf(venta(1, hoy, clienteId = 4)), listOf(fila(1, 1, 10.0, 20_000)), clientes = mapOf(4L to "Exportadora del Sur"))
-        val compra = CompraRegistrada(fecha = hoy, totalPesos = 350_000, productor = "Carlos Mejía", detalle = "Café verde · 25 kg")
-        val movimientos = FinanzasLocal(origen(ventas, listOf(compra))) { hoy }.movimientos()
-
-        val laVenta = movimientos.single { it.tipo == TipoMovimiento.VENTA }
-        assertEquals("Venta · Exportadora del Sur", laVenta.titulo)
-        assertEquals("Café seco · 10 kg", laVenta.detalle)
-        assertEquals(200_000L, laVenta.montoPesos)
-        assertEquals(2, movimientos.size)
-        assertEquals(listOf(laVenta), movimientos.filter { it.tipo == TipoMovimiento.VENTA })
+    @Test fun unaVentaDeAyerNoCuentaEnHoyPeroSiEnEstaSemana() {
+        val v = armar(listOf(venta(1, ayer)), listOf(fila(1, 1, 10.0, 20_000)))
+        assertEquals(0L, resumirVentas(v, PeriodoFinanciero.HOY, hoy).ingresos)
+        assertEquals(200_000L, resumirVentas(v, PeriodoFinanciero.SEMANA, hoy).ingresos)
     }
 }

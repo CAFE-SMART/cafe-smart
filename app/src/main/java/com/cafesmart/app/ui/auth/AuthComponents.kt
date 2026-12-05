@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 // Herramientas para alineación, colores y modificadores
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -68,7 +69,11 @@ internal fun AuthField(
     trailing: (@Composable () -> Unit)? = null,
 
     // Cantidad máxima de caracteres permitidos
-    maxChars: Int? = null
+    maxChars: Int? = null,
+
+    // Acción opcional a la derecha de la etiqueta (por ejemplo «¿Olvidaste tu contraseña?»). Sin ella, el campo
+    // queda como siempre.
+    accionTitulo: (@Composable () -> Unit)? = null
 ) {
 
     // Organiza la etiqueta, el campo y el mensaje verticalmente
@@ -78,10 +83,14 @@ internal fun AuthField(
     ) {
 
         // Nombre del campo que debe completar el usuario
-        Text(
-            text = title,
-            style = AppTypography.labelField
-        )
+        if (accionTitulo == null) {
+            Text(
+                text = title,
+                style = AppTypography.labelField
+            )
+        } else {
+            TituloConAccion(title = title, accion = accionTitulo)
+        }
 
         // Campo donde el usuario escribe su información
         OutlinedTextField(
@@ -306,7 +315,9 @@ internal fun RegistrationProgress(
 @Composable
 internal fun AuthLink(
     text: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    // Opcional: por ejemplo minimumInteractiveComponentSize() para un área táctil de 48 dp.
+    modifier: Modifier = Modifier
 ) {
 
     Text(
@@ -316,10 +327,42 @@ internal fun AuthLink(
         style = AppTypography.buttonLink,
 
         // Permite ejecutar una acción al pulsar el texto
-        modifier = Modifier.clickable(
+        modifier = modifier.clickable(
             onClick = onClick
         )
     )
+}
+
+/**
+ * Etiqueta a la izquierda y acción a la derecha, en la misma fila si caben con al menos 8 dp entre ambas. Si no caben (pantalla
+ * angosta o letra grande), la acción baja a su propia línea, alineada a la derecha: no se corta ni se achica nada.
+ */
+@Composable
+private fun TituloConAccion(title: String, accion: @Composable () -> Unit) {
+    Layout(
+        content = {
+            Text(text = title, style = AppTypography.labelField)
+            Box { accion() }
+        }
+    ) { medibles, limites ->
+        val libres = limites.copy(minWidth = 0, minHeight = 0)
+        val ancho = limites.maxWidth
+        val titulo = medibles[0].measure(libres)
+        val enlace = medibles[1].measure(libres)
+        val separacion = 8.dp.roundToPx()
+        if (titulo.width + separacion + enlace.width <= ancho) {
+            val alto = maxOf(titulo.height, enlace.height)
+            layout(ancho, alto) {
+                titulo.place(0, (alto - titulo.height) / 2)
+                enlace.place(ancho - enlace.width, (alto - enlace.height) / 2)
+            }
+        } else {
+            layout(ancho, titulo.height + enlace.height) {
+                titulo.place(0, 0)
+                enlace.place(ancho - enlace.width, titulo.height)
+            }
+        }
+    }
 }
 
 

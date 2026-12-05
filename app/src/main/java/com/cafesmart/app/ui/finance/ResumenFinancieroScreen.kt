@@ -225,8 +225,24 @@ private fun Contenido(
             FilaDetalle(AppIcons.Package, "Costo del café", "Lo que pagaste por el café que vendiste", if (disponible) "− " + pesos(resumen.costoCafe) else NO_DISPONIBLE, if (disponible) WarningText else TextMuted)
             HorizontalDivider(color = BorderDefault)
             FilaDetalle(IconoRecibo, "Gastos", "Secado, transporte, cargue y otros de ese café", if (disponible) "− " + pesos(resumen.gastos) else NO_DISPONIBLE, if (disponible) WarningText else TextMuted)
+            // Gastos generales del negocio en el periodo (no se reparten entre sublotes) y ajustes de gastos
+            // registrados después de vender: solo aparecen si hay, para que la suma siga dando la ganancia.
+            if (disponible && resumen.gastosGenerales > 0) {
+                HorizontalDivider(color = BorderDefault)
+                FilaDetalle(IconoRecibo, "Gastos generales", "Gastos del negocio en este periodo", "− " + pesos(resumen.gastosGenerales), WarningText)
+            }
+            if (disponible && resumen.ajustesGastos > 0) {
+                HorizontalDivider(color = BorderDefault)
+                FilaDetalle(IconoRecibo, "Ajustes de gastos", "Gastos registrados después de vender ese café", "− " + pesos(resumen.ajustesGastos), WarningText)
+            }
         }
         Text("Ganancia = ventas − costo del café − gastos", style = AppTypography.bodyMd.copy(color = TextSecondary))
+        // Ventas guardadas antes de que la app guardara el costo al vender: su costo se calcula con los datos de hoy.
+        if (disponible && resumen.ventasSinCostoHistorico > 0) Text(
+            if (resumen.ventasSinCostoHistorico == 1) "1 venta anterior usa el costo actual del sublote: no se guardó su costo al vender."
+            else "${resumen.ventasSinCostoHistorico} ventas anteriores usan el costo actual del sublote: no se guardó su costo al vender.",
+            style = AppTypography.helper.copy(color = TextMuted),
+        )
     }
 
     // Lo comprado y lo gastado en el periodo, se haya vendido o no (no entra en la ganancia de arriba).
@@ -265,6 +281,11 @@ private fun Contenido(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("Café perdido al secar (merma)", style = AppTypography.labelField)
             Text("Es el peso que baja cuando el café se seca.", style = AppTypography.helper.copy(color = TextMuted))
+            // Valor de la merma al costo de compra (RN-G-26). Informativo: ya está en el costo del café seco.
+            if (resumen.mermaPesos > 0) Text(
+                "Vale ${pesos(resumen.mermaPesos)} al costo de compra; ya está en el costo del café.",
+                style = AppTypography.helper.copy(color = TextMuted),
+            )
         }
         Text(formatoKg(resumen.mermaKg), style = AppTypography.valueStrong)
     }

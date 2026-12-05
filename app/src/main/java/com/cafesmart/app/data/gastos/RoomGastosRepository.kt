@@ -71,19 +71,19 @@ class RoomGastosRepository(
     }
 
     companion object {
-        @Volatile
-        private var instancia: RoomGastosRepository? = null
+        private val instancias = HashMap<AppDatabase, RoomGastosRepository>()
 
         /**
-         * Una sola instancia para toda la app: así la lista, el registro y la pantalla del sublote
-         * comparten el mismo listado en vez de abrir una lectura cada uno.
+         * Una instancia por base (es decir, por cuenta): la lista, el registro y la pantalla del sublote de esa
+         * cuenta comparten el mismo listado, y otra cuenta nunca recibe ese listado.
          */
-        fun obtener(context: Context): RoomGastosRepository =
-            instancia ?: synchronized(this) {
-                instancia ?: RoomGastosRepository(
-                    AppDatabase.obtener(context).gastoDao(),
-                    CoroutineScope(SupervisorJob() + Dispatchers.Default),
-                ).also { instancia = it }
+        fun obtener(context: Context): RoomGastosRepository {
+            val base = AppDatabase.obtener(context)
+            return synchronized(instancias) {
+                instancias.getOrPut(base) {
+                    RoomGastosRepository(base.gastoDao(), CoroutineScope(SupervisorJob() + Dispatchers.Default))
+                }
             }
+        }
     }
 }
