@@ -19,7 +19,8 @@ fun SaleStep1Flow(
     // Se avisa despues de que el ViewModel acepto el paso 1: la navegacion pasa al paso 2.
     onContinuar: () -> Unit,
     onSalir: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onHistorial: (() -> Unit)? = null
 ) {
     // collectAsState observa el StateFlow: cada cambio del estado redibuja la pantalla.
     val estado by viewModel.uiState.collectAsState()
@@ -47,6 +48,7 @@ fun SaleStep1Flow(
         // La flecha del paso 1 sale del registro de venta.
         onBack = onSalir,
         onReintentarSublote = viewModel::reintentarSublote,
+        onHistorial = onHistorial,
         modifier = modifier
     )
 }

@@ -8,17 +8,22 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.cafesmart.app.data.model.TipoDocumento
 import com.cafesmart.app.ui.components.AppTextField
+import com.cafesmart.app.ui.components.AppIcons
 import com.cafesmart.app.ui.components.ChoiceButton
 import com.cafesmart.app.ui.components.ContinueButton
 import com.cafesmart.app.ui.theme.AppTypography
@@ -44,7 +49,9 @@ fun NewProducerForm(
     textoGuardar: String,
     guardarHabilitado: Boolean,
     onGuardar: () -> Unit,
-    onCancelar: () -> Unit
+    onCancelar: () -> Unit,
+    cierreEnEncabezado: Boolean = false,
+    accionesAdicionales: @Composable () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -55,7 +62,14 @@ fun NewProducerForm(
             .padding(start = Spacing.s20, end = Spacing.s20, bottom = Spacing.s28),
         verticalArrangement = Arrangement.spacedBy(Spacing.s16)
     ) {
-        Text(text = titulo, style = AppTypography.titleModal)
+        if (cierreEnEncabezado) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(text = titulo, style = AppTypography.titleModal, modifier = Modifier.weight(1f))
+                IconButton(onClick = onCancelar, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
+                    Icon(AppIcons.Close, contentDescription = "Cerrar")
+                }
+            }
+        } else Text(text = titulo, style = AppTypography.titleModal)
         CamposPersona(
             esEmpresa = esEmpresa,
             documento = documento,
@@ -69,11 +83,16 @@ fun NewProducerForm(
             onNombreChange = onNombreChange,
             onTelefonoChange = onTelefonoChange
         )
-        // Guardar solo se activa cuando todos los campos son validos
-        ContinueButton(text = textoGuardar, enabled = guardarHabilitado, onClick = onGuardar)
-        // Cancelar queda centrado debajo del boton principal
-        TextButton(onClick = onCancelar, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-            Text(text = "Cancelar", style = AppTypography.labelSection)
+        if (cierreEnEncabezado) {
+            Column {
+                ContinueButton(text = textoGuardar, enabled = guardarHabilitado, onClick = onGuardar)
+                accionesAdicionales()
+            }
+        } else {
+            ContinueButton(text = textoGuardar, enabled = guardarHabilitado, onClick = onGuardar)
+            TextButton(onClick = onCancelar, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text(text = "Cancelar", style = AppTypography.labelSection)
+            }
         }
     }
 }

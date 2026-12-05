@@ -29,4 +29,8 @@ interface ProductorDao {
     /** Reemplaza los datos del productor con ese id (la hoja "Productores" permite modificarlos). */
     @Update
     suspend fun actualizar(productor: ProductorEntity)
+
+    /** Borra el productor. Si tiene compras, la llave foránea (RESTRICT) lo impide. Devuelve las filas borradas. */
+    @Query("DELETE FROM productor WHERE id = :id")
+    suspend fun eliminar(id: Long): Int
 }

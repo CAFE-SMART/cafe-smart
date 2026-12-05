@@ -38,7 +38,7 @@ class AuthErrorDialogDataTest {
     fun credencialesIncorrectasTienenTituloPropioYNoDicenCualDatoFallo() {
         val d = authErrorDialogData(AuthError.CREDENCIALES_INCORRECTAS, AuthOrigin.LOGIN)
         assertEquals("No pudimos iniciar sesión", d.title)
-        assertTrue(d.message.startsWith("Correo o contraseña incorrectos"))
+        assertEquals("El correo electrónico o la contraseña no son correctos.", d.message)
         assertEquals(AuthErrorAction.CERRAR, d.primaryAction)
         assertEquals("Crear cuenta", d.secondaryText)
         assertEquals(AuthErrorAction.IR_A_REGISTRO, d.secondaryAction)
@@ -82,7 +82,9 @@ class AuthErrorDialogDataTest {
             AuthOrigin.entries.forEach { origen ->
                 val d = authErrorDialogData(error, origen)
                 assertTrue("$error/$origen sin título", d.title.isNotBlank())
-                assertEquals(error.mensaje, d.message)
+                // Única excepción: el fallo inesperado al iniciar sesión usa el texto acordado para el login.
+                val esperado = if (error == AuthError.DESCONOCIDO && origen == AuthOrigin.LOGIN) MENSAJE_LOGIN_FALLIDO else error.mensaje
+                assertEquals("$error/$origen", esperado, d.message)
                 assertTrue("$error/$origen sin botón", d.primaryText.isNotBlank())
                 // Si hay segundo botón, debe tener texto.
                 assertTrue(d.secondaryText?.isNotBlank() != false)

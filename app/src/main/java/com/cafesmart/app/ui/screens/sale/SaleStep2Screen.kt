@@ -1,5 +1,8 @@
 package com.cafesmart.app.ui.screens.sale
 
+import com.cafesmart.app.ui.components.TarjetaSeleccionarTodo
+import com.cafesmart.app.ui.components.Casilla
+import com.cafesmart.app.ui.components.EtiquetaCalidad
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,10 +18,12 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -99,7 +104,9 @@ fun SaleStep2Screen(
     // Si un sublote deja de estar elegido ("Seleccionar todo" o cambio de pestaña), su campo "Cambiar" se cierra.
     val idsElegidos = estado.elegidos.map { it.id }.toSet()
     LaunchedEffect(idsElegidos) { editando = editando.intersect(idsElegidos) }
-    val desplazamiento = rememberScrollState()
+    // LazyColumn: con muchos sublotes solo se componen las tarjetas que se ven (y las próximas). Cantidades y precios
+    // viven en el ViewModel, así que nada se pierde cuando una tarjeta sale de la pantalla.
+    val lista = rememberLazyListState()
 
     // imePadding(): cuando sale el teclado, la pantalla se encoge para que no tape el campo ni el boton.
     Column(
@@ -108,65 +115,91 @@ fun SaleStep2Screen(
             .background(SurfaceScreen)
             .imePadding()
     ) {
-        Column(
+        LazyColumn(
+            state = lista,
             modifier = Modifier
                 .weight(1f)
                 // Barrita a la derecha: avisa que la lista sigue hacia abajo cuando hay varios cafes.
-                .barraDeDesplazamiento(desplazamiento)
-                .verticalScroll(desplazamiento)
+                .barraDeDesplazamiento(lista),
+            contentPadding = PaddingValues(bottom = Spacing.s16),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s12)
         ) {
-            PurchaseHeader(paso = 2, pregunta = "¿Qué café vendes?", onBack = onBack, titulo = "Registro de venta")
+            item(key = "encabezado") {
+                PurchaseHeader(paso = 2, pregunta = "¿Qué café vendes?", onBack = onBack, titulo = "Registro de venta")
+            }
+            item(key = "tipos") {
+                Box(Modifier.padding(start = Spacing.s20, end = Spacing.s20, top = Spacing.s4)) {
+                    SelectorTipoCafe(tipos = estado.tipos, elegido = estado.tipoCafe, onTipoCafeChange = onTipoCafeChange)
+                }
+            }
 
-            Column(
-                modifier = Modifier.padding(horizontal = Spacing.s20, vertical = Spacing.s16),
-                verticalArrangement = Arrangement.spacedBy(Spacing.s12)
-            ) {
-                SelectorTipoCafe(tipos = estado.tipos, elegido = estado.tipoCafe, onTipoCafeChange = onTipoCafeChange)
-
-                val mensajeSinCafe = estado.mensajeSinCafe
-                if (mensajeSinCafe != null) {
+            val mensajeSinCafe = estado.mensajeSinCafe
+            if (mensajeSinCafe != null) {
+                item(key = "sin_cafe") {
                     Text(
                         text = mensajeSinCafe,
                         style = AppTypography.bodyMd,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = Spacing.s20)
+                            .padding(horizontal = Spacing.s20, vertical = Spacing.s20)
                     )
-                } else {
-                    TarjetaSeleccionarTodo(
-                        texto = estado.textoSeleccionarTodo,
-                        marcada = estado.todosElegidos,
-                        aMedias = estado.algunosElegidos,
-                        onClick = onAlternarTodos
-                    )
-                    estado.grupos.forEach { grupo ->
-                        GrupoDeCalidad(
-                            grupo = grupo,
-                            editando = editando,
-                            onAlternarSublote = {
-                                // Al marcar o desmarcar, el campo "Cambiar" se cierra.
-                                editando = editando - it.sublote.id
-                                onAlternarSublote(it)
-                            },
-                            onEditar = { editando = editando + it },
-                            onTerminarEdicion = { editando = editando - it },
-                            onCantidadChange = onCantidadChange,
-                            onPrecioChange = onPrecioChange
+                }
+            } else {
+                item(key = "seleccionar_todo") {
+                    Box(Modifier.padding(horizontal = Spacing.s20)) {
+                        TarjetaSeleccionarTodo(
+                            texto = estado.textoSeleccionarTodo,
+                            marcada = estado.todosElegidos,
+                            aMedias = estado.algunosElegidos,
+                            onClick = onAlternarTodos
                         )
                     }
                 }
+                estado.grupos.forEach { grupo ->
+                    item(key = "calidad-${grupo.calidad.name}", contentType = "calidad") {
+                        EncabezadoGrupo(grupo, Modifier.padding(start = Spacing.s20, end = Spacing.s20, top = Spacing.s4))
+                    }
+                    items(grupo.sublotes, key = { "sublote-${it.sublote.sublote.id}" }, contentType = { "sublote" }) { fila ->
+                        val id = fila.sublote.sublote.id
+                        Box(Modifier.padding(horizontal = Spacing.s20)) {
+                            TarjetaSublote(
+                                fila = fila,
+                                editando = id in editando,
+                                onClick = {
+                                    // Al marcar o desmarcar, el campo "Cambiar" se cierra.
+                                    editando = editando - id
+                                    onAlternarSublote(fila.sublote)
+                                },
+                                onEditar = { editando = editando + id },
+                                onTerminarEdicion = { editando = editando - id },
+                                onCantidadChange = { onCantidadChange(id, it) }
+                            )
+                        }
+                    }
+                    grupo.precio?.let { precio ->
+                        item(key = "precio-${grupo.calidad.name}", contentType = "precio") {
+                            Box(Modifier.padding(horizontal = Spacing.s20)) {
+                                TarjetaPrecio(precio = precio, onPrecioChange = { texto -> onPrecioChange(grupo.calidad, texto) })
+                            }
+                        }
+                    }
+                }
+            }
 
-                BloqueDeTotales(
-                    etiquetaIzquierda = "Total a vender", valorIzquierdo = estado.totalKgTexto,
-                    etiquetaDerecha = "Total a recibir", valorDerecho = estado.totalARecibirTexto,
-                    color = if (estado.totalARecibir > 0) PrimaryDark else TextMuted,
-                    habilitado = estado.puedeContinuar,
-                    mensajePendiente = estado.mensajePendientePaso2,
-                    onContinuar = onContinuar
-                ) {
-                    // Aviso cuando lo elegido suma menos del minimo de una venta (5 kg).
-                    estado.errorDeTotal?.let { Text(text = it, style = AppTypography.helper.copy(color = ErrorText)) }
+            item(key = "totales") {
+                Box(Modifier.padding(horizontal = Spacing.s20)) {
+                    BloqueDeTotales(
+                        etiquetaIzquierda = "Total a vender", valorIzquierdo = estado.totalKgTexto,
+                        etiquetaDerecha = "Total a recibir", valorDerecho = estado.totalARecibirTexto,
+                        color = if (estado.totalARecibir > 0) PrimaryDark else TextMuted,
+                        habilitado = estado.puedeContinuar,
+                        mensajePendiente = estado.mensajePendientePaso2,
+                        onContinuar = onContinuar
+                    ) {
+                        // Aviso cuando lo elegido suma menos del minimo de una venta (5 kg).
+                        estado.errorDeTotal?.let { Text(text = it, style = AppTypography.helper.copy(color = ErrorText)) }
+                    }
                 }
             }
         }
@@ -202,101 +235,16 @@ private fun SelectorTipoCafe(tipos: List<TipoCafe>, elegido: TipoCafe, onTipoCaf
     }
 }
 
-// Casilla cuadrada: vacia, con ✓ (marcada) o con "-" (algunos elegidos).
+// Etiqueta de una calidad con su resumen; debajo van sus sublotes y, si hay alguno elegido, el precio de esa calidad.
 @Composable
-private fun Casilla(marcada: Boolean, aMedias: Boolean = false) {
-    if (marcada || aMedias) {
-        Box(
-            modifier = Modifier
-                .size(24.dp)
-                .background(Primary, AppShapes.small),
-            contentAlignment = Alignment.Center
-        ) {
-            if (marcada) {
-                Icon(imageVector = AppIcons.Check, contentDescription = null, tint = OnPrimary, modifier = Modifier.size(16.dp))
-            } else {
-                // La raya del "-"
-                Box(modifier = Modifier.size(width = 12.dp, height = 2.dp).background(OnPrimary, CircleShape))
-            }
-        }
-    } else {
-        Box(modifier = Modifier.size(24.dp).border(1.5.dp, BorderField, AppShapes.small))
-    }
-}
-
-@Composable
-private fun TarjetaSeleccionarTodo(texto: String, marcada: Boolean, aMedias: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = AppShapes.medium,
-        color = SurfaceCard,
-        border = BorderStroke(1.dp, BorderDefault),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(Spacing.s16),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = "Seleccionar todo", style = AppTypography.titleCard)
-                Text(text = texto, style = AppTypography.bodyMd)
-            }
-            Casilla(marcada = marcada, aMedias = aMedias)
-        }
-    }
-}
-
-// Etiqueta de una calidad con su resumen, los sublotes y, si hay alguno elegido, el precio de esa calidad.
-@Composable
-private fun GrupoDeCalidad(
-    grupo: GrupoCalidad,
-    editando: Set<Long>,
-    onAlternarSublote: (SubloteConLote) -> Unit,
-    onEditar: (Long) -> Unit,
-    onTerminarEdicion: (Long) -> Unit,
-    onCantidadChange: (Long, String) -> Unit,
-    onPrecioChange: (Calidad, String) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-        Row(
-            modifier = Modifier.padding(top = Spacing.s4),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s8)
-        ) {
-            EtiquetaCalidad(calidad = grupo.calidad, texto = grupo.etiqueta)
-            Text(text = grupo.resumen, style = AppTypography.bodyMd)
-        }
-        grupo.sublotes.forEach { fila ->
-            TarjetaSublote(
-                fila = fila,
-                editando = fila.sublote.sublote.id in editando,
-                onClick = { onAlternarSublote(fila.sublote) },
-                onEditar = { onEditar(fila.sublote.sublote.id) },
-                onTerminarEdicion = { onTerminarEdicion(fila.sublote.sublote.id) },
-                onCantidadChange = { onCantidadChange(fila.sublote.sublote.id, it) }
-            )
-        }
-        grupo.precio?.let { TarjetaPrecio(precio = it, onPrecioChange = { texto -> onPrecioChange(grupo.calidad, texto) }) }
-    }
-}
-
-// Pastilla "Calidad buena" con su punto de color (solo apariencia)
-@Composable
-private fun EtiquetaCalidad(calidad: Calidad, texto: String) {
-    val (fondo, punto, color) = when (calidad) {
-        Calidad.BUENA -> Triple(SuccessBg, SuccessDot, SuccessText)
-        Calidad.REGULAR -> Triple(WarningBg, WarningDot, WarningText)
-        Calidad.MALA -> Triple(ErrorBg, ErrorDot, ErrorText)
-    }
+private fun EncabezadoGrupo(grupo: GrupoCalidad, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier
-            .background(fondo, CircleShape)
-            .padding(horizontal = Spacing.s12, vertical = Spacing.s6),
-        verticalAlignment = Alignment.CenterVertically
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s8)
     ) {
-        Box(modifier = Modifier.size(8.dp).background(punto, CircleShape))
-        Spacer(modifier = Modifier.width(Spacing.s6))
-        Text(text = texto, style = AppTypography.pill.copy(color = color))
+        EtiquetaCalidad(calidad = grupo.calidad, texto = grupo.etiqueta)
+        Text(text = grupo.resumen, style = AppTypography.bodyMd)
     }
 }
 

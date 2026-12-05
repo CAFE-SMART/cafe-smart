@@ -2,7 +2,7 @@ package com.cafesmart.app.ui.screens.sale
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -74,7 +74,8 @@ fun ClientListSheet(
                 mensajeSinResultados = estado.mensajeSinResultadosLista,
                 placeholder = PLACEHOLDER_BUSQUEDA_CLIENTE
             ) {
-                items(estado.clientesEnLista) { fila ->
+                // Clave estable: el id de Room (o la posición si aún no tiene id), así una fila no toma el estado de otra.
+                itemsIndexed(estado.clientesEnLista, key = { i, f -> f.cliente.id.takeIf { it != 0L } ?: "pos-$i" }, contentType = { _, _ -> "persona" }) { _, fila ->
                     ProducerRow(
                         nombre = fila.nombre,
                         documento = fila.documento,

@@ -535,36 +535,26 @@ fun LoginScreen(
                                 showPassword = !showPassword
                             }
                         )
+                    },
+
+                    // ========================================
+                    // 16. ENLACE RECUPERAR CONTRASEÑA
+                    // ========================================
+
+                    // En la fila de la etiqueta «Contraseña», a la derecha; si no cabe, baja a su propia línea.
+                    // Área táctil de 48 dp.
+                    accionTitulo = {
+
+                        AuthLink(
+
+                            text = "¿Olvidaste tu contraseña?",
+
+                            onClick = onForgotPassword,
+
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        )
                     }
                 )
-
-                Spacer(
-                    modifier = Modifier.height(8.dp)
-                )
-
-
-                // ============================================
-                // 16. ENLACE RECUPERAR CONTRASEÑA
-                // ============================================
-
-                /**
-                 * Coloca el enlace alineado
-                 * a la derecha del formulario.
-                 */
-                Box(
-
-                    modifier = Modifier.fillMaxWidth(),
-
-                    contentAlignment = Alignment.CenterEnd
-                ) {
-
-                    AuthLink(
-
-                        text = "¿Olvidaste tu contraseña?",
-
-                        onClick = onForgotPassword
-                    )
-                }
 
                 Spacer(
                     modifier = Modifier.height(14.dp)

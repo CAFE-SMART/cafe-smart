@@ -1,5 +1,6 @@
 package com.cafesmart.app.viewmodel.purchase
 
+import com.cafesmart.app.viewmodel.limitarBusqueda
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cafesmart.app.data.inventario.OrigenOcupacion
@@ -39,6 +40,8 @@ data class CafeEnPantalla(
     val precio: String,
     val errorPeso: String?,
     val errorPrecio: String?,
+    // El mismo error, pero sin esperar a 4 digitos: se usa cuando el campo pierde el foco.
+    val errorPrecioAlSalir: String?,
     val puedeQuitar: Boolean,
     // true: se muestra el formulario completo; false: solo la tira con el resumen
     val abierto: Boolean,
@@ -63,6 +66,8 @@ data class CafeEnResumen(
 // ya calculados aqui (true/false y textos), para que la vista no tenga logica.
 data class PurchaseUiState(
     val paso: Int = 1,
+    // Aviso verde al recuperar una compra sin terminar (como en Ventas). Se borra al mostrarse: no se repite al girar.
+    val avisoRecuperacion: String? = null,
     // true cuando se confirma la compra: se muestra la pantalla "Compra registrada"
     val compraRegistrada: Boolean = false,
     // Paso 1: productor
@@ -86,6 +91,9 @@ data class PurchaseUiState(
     // Bodega: capacidad configurada (0 = sin configurar) y kilos que hay hoy; los avisos salen de aqui.
     val capacidadKg: Double = 0.0,
     val kgOcupados: Double = 0.0,
+    // true cuando ya llegó la lectura del negocio (con capacidad o sin ella). Mientras es false no se sabe si la
+    // bodega está configurada y no se muestra "Falta configurar la capacidad".
+    val bodegaCargada: Boolean = false,
     // Lo que dejo la compra en la bodega, fijado al confirmarla (para "Compra registrada").
     val avisoAlRegistrar: AvisoCapacidad? = null,
     // true mientras se guarda la compra en Room (el boton Confirmar se bloquea para no guardarla dos veces)
@@ -105,7 +113,7 @@ data class PurchaseUiState(
 
     // Paso 1: la capacidad aun no esta configurada.
     val avisoSinConfigurar: Boolean
-        get() = capacidadKg <= 0.0
+        get() = bodegaCargada && capacidadKg <= 0.0
 
     // Pasos 2 y 3: lo que dejaria la compra que se esta escribiendo; null si queda por debajo de 90 %.
     // Ya registrada, kgOcupados incluye la compra: se devuelve null para no contarla dos veces
@@ -214,6 +222,7 @@ data class PurchaseUiState(
                 precio = precioEnPantalla(cafe.precio),
                 errorPeso = errorPeso(cafe),
                 errorPrecio = errorPrecio(cafe.precio),
+                errorPrecioAlSalir = errorPrecioAlSalir(cafe.precio),
                 // Solo se puede quitar una tarjeta si queda al menos otra.
                 puedeQuitar = cafes.size > 1,
                 abierto = indice == cafeAbierto,
@@ -301,17 +310,39 @@ class PurchaseViewModel(
     // Borrador recuperado que todavía espera la lista de productores para volver al paso 2 o 3.
     private var borradorPendiente: BorradorCompra? = null
 
+    // Identificador de esta compra (RN-G-35). Viaja en el borrador: si la app se interrumpe justo después de
+    // confirmar, al volver a confirmar el repositorio reconoce la compra ya guardada y no la duplica.
+    private var operacionId: String = java.util.UUID.randomUUID().toString()
+
     init {
         if (borrador != null) {
             decodificarBorradorCompra(borrador.leer())?.let { recuperado ->
+                recuperado.operacionId?.let { operacionId = it }
                 _uiState.value = recuperado.aplicar(_uiState.value)
                 if (recuperado.esperaProductor) borradorPendiente = recuperado
+                // Si esa compra ya se había guardado (se confirmó y la app se cerró antes de borrar el borrador),
+                // el borrador se descarta: no hay nada que recuperar.
+                val id = recuperado.operacionId
+                if (id == null) {
+                    _uiState.update { it.copy(avisoRecuperacion = AVISO_COMPRA_RECUPERADA) }
+                } else {
+                    viewModelScope.launch {
+                        val yaGuardada = try { repositorio.operacionRegistrada(id) } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+                        if (yaGuardada) {
+                            borradorPendiente = null
+                            reiniciarCompra()
+                        } else {
+                            // Solo se avisa si de verdad queda una compra pendiente (no una ya registrada).
+                            _uiState.update { it.copy(avisoRecuperacion = AVISO_COMPRA_RECUPERADA) }
+                        }
+                    }
+                }
             }
             // Cada cambio del formulario se recuerda; un formulario vacío o una compra registrada borran el borrador.
             // Mientras se espera la lista de productores no se guarda, para no perder el paso recuperado.
             viewModelScope.launch {
                 _uiState.collect { estado ->
-                    if (borradorPendiente == null) borrador.guardar(BorradorCompra.de(estado)?.codificar())
+                    if (borradorPendiente == null) borrador.guardar(BorradorCompra.de(estado, operacionId)?.codificar())
                 }
             }
         }
@@ -351,7 +382,9 @@ class PurchaseViewModel(
     }
 
     fun cambiarBusqueda(texto: String) {
-        _uiState.value = _uiState.value.copy(busqueda = texto)
+        val limitado = limitarBusqueda(texto)
+        if (limitado == _uiState.value.busqueda) return
+        _uiState.value = _uiState.value.copy(busqueda = limitado)
     }
 
     fun elegirProductor(productor: Productor) {
@@ -416,7 +449,9 @@ class PurchaseViewModel(
     // ---------------- Hoja "Productores" ----------------
 
     fun cambiarBusquedaLista(texto: String) {
-        _uiState.value = _uiState.value.copy(busquedaLista = texto)
+        val limitado = limitarBusqueda(texto)
+        if (limitado == _uiState.value.busquedaLista) return
+        _uiState.value = _uiState.value.copy(busquedaLista = limitado)
     }
 
     // Al cerrar la hoja se limpia todo, para que la proxima vez abra desde cero
@@ -594,7 +629,7 @@ class PurchaseViewModel(
         _uiState.value = estado.copy(guardando = true, errorAlGuardar = null)
         viewModelScope.launch {
             try {
-                repositorio.registrarCompra(productorId, estado.fecha, estado.sublotes)
+                repositorio.registrarCompra(productorId, estado.fecha, estado.sublotes, operacionId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -632,17 +667,23 @@ class PurchaseViewModel(
     // La bodega cambio (se configuro la capacidad o cambiaron los kilos). Una compra ya registrada conserva su aviso.
     fun actualizarBodega(capacidadKg: Double, kgOcupados: Double) {
         if (_uiState.value.compraRegistrada) return
-        _uiState.value = _uiState.value.copy(capacidadKg = capacidadKg, kgOcupados = kgOcupados)
+        _uiState.value = _uiState.value.copy(capacidadKg = capacidadKg, kgOcupados = kgOcupados, bodegaCargada = true)
     }
+
+    /** El aviso de compra recuperada ya se mostró. */
+    fun ocultarAvisoRecuperacion() = _uiState.update { it.copy(avisoRecuperacion = null) }
 
     // Empieza una compra desde cero, conservando los productores registrados
     fun reiniciarCompra() {
+        // Una compra nueva es otra operación.
+        operacionId = java.util.UUID.randomUUID().toString()
         // Un estado nuevo vuelve todo a sus valores iniciales, menos la lista de productores.
         val actual = _uiState.value
         _uiState.value = PurchaseUiState(
             productores = actual.productores,
             capacidadKg = actual.capacidadKg,
-            kgOcupados = actual.kgOcupados
+            kgOcupados = actual.kgOcupados,
+            bodegaCargada = actual.bodegaCargada
         )
     }
 

@@ -52,9 +52,14 @@ class ProductorDaoFalso : ProductorDao {
     override suspend fun actualizar(productor: ProductorEntity) {
         filas = filas.map { if (it.id == productor.id) productor else it }
     }
+    override suspend fun eliminar(id: Long): Int {
+        val antes = filas.size; filas = filas.filter { it.id != id }; return antes - filas.size
+    }
 }
 
 class CompraDaoFalso : CompraDao {
+    override suspend fun contarDelProductor(productorId: Long) = filas.count { it.productorId == productorId }
+    override suspend fun idPorOperacion(operacionId: String) = filas.firstOrNull { it.operacionId == operacionId }?.id
     private val flujo = MutableStateFlow(listOf<CompraEntity>())
     var filas: List<CompraEntity>
         get() = flujo.value
@@ -168,9 +173,14 @@ class ClienteDaoFalso : ClienteDao {
     override suspend fun actualizar(cliente: ClienteEntity) {
         filas = filas.map { if (it.id == cliente.id) cliente else it }
     }
+    override suspend fun eliminar(id: Long): Int {
+        val antes = filas.size; filas = filas.filter { it.id != id }; return antes - filas.size
+    }
 }
 
 class VentaDaoFalso : VentaDao {
+    override suspend fun contarDelCliente(clienteId: Long) = filas.count { it.clienteId == clienteId }
+    override suspend fun idPorOperacion(operacionId: String) = filas.firstOrNull { it.operacionId == operacionId }?.id
     var filas = listOf<VentaEntity>()
     var detalles = listOf<VentaSubloteEntity>()
     private var siguienteId = 1L
@@ -191,7 +201,7 @@ class VentaDaoFalso : VentaDao {
         detalles = detalles + item
     }
     override suspend fun listar() = filas.sortedBy { it.id }
-    override suspend fun listarDetalle() = detalles.sortedWith(compareBy({ it.ventaId }, { it.subloteId }))
+    override suspend fun listarDetalles() = detalles.sortedBy { it.ventaId }
 }
 
 // Imita SecadoDao: ids que asigna la base, la llave primaria (secado_id, sublote_id), la llave foránea del sublote

@@ -83,7 +83,7 @@ fun RegistrarGastoScreen(estado: GastosUiState, onEditar: ((GastoFormulario) -> 
             AppTextField("Concepto del gasto", form.concepto,
                 { texto -> onEditar { it.copy(concepto = GastosValidation.limitarConcepto(texto)) } },
                 modifier = Modifier.testTag("gastos_concepto"),
-                placeholder = if (secado != null) "Ej. Gas para el secado" else "Ej: Pago de jornaleros - Cosecha oct",
+                placeholder = if (secado != null) "Ej. Gas para el secado" else "Ej.: Pago de jornaleros",
                 error = estado.errores.concepto, enabled = habilitado, compact = true,
                 helper = "${form.concepto.length}/${GastosValidation.CONCEPTO_MAX_CARACTERES}")
             GastoDescripcion(form.descripcion, estado.errores.descripcion, habilitado,
@@ -105,7 +105,7 @@ fun RegistrarGastoScreen(estado: GastosUiState, onEditar: ((GastoFormulario) -> 
                     label = "Fecha", fecha = form.fecha,
                     onFechaChange = { fecha -> onEditar { it.copy(fecha = fecha) } },
                     formato = ::fechaGasto, enabled = habilitado, error = estado.errores.fecha,
-                    modifier = campoModifier,
+                    modifier = campoModifier, fechaMaxima = hoyEnColombia(),
                     trailingIcon = {
                         Icon(painterResource(R.drawable.gasto_calendar), null, tint = TextMuted, modifier = Modifier.size(20.dp))
                     }

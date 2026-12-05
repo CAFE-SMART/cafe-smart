@@ -2,4 +2,10 @@
 <resources>
 
     <style name="Theme.Cafesmart" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- Solo mientras abre la app: la ventana ya es del azul oscuro del Splash (#03143B) y no se ve blanca.
+         MainActivity vuelve a Theme.Cafesmart antes de dibujar, así las demás pantallas no cambian. -->
+    <style name="Theme.Cafesmart.Arranque" parent="Theme.Cafesmart">
+        <item name="android:windowBackground">@color/fondo_arranque</item>
+    </style>
 </resources>

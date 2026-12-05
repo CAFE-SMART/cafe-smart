@@ -7,7 +7,7 @@ package com.cafesmart.app.navigation
 object Routes {
 
     // ── Cuenta (autenticación) ──────────────────────────────
-    const val SPLASH = "splash"                    // Cuenta · Pantalla de carga
+    const val SPLASH = "splash"
     const val LOGIN = "login"                      // Cuenta · Iniciar sesión
     const val REGISTER_STEP1 = "register_step1"    // Cuenta · Crear cuenta · Paso 1
     const val REGISTER_STEP2 = "register_step2"    // Cuenta · Crear cuenta · Paso 2
@@ -19,6 +19,10 @@ object Routes {
 
     const val FINANCE_SUMMARY = "finance_summary"  // Finanzas · Acceso con clave y Resumen financiero
     const val FINANCE_HISTORY = "finance_history"  // Finanzas · Historial financiero (se abre desde el Resumen)
+
+    // ── Historiales (se abren con el reloj del paso 1 de Compras y de Ventas) ──
+    const val PURCHASE_HISTORY = "purchase_history"
+    const val SALES_HISTORY = "sales_history"
 
     // ── Compras ─────────────────────────────────────────────
     const val PURCHASE_STEP1 = "purchase_step1"    // Paso 1 · Productor

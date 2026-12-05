@@ -8,7 +8,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -262,19 +264,21 @@ private fun OpcionBarra(
         Spacer(Modifier.height(2.dp))
 
         // Nombre de la sección.
-        Text(
+        // Con la letra del teléfono muy grande (2,0) "Compras" no cabía en su quinto de barra y se cortaba.
+        // autoSize baja el tamaño solo lo necesario para caber (de 9 sp a 6 sp como mínimo, y esos sp siguen
+        // creciendo con la letra del teléfono); con la letra normal se ve igual que antes.
+        BasicText(
             text = nombre,
-            fontSize = 9.sp,
             maxLines = 1,
+            softWrap = false,
+            autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = 9.sp, stepSize = 0.5.sp),
 
             // Cambia los estilos según el estado.
-            color = if (seleccionada) Azul else Gris,
-
-            fontWeight = if (seleccionada) {
-                FontWeight.Bold
-            } else {
-                FontWeight.Normal
-            }
+            style = TextStyle(
+                color = if (seleccionada) Azul else Gris,
+                fontWeight = if (seleccionada) FontWeight.Bold else FontWeight.Normal,
+            ),
+            modifier = Modifier.padding(horizontal = 2.dp)
         )
     }
 }

@@ -1,0 +1,137 @@
+package com.cafesmart.app.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.cafesmart.app.data.model.Calidad
+import com.cafesmart.app.ui.theme.AppShapes
+import com.cafesmart.app.ui.theme.AppTypography
+import com.cafesmart.app.ui.theme.BorderDefault
+import com.cafesmart.app.ui.theme.BorderField
+import com.cafesmart.app.ui.theme.ErrorBg
+import com.cafesmart.app.ui.theme.ErrorDot
+import com.cafesmart.app.ui.theme.ErrorText
+import com.cafesmart.app.ui.theme.OnPrimary
+import com.cafesmart.app.ui.theme.Primary
+import com.cafesmart.app.ui.theme.Spacing
+import com.cafesmart.app.ui.theme.SuccessBg
+import com.cafesmart.app.ui.theme.SuccessDot
+import com.cafesmart.app.ui.theme.SuccessText
+import com.cafesmart.app.ui.theme.SurfaceCard
+import com.cafesmart.app.ui.theme.WarningBg
+import com.cafesmart.app.ui.theme.WarningDot
+import com.cafesmart.app.ui.theme.WarningText
+
+// Piezas que Ventas, Secado, Compras e Inventario repetían con el mismo diseño. Solo apariencia: lo que muestran
+// (textos, si está marcada, la fecha) llega listo del ViewModel de cada módulo.
+
+/**
+ * Pastilla de una calidad con su punto de color: buena (verde), regular (ámbar) y mala (rojo).
+ * [rellenoHorizontal] es 12 dp en Ventas y Secado y 10 dp en Inventario (su Figma).
+ */
+@Composable
+fun EtiquetaCalidad(calidad: Calidad, texto: String, rellenoHorizontal: Dp = Spacing.s12) {
+    val (fondo, punto, letra) = when (calidad) {
+        Calidad.BUENA -> Triple(SuccessBg, SuccessDot, SuccessText)
+        Calidad.REGULAR -> Triple(WarningBg, WarningDot, WarningText)
+        Calidad.MALA -> Triple(ErrorBg, ErrorDot, ErrorText)
+    }
+    Row(
+        modifier = Modifier
+            .background(fondo, CircleShape)
+            .padding(horizontal = rellenoHorizontal, vertical = Spacing.s6),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s6)
+    ) {
+        Box(modifier = Modifier.size(8.dp).background(punto, CircleShape))
+        Text(text = texto, style = AppTypography.pill.copy(color = letra))
+    }
+}
+
+/** Casilla cuadrada: vacía, con ✓ (marcada) o con "-" (algunos elegidos). */
+@Composable
+fun Casilla(marcada: Boolean, aMedias: Boolean = false) {
+    if (marcada || aMedias) {
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .background(Primary, AppShapes.small),
+            contentAlignment = Alignment.Center
+        ) {
+            if (marcada) {
+                Icon(imageVector = AppIcons.Check, contentDescription = null, tint = OnPrimary, modifier = Modifier.size(16.dp))
+            } else {
+                // La raya del "-"
+                Box(modifier = Modifier.size(width = 12.dp, height = 2.dp).background(OnPrimary, CircleShape))
+            }
+        }
+    } else {
+        Box(modifier = Modifier.size(24.dp).border(1.5.dp, BorderField, AppShapes.small))
+    }
+}
+
+/** Tarjeta "Seleccionar todo" con "2 de 4 seleccionados" y su casilla (Ventas paso 2 y Secado paso 1). */
+@Composable
+fun TarjetaSeleccionarTodo(texto: String, marcada: Boolean, aMedias: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = AppShapes.medium,
+        color = SurfaceCard,
+        border = BorderStroke(1.dp, BorderDefault),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(Spacing.s16),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = "Seleccionar todo", style = AppTypography.titleCard)
+                Text(text = texto, style = AppTypography.bodyMd)
+            }
+            Casilla(marcada = marcada, aMedias = aMedias)
+        }
+    }
+}
+
+/**
+ * Tarjeta de una fecha con el icono de calendario, la etiqueta ("Fecha de compra", "Fecha de inicio"…), la fecha ya
+ * escrita y "Cambiar", que abre CalendarioCafeSmart (Compras paso 2 y Secado pasos 2 y 5).
+ */
+@Composable
+fun TarjetaFecha(etiqueta: String, fecha: String, onCambiar: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(SurfaceCard, AppShapes.medium)
+            .border(1.dp, BorderDefault, AppShapes.medium)
+            .padding(start = Spacing.s16, top = Spacing.s8, end = Spacing.s4, bottom = Spacing.s8),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s12)
+    ) {
+        Icon(imageVector = AppIcons.Calendar, contentDescription = null, tint = Primary, modifier = Modifier.size(22.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = etiqueta, style = AppTypography.caption)
+            Text(text = fecha, style = AppTypography.valueStrong)
+        }
+        TextButton(onClick = onCambiar) {
+            Text(text = "Cambiar", style = AppTypography.buttonLink)
+        }
+    }
+}

@@ -10,14 +10,13 @@ import com.cafesmart.app.ui.components.AvisoUi
 import com.cafesmart.app.ui.components.TipoAviso
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
 // Pantalla "Ajustes · Capacidad de bodega": cuántos kilos caben y cuánto pesa un bulto (entidad Negocio en Room).
 
-const val AVISO_CAPACIDAD_ERROR = "No se pudo guardar. Inténtalo de nuevo."
+const val AVISO_CAPACIDAD_ERROR = "No se pudo actualizar la capacidad de bodega. Inténtalo nuevamente."
 const val AVISO_CAPACIDAD_SIN_NEGOCIO = "Primero completa la información de tu empresa en Ajustes."
 
 /**
@@ -34,6 +33,8 @@ data class CapacidadUiState(
     val guardado: Boolean = false,
     val sinSesion: Boolean = false,
     val aviso: AvisoUi? = null,
+    // true: falta el Negocio; la vista abre "Información de empresa" una vez.
+    val irAEmpresa: Boolean = false,
 ) {
     /** Capacidad escrita (kg) si es un número válido y mayor a 0; con ella se calcula "Disponible". */
     val capacidadKg: Double? get() = kgDesdeTexto(form.capacidad)?.takeIf { it > 0 }
@@ -57,21 +58,32 @@ class CapacidadBodegaViewModel(
     init {
         uid?.let { id ->
             viewModelScope.launch {
-                actual = negocios.observar(id).firstOrNull()
-                val kg = ocupacion.kgOcupados()
-                val negocio = actual
-                _uiState.update {
-                    it.copy(
-                        kgOcupados = kg,
-                        // Capacidad 0 = sin configurar: el campo queda vacío para que la persona la escriba.
-                        form = CapacidadFormulario(
-                            capacidad = negocio?.capacidadBodegaKg?.takeIf { c -> c > 0 }?.let(::textoDeKg) ?: "",
-                            pesoBulto = textoDeKg(negocio?.pesoBultoKg ?: com.cafesmart.app.viewmodel.inventory.KG_POR_BULTO),
-                        ),
-                        cargando = false,
-                    )
+                // Se sigue observando el Negocio: si la persona lo completa en "Información de empresa" y vuelve,
+                // esta pantalla ya lo ve (antes se leía una sola vez y seguía pidiendo completarlo).
+                // El formulario se llena solo con la primera lectura para no borrar lo que se esté escribiendo.
+                var primera = true
+                negocios.observar(id).collect { negocio ->
+                    actual = negocio
+                    if (!primera) return@collect
+                    primera = false
+                    llenarFormulario(negocio)
                 }
             }
+        }
+    }
+
+    private suspend fun llenarFormulario(negocio: NegocioEntity?) {
+        val kg = ocupacion.kgOcupados()
+        _uiState.update {
+            it.copy(
+                kgOcupados = kg,
+                // Capacidad 0 = sin configurar: el campo queda vacío para que la persona la escriba.
+                form = CapacidadFormulario(
+                    capacidad = negocio?.capacidadBodegaKg?.takeIf { c -> c > 0 }?.let(::textoDeKg) ?: "",
+                    pesoBulto = textoDeKg(negocio?.pesoBultoKg ?: com.cafesmart.app.viewmodel.inventory.KG_POR_BULTO),
+                ),
+                cargando = false,
+            )
         }
     }
 
@@ -95,7 +107,9 @@ class CapacidadBodegaViewModel(
         }
         val negocio = actual
         if (negocio == null) {
-            _uiState.update { it.copy(aviso = AvisoUi(AVISO_CAPACIDAD_SIN_NEGOCIO, TipoAviso.ERROR)) }
+            // La cuenta no tiene Negocio en este teléfono (Room es local: cuenta creada en otra instalación).
+            // Se lleva a "Información de empresa"; al volver, lo escrito sigue aquí y ya se puede guardar.
+            _uiState.update { it.copy(aviso = AvisoUi(AVISO_CAPACIDAD_SIN_NEGOCIO, TipoAviso.ERROR), irAEmpresa = true) }
             return
         }
         _uiState.update { it.copy(errores = emptyMap(), guardando = true) }
@@ -112,4 +126,7 @@ class CapacidadBodegaViewModel(
     }
 
     fun ocultarAviso() = _uiState.update { it.copy(aviso = null) }
+
+    /** La vista ya abrió "Información de empresa". */
+    fun empresaAbierta() = _uiState.update { it.copy(irAEmpresa = false) }
 }
