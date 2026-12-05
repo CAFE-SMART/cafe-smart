@@ -121,6 +121,15 @@ class MermaAjusteFinanzasTest {
         assertEquals(80_000L, resumen(listOf(detalle(1, 90.0, 100.0))).utilidad)
     }
 
+    @Test fun e11b_casiTodoSePierde_elCostoNoDesapareceNiDaGanancia() {
+        // El peso nuevo debe ser > 0 (regla del equipo): no hay "pérdida total". 100 kg bajan a 0,5 kg y se venden:
+        // los 0,5 kg llevan los 100 kg de compra. 0,5 × 12.000 = 6.000 − 1.000.000 = −994.000.
+        val r = resumen(listOf(detalle(1, 0.5, 100.0)))
+        assertEquals(6_000L, r.ingresos)
+        assertEquals(1_000_000L, r.costoCafe)
+        assertEquals(-994_000L, r.utilidad)
+    }
+
     @Test fun e17_decimalesYRedondeo() {
         // 40,7 kg a $ 9.999 bajan a 37,3 kg; se venden 20 y 17,3 kg a $ 12.000. Costo total 40,7 × 9.999 = 406.959,3
         // → 406.959 pesos. Ingreso 37,3 × 12.000 = 447.600. Utilidad 447.600 − 406.959 = 40.641.
