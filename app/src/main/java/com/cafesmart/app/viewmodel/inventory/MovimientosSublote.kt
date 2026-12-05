@@ -44,6 +44,7 @@ data class ResumenMovimientosUi(
     val salio: String,     // "45 kg"
     val queda: String,     // "75 kg"
     val cuadra: Boolean,   // RF-G-26: lo que salió = peso inicial − disponible
+    val notaEntrada: String, // "al comprarlo", o "al secarlo" en el café que salió de un secado
 )
 
 data class GrupoMovimientosUi(val etiqueta: String, val filas: List<FilaMovimientoUi>)
@@ -114,6 +115,7 @@ fun armarUiMovimientos(t: TrazabilidadSublote, hoy: Fecha = fechaDeHoy()): Movim
             salio = formatoKg(resumen.salioKg),
             queda = formatoKg(resumen.quedaKg),
             cuadra = resumen.cuadra,
+            notaEntrada = if (s.secadoId != null) "al secarlo" else "al comprarlo",
         ),
         grupos = agruparPorDia(t.movimientos).map { g ->
             GrupoMovimientosUi(etiquetaDia(g.fecha, hoy), g.movimientos.map(::filaMovimiento))

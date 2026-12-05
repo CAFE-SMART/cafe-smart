@@ -139,7 +139,7 @@ private fun Resumen(r: ResumenMovimientosUi) {
     Surface(shape = AppShapes.large, color = SurfaceSelected, border = BorderStroke(1.dp, BorderSelectedSoft)) {
         Column(Modifier.fillMaxWidth().padding(Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-                MetricaCentrada("Entró", r.entro, "al comprarlo", Modifier.weight(1f))
+                MetricaCentrada("Entró", r.entro, r.notaEntrada, Modifier.weight(1f))
                 DivisorVertical()
                 MetricaCentrada("Salió", r.salio, "venta, secado y merma", Modifier.weight(1f))
                 DivisorVertical()

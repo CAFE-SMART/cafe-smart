@@ -55,6 +55,15 @@ class MovimientosSubloteUiTest {
         assertTrue(ui.resumen!!.cuadra)
     }
 
+    @Test fun laNotaDeEntradaDependeDeSiElCafeSeComproOSalioDeUnSecado() {
+        val comprado = trazabilidad()
+        assertEquals("al comprarlo", armarUiMovimientos(comprado, hoy).resumen!!.notaEntrada)
+        val seco = comprado.copy(
+            sublote = comprado.sublote.copy(sublote = comprado.sublote.sublote.copy(compraId = null, secadoId = 7)),
+        )
+        assertEquals("al secarlo", armarUiMovimientos(seco, hoy).resumen!!.notaEntrada)
+    }
+
     @Test fun losGruposTienenHoyAyerYLaFecha() {
         val ui = armarUiMovimientos(trazabilidad(listOf(venta), listOf(merma)), hoy)
         assertEquals(
