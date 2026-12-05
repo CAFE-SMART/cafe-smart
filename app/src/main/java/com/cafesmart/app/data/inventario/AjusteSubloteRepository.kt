@@ -60,7 +60,6 @@ interface AjusteSubloteRepository {
                 ajusteDao = base.ajusteSubloteDao(),
                 subloteDao = base.subloteDao(),
                 transaccion = TransaccionRoom(base),
-                kgCostoPendiente = base.costoSubloteDao()::pendiente,
             )
         }
     }
@@ -71,8 +70,6 @@ class RoomAjusteSubloteRepository(
     private val subloteDao: SubloteDao,
     private val transaccion: Transaccion,
     private val ahoraMillis: () -> Long = System::currentTimeMillis,
-    // Kg de compra pendientes del sublote (null = sin ajustes previos que bajen el peso). En pruebas sin Room: null.
-    private val kgCostoPendiente: suspend (Long) -> Double? = { null },
 ) : AjusteSubloteRepository {
 
     override suspend fun registrar(solicitud: SolicitudAjuste) {
@@ -91,10 +88,8 @@ class RoomAjusteSubloteRepository(
             val sublote = subloteDao.buscarPorId(solicitud.subloteId)
                 ?: throw SubloteInexistenteException(solicitud.subloteId)
             val pesoNuevo = Math.round(solicitud.pesoNuevoKg * 1000.0) / 1000.0
-            // Se calcula antes de bajar el peso: con la corrección de pago salen los kg de compra al costo vigente.
-            val kgQueSalen = kgDeCompraQueSalen(
-                solicitud.tipo, sublote.pesoDisponibleKg, pesoNuevo, kgCostoPendiente(solicitud.subloteId),
-            )
+            // Con la corrección de pago salen los kg corregidos, que nunca se pagaron (ver CostoMerma.kt).
+            val kgQueSalen = kgDeCompraQueSalen(solicitud.tipo, sublote.pesoDisponibleKg, pesoNuevo)
             // El UPDATE es condicional: si el peso supera el disponible (o es <= 0) no cambia ninguna fila.
             if (subloteDao.ajustarPeso(solicitud.subloteId, solicitud.pesoNuevoKg) == 0) {
                 throw PesoAjusteInvalidoException(sublote.pesoDisponibleKg)

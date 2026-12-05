@@ -45,13 +45,13 @@ class MermaAjusteRoomTest {
     @Before fun abrir() { db = Room.inMemoryDatabaseBuilder(contexto, AppDatabase::class.java).build() }
     @After fun cerrar() { db.close() }
 
-    private fun ajustes(base: AppDatabase = db) = RoomAjusteSubloteRepository(
-        base.ajusteSubloteDao(), base.subloteDao(), TransaccionRoom(base), kgCostoPendiente = base.costoSubloteDao()::pendiente,
-    )
+    private fun ajustes(base: AppDatabase = db) =
+        RoomAjusteSubloteRepository(base.ajusteSubloteDao(), base.subloteDao(), TransaccionRoom(base))
     private fun ventas(base: AppDatabase = db) =
         RoomVentaRepository(base.clienteDao(), base.ventaDao(), base.subloteDao(), TransaccionRoom(base), costoHistoricoRoom(base))
     private fun secados() = RoomSecadoRepository(
-        db.secadoDao(), db.subloteDao(), db.loteDao(), TransaccionRoom(db), kgCostoPendiente = db.costoSubloteDao()::pendiente,
+        db.secadoDao(), db.subloteDao(), db.loteDao(), TransaccionRoom(db),
+        kgCostoPendiente = db.costoSubloteDao()::pendiente, kgGastoPendiente = db.costoSubloteDao()::pendienteDeGasto,
     )
     private fun inventario(base: AppDatabase = db) =
         RoomInventoryRepository(base.loteDao(), base.subloteDao(), base.costoSubloteDao().observarPendientes())
@@ -208,6 +208,61 @@ class MermaAjusteRoomTest {
         assertEquals(180_000L + 80_000L, resumen().utilidad)   // lo pagado no cambió: como la merma
         val tipos = ajustes().observarAjustes(sinPago).first().map { it.tipo }
         assertEquals(listOf(TipoAjuste.CORRECCION), tipos)
+    }
+
+    @Test fun e19_correccionConPagoDespuesDeMerma_cuadraConLoPagado() = runBlocking<Unit> {
+        val id = comprar()
+        ajustar(id, 90.0)                                   // merma: lo pagado no cambia
+        ajustar(id, 80.0, TipoAjuste.CORRECCION_CON_PAGO)   // 10 kg anotados de más: se pagaron $ 900.000
+        assertEquals(900_000L, inventario().observarSublote(id).first()!!.sublote.valorEnBodega)
+        vender(id, 80.0)
+        assertEquals(900_000L, resumen().costoCafe)
+    }
+
+    @Test fun e20_correccionConPago_losGastosYaPagadosSiguenCompletos() = runBlocking<Unit> {
+        val id = comprar()
+        gastoDelSublote(id, 50_000)
+        ajustar(id, 90.0, TipoAjuste.CORRECCION_CON_PAGO)
+        vender(id, 90.0)
+        assertEquals(50_000L, db.ventaDao().listarDetalles().single().gastosRegistrados)
+        assertEquals(130_000L, resumen().utilidad)   // 1.080.000 − 900.000 − 50.000
+    }
+
+    @Test fun e21_gastoPosteriorALaVentaTrasCorreccionConPago_seAjustaCompleto() = runBlocking<Unit> {
+        val id = comprar()
+        ajustar(id, 90.0, TipoAjuste.CORRECCION_CON_PAGO)
+        vender(id, 90.0)
+        gastoDelSublote(id, 50_000)
+        val r = resumen()
+        assertEquals(50_000L, r.ajustesGastos)
+        assertEquals(130_000L, r.utilidad)
+    }
+
+    @Test fun e22_correccionConPagoEntreDosVentas_noCambiaLaPrimeraYNoPierdeGastos() = runBlocking<Unit> {
+        val id = comprar()
+        gastoDelSublote(id, 50_000)
+        vender(id, 50.0)
+        ajustar(id, 40.0, TipoAjuste.CORRECCION_CON_PAGO)
+        gastoDelSublote(id, 10_000)                          // llega entre las dos ventas
+        vender(id, 40.0)
+        val ventas = db.ventaDao().listarDetalles().sortedBy { it.ventaId }
+        assertEquals(listOf(25_000L, 30_000L), ventas.map { it.gastosRegistrados })   // la primera queda como se hizo
+        val r = resumen()
+        assertEquals(900_000L, r.costoCafe)
+        assertEquals(120_000L, r.utilidad)   // 1.080.000 − 900.000 − 60.000
+    }
+
+    @Test fun e23_secadoTrasCorreccionConPago_llevaElCostoPagadoYTodoElGasto() = runBlocking<Unit> {
+        val id = comprar()
+        gastoDelSublote(id, 50_000)
+        ajustar(id, 90.0, TipoAjuste.CORRECCION_CON_PAGO)
+        val secado = secados().iniciarSecado(dia1, listOf(EnvioASecar(id, 90.0)))
+        val fin = secados().finalizarSecado(secado.id, dia3, mapOf(Calidad.BUENA to 72.0), null)
+        assertEquals(12_500L, fin.resultantes.single().costoKg)   // 900.000 / 72 kg secos
+        vender(fin.resultantes.single().id, 72.0, 15_000)
+        val r = resumen()
+        assertEquals(900_000L, r.costoCafe)
+        assertEquals(130_000L, r.utilidad)   // 1.080.000 − 900.000 − 50.000
     }
 
     @Test fun e17_decimales() = runBlocking<Unit> {
