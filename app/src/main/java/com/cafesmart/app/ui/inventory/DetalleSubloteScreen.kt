@@ -93,9 +93,8 @@ import com.cafesmart.app.viewmodel.inventory.DetalleSubloteViewModel
 import com.cafesmart.app.viewmodel.inventory.subtituloDatoCalidad
 
 // Inventario · Detalle del sublote (solo lectura), siguiendo el Figma "Inventario · Detalle del sublote".
-// Los datos salen de Room y se actualizan solos (por eso no hay botón de actualizar). Quedan fuera, por ser de
-// otras tarjetas o no tener tarjeta asignada: Análisis financiero, Movimientos del sublote, Ajustar peso y el
-// botón "Agregar" de Datos de calidad (humedad y peso: tarjeta #87). Así no hay botones que no hagan nada.
+// Los datos salen de Room y se actualizan solos (por eso no hay botón de actualizar). "Ajustar peso" abre "Ajustar
+// sublote". Análisis financiero, Movimientos del sublote y "Agregar" de Datos de calidad todavía avisan "Próximamente".
 
 /** Conecta la pantalla con su ViewModel; [batchId] es el argumento de la ruta INVENTORY_DETAIL. */
 @Composable
@@ -105,6 +104,7 @@ fun DetalleSubloteRoute(
     onBack: () -> Unit,
     onVerGastos: () -> Unit,
     onVender: (() -> Unit)?,
+    onAjustar: () -> Unit = {},
     negocios: NegocioRepository? = null,
     uid: String? = null,
 ) {
@@ -112,7 +112,7 @@ fun DetalleSubloteRoute(
         DetalleSubloteViewModel(inventario, batchId, negocios, uid)
     }
     val estado by modelo.uiState.collectAsState()
-    DetalleSubloteScreen(estado, onBack, onVerGastos, onVender)
+    DetalleSubloteScreen(estado, onBack, onVerGastos, onVender, onAjustar)
 }
 
 @Composable
@@ -121,6 +121,7 @@ fun DetalleSubloteScreen(
     onBack: () -> Unit,
     onVerGastos: () -> Unit,
     onVender: (() -> Unit)?,
+    onAjustar: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize().background(SurfaceScreen).safeDrawingPadding()) {
@@ -136,7 +137,7 @@ fun DetalleSubloteScreen(
                     modifier = Modifier.testTag("detalle_sublote_no_encontrado"),
                 )
             }
-            else -> Contenido(estado.detalle, onVerGastos, onVender, Modifier.weight(1f))
+            else -> Contenido(estado.detalle, onVerGastos, onVender, onAjustar, Modifier.weight(1f))
         }
     }
 }
@@ -149,7 +150,6 @@ internal enum class FuncionPendiente(val mensaje: String) {
     ANALISIS("El análisis financiero del sublote estará disponible próximamente."),
     MOVIMIENTOS("Los movimientos del sublote estarán disponibles próximamente."),
     VENDER("La venta desde el detalle del sublote estará disponible próximamente."),
-    AJUSTAR_PESO("El ajuste de peso del sublote estará disponible próximamente."),
     HUMEDAD("Agregar la humedad del sublote estará disponible próximamente."),
     FACTOR("Agregar el factor de rendimiento estará disponible próximamente."),
 }
@@ -159,6 +159,7 @@ private fun Contenido(
     d: DetalleSublote,
     onVerGastos: () -> Unit,
     onVender: (() -> Unit)?,
+    onAjustar: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Un solo aviso para todas las funciones pendientes (se conserva al girar el teléfono).
@@ -185,7 +186,7 @@ private fun Contenido(
             InformacionBasica(d)
             DatosDeCalidad(d, onAgregar = { pendiente = it })
         }
-        // Pie del Figma: "Vender sublote" arriba; "Ajustar peso" y "Ver gastos" debajo.
+        // Pie del Figma: "Vender sublote" arriba; "Ajustar peso" (abre "Ajustar sublote") y "Ver gastos" debajo.
         Surface(color = SurfaceCard) {
             Column(Modifier.fillMaxWidth()) {
                 HorizontalDivider(color = BorderDefault)
@@ -202,9 +203,7 @@ private fun Contenido(
                     )
                 }
                 val secundarias = listOf(
-                    AccionSecundaria("Ajustar peso", IconoDetPeso, "detalle_sublote_ajustar_peso") {
-                        pendiente = FuncionPendiente.AJUSTAR_PESO
-                    },
+                    AccionSecundaria("Ajustar peso", IconoDetPeso, "detalle_sublote_ajustar_peso", onAjustar),
                     AccionSecundaria("Ver gastos", IconoDetRecibo, "detalle_sublote_ver_gastos", onVerGastos),
                 )
                 BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Spacing.s20, vertical = Spacing.s12)) {
@@ -330,7 +329,7 @@ private fun Resumen(d: DetalleSublote) {
             Metricas(
                 listOf(
                     Triple("Peso", d.pesoActual, d.pesoActualBultos),
-                    Triple("Precio por kg", d.precioPorKg, null),
+                    Triple("Precio por kg", d.precioPorKg, d.costoConMerma),
                     Triple("Valor total", d.valorEnBodega, "en bodega"),
                 ),
             )

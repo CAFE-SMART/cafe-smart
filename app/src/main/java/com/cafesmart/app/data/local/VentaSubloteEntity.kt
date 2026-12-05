@@ -19,6 +19,9 @@ import androidx.room.Index
  *   - gastosRegistrados: pesos de los gastos asociados que le tocaron a estos kg al vender.
  *   - ultimoGastoId: el último gasto que ya existía; los de id mayor llegaron después (ajustes).
  *   null en las ventas guardadas antes de la versión 6: no se inventan; se calculan como antes.
+ *   - kgCosto (versión 9): kg de compra que representan estos kg al vender (incluye la merma de ajustes repartida,
+ *     ver data/model/CostoMerma.kt). El costo de la venta es costoKgRegistrado × kgCosto. null = pesoKg.
+ *   - kgGasto (versión 10): kg sobre el peso inicial con los que se reparten los gastos. null = kgCosto.
  */
 @Entity(
     tableName = "venta_sublote",
@@ -50,4 +53,6 @@ data class VentaSubloteEntity(
     @ColumnInfo(name = "costo_kg_registrado") val costoKgRegistrado: Long? = null,
     @ColumnInfo(name = "gastos_registrados") val gastosRegistrados: Long? = null,
     @ColumnInfo(name = "ultimo_gasto_id") val ultimoGastoId: Long? = null,
+    @ColumnInfo(name = "kg_costo") val kgCosto: Double? = null,
+    @ColumnInfo(name = "kg_gasto") val kgGasto: Double? = null,
 )

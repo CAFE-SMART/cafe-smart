@@ -142,6 +142,25 @@ class SubloteDaoFalso : SubloteDao {
         return 1
     }
 
+    // Imita el UPDATE real de SubloteDao.ajustarPeso: 0 si no existe, si el peso nuevo no es mayor a 0 o si supera el
+    // disponible (0.0005 de tolerancia); si no, deja el peso nuevo redondeado a 3 decimales (sin subir el disponible).
+    override suspend fun ajustarPeso(id: Long, nuevoKg: Double): Int {
+        val sublote = filas.firstOrNull { it.id == id } ?: return 0
+        if (nuevoKg <= 0.0 || nuevoKg > sublote.pesoDisponibleKg + 0.0005) return 0
+        val nuevo = minOf(sublote.pesoDisponibleKg, Math.round(nuevoKg * 1000.0) / 1000.0)
+        filas = filas.map { if (it.id == id) it.copy(pesoDisponibleKg = nuevo) else it }
+        return 1
+    }
+
+    // Imita el UPDATE real de SubloteDao.actualizarCalidad: un valor null conserva el que había.
+    override suspend fun actualizarCalidad(id: Long, humedad: Double?, factor: Int?): Int {
+        if (filas.none { it.id == id }) return 0
+        filas = filas.map {
+            if (it.id == id) it.copy(humedadPorcentaje = humedad ?: it.humedadPorcentaje, factorRendimiento = factor ?: it.factorRendimiento) else it
+        }
+        return 1
+    }
+
     override suspend fun insertar(sublote: SubloteEntity): Long {
         inserciones++
         if (inserciones == fallarEnInsercion) throw IllegalStateException("fallo simulado al guardar el sublote $inserciones")

@@ -6,7 +6,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 // Base de datos local de la app. Tiene Negocio, Productor, Compra, Lote, Sublote, Gasto, GastoSublote,
-// Cliente, Venta, VentaSublote, Secado y SecadoSublote.
+// Cliente, Venta, VentaSublote, Secado, SecadoSublote y AjusteSublote.
 // Las demás entidades se agregan aquí mismo, en la lista entities, con su DAO abstracto.
 // Al agregar entidades o cambiar columnas hay que subir version y escribir su migración en Migraciones.kt
 // (nunca se borra la base para subir de versión).
@@ -25,8 +25,9 @@ import androidx.room.RoomDatabase
         ClienteEntity::class,
         VentaEntity::class,
         VentaSubloteEntity::class,
+        AjusteSubloteEntity::class,
     ],
-    version = 7,
+    version = 10,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -40,6 +41,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun secadoDao(): SecadoDao
     abstract fun clienteDao(): ClienteDao
     abstract fun ventaDao(): VentaDao
+    abstract fun ajusteSubloteDao(): AjusteSubloteDao
+    abstract fun costoSubloteDao(): CostoSubloteDao
 
     companion object {
         // Una instancia por archivo (abrir la base es costoso). Cada cuenta tiene su archivo: ver CuentaLocal.

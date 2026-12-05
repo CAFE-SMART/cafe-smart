@@ -32,14 +32,21 @@ data class Secado(
 
 // Tabla intermedia Secado <-> Sublote: cuántos kg de cada sublote verde se enviaron a secar.
 // Llave primaria: (secadoId, subloteId).
+// kgCosto: kg de compra que representan los kg enviados (merma de ajustes repartida, ver CostoMerma.kt); null = los
+// mismos kg enviados. kgGasto: lo mismo para los gastos; null = kgCosto.
 data class SecadoSublote(
     val secadoId: Long,
     val subloteId: Long,
-    val pesoEnviadoKg: Double
+    val pesoEnviadoKg: Double,
+    val kgCosto: Double? = null,
+    val kgGasto: Double? = null
 ) {
     init {
         require(pesoEnviadoKg > 0) { "pesoEnviadoKg debe ser mayor a 0" }
     }
+
+    // Kg de compra que se llevan su costo al café seco.
+    val kgDeCompra: Double get() = kgCosto ?: pesoEnviadoKg
 }
 
 // Un sublote enviado a secar, junto con el sublote (para conocer su costo por kg).
@@ -68,7 +75,7 @@ data class SecadoConDetalle(
     val valorMerma: Long
         get() {
             if (pesoEnviadoKg <= 0) return 0
-            val costoPromedioKg = enviados.sumOf { it.envio.pesoEnviadoKg * it.sublote.costoKg } / pesoEnviadoKg
+            val costoPromedioKg = enviados.sumOf { it.envio.kgDeCompra * it.sublote.costoKg } / pesoEnviadoKg
             return (mermaKg * costoPromedioKg).aPesos()
         }
 }
