@@ -115,7 +115,7 @@ class MermaAjusteRoomTest {
         ajustar(id, 90.0)
         val antes = inventario().observarSublote(id).first()!!
         assertEquals(1_000_000L, antes.sublote.valorEnBodega)   // 90 kg con el costo de 100 kg
-        assertEquals("Con merma $ 11.111", armarDetalle(antes).costoConMerma)
+        assertEquals("Con ajustes $ 11.111", armarDetalle(antes).costoConMerma)
         assertEquals("$ 10.000", armarDetalle(antes).precioPorKg)
         vender(id, 45.0)
         assertEquals(40_000L, resumen().utilidad)   // 540.000 − 500.000
