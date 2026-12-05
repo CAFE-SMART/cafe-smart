@@ -50,6 +50,35 @@ fun diaCercano(ahora: Long, momento: Long): String? {
     return if (mismoDia()) "Mañana" else null
 }
 
+// ── Cuenta dueña de cada recordatorio (aislamiento por cuenta, como CuentaLocal) ──
+const val CUENTA_SIN_SESION = "sin_sesion"
+
+/** La cuenta como se guarda: el uid de Firebase, o "sin_sesion". */
+fun claveCuenta(uid: String?): String = uid?.takeIf { it.isNotBlank() } ?: CUENTA_SIN_SESION
+
+/** El uid que corresponde a una cuenta guardada (null = sin sesión). */
+fun uidDeCuenta(cuenta: String): String? = cuenta.takeIf { it != CUENTA_SIN_SESION }
+
+/** "<cuenta>|<sublote>": una sola tabla de preferencias para todas las cuentas. */
+fun claveRecordatorio(cuenta: String, subloteId: Long): String = "$cuenta|$subloteId"
+
+/** (cuenta, sublote) de una clave; null si es de otro formato (por ejemplo, una versión anterior sin cuenta). */
+fun leerClave(clave: String): Pair<String, Long>? {
+    val corte = clave.lastIndexOf('|')
+    if (corte <= 0) return null
+    val id = clave.substring(corte + 1).toLongOrNull() ?: return null
+    return clave.substring(0, corte) to id
+}
+
+/** Etiqueta del aviso en la barra: separa los avisos de cada cuenta. */
+fun etiquetaAviso(cuenta: String): String = "humedad:$cuenta"
+
+/**
+ * Al sonar la alarma: el aviso solo se muestra si su cuenta es la que tiene la sesión abierta en el teléfono.
+ * Si no, se guarda para cuando esa cuenta vuelva a entrar (así no se ven datos de una cuenta en la sesión de otra).
+ */
+fun avisoEsDeLaSesion(cuenta: String, uidSesion: String?): Boolean = uidSesion != null && cuenta == claveCuenta(uidSesion)
+
 /** Dónde se guardan los pendientes (sobreviven a cerrar la app y a reiniciar el teléfono). */
 interface AlmacenRecordatorios {
     fun todos(): List<RecordatorioHumedad>

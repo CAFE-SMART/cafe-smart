@@ -3,11 +3,9 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Alarma a la hora exacta: en Android 12 con SCHEDULE_EXACT_ALARM y desde Android 13 con USE_EXACT_ALARM. -->
-    <uses-permission
-        android:name="android.permission.SCHEDULE_EXACT_ALARM"
-        android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- Alarma a la hora exacta si el teléfono la permite. Sin USE_EXACT_ALARM: Google Play lo reserva para apps de
+         alarma y calendario. Sin el permiso, el aviso llega igual, aunque Android puede retrasarlo un poco. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application

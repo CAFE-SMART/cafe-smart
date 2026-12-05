@@ -66,6 +66,7 @@ import com.cafesmart.app.ui.components.ContinueButton
 import com.cafesmart.app.ui.finance.icono
 import com.cafesmart.app.ui.theme.SuccessBg
 import com.cafesmart.app.ui.theme.SuccessText
+import com.cafesmart.app.data.local.CuentaLocal
 import kotlinx.coroutines.delay
 import java.util.Calendar
 import java.util.Date
@@ -74,8 +75,10 @@ import java.util.Date
 @Composable
 fun RecordatorioHumedadCard(subloteId: Long) {
     val context = LocalContext.current
-    val gestor = remember { gestorRecordatorios(context) }
-    val activas = remember { PreferenciaNotificacionesLocal(context).activas() }
+    // De la cuenta con sesión: sus recordatorios y su interruptor de Ajustes.
+    val uid = CuentaLocal.uidActual()
+    val gestor = remember(uid) { gestorRecordatorios(context, uid) }
+    val activas = remember(uid) { PreferenciaNotificacionesLocal(context, uid).activas() }
     var guardado by remember(subloteId) { mutableStateOf(gestor.pendiente(subloteId)?.momento) }
     // Lo que la persona va eligiendo; no se programa hasta tocar "Guardar".
     var elegido by rememberSaveable(subloteId) { mutableStateOf<Long?>(null) }

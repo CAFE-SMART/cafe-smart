@@ -63,6 +63,7 @@ import com.cafesmart.app.data.session.DestinoInicial
 import com.cafesmart.app.data.session.PreferenciaNotificacionesLocal
 import com.cafesmart.app.data.recordatorios.gestorRecordatorios
 import com.cafesmart.app.data.recordatorios.subloteDelAviso
+import com.cafesmart.app.viewmodel.recordatorios.claveCuenta
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.cafesmart.app.ui.components.rememberPedirPermisoNotificaciones
 import com.cafesmart.app.data.session.PreferenciaSesionLocal
@@ -310,6 +311,8 @@ fun AppNavHost(
             com.cafesmart.app.data.limites.AlmacenLimitesPreferencias(context, uidSesion)
         ).cargar()
         uidSesion?.let { com.cafesmart.app.data.seed.cargarDemoSiCorresponde(context, it) }
+        // Recordatorios de humedad de esta cuenta: los que vencieron con otra cuenta en el teléfono salen ahora.
+        uidSesion?.let { gestorRecordatorios(context, it).reprogramar() }
         uidSesion?.let { uid ->
             // Si falla, se intenta otra vez en el próximo inicio de sesión; los datos pendientes no se pierden.
             runCatching { asegurarNegocio(uid, NegocioRepository.de(context), negociosPendientes, System.currentTimeMillis()) }
@@ -386,14 +389,17 @@ fun AppNavHost(
 
     // Aviso de humedad tocado: abre ese sublote desde Inicio o Inventario. En otra pantalla espera, para no
     // sacar a la persona de un registro a medias ni saltarse el inicio de sesión.
+    // Solo se abre en la cuenta dueña del aviso; con otra cuenta se descarta (sería otro sublote con el mismo número).
     val subloteAvisado by subloteDelAviso.collectAsState()
     val entradaActual by navController.currentBackStackEntryAsState()
     androidx.compose.runtime.LaunchedEffect(subloteAvisado, entradaActual) {
-        val id = subloteAvisado ?: return@LaunchedEffect
+        val aviso = subloteAvisado ?: return@LaunchedEffect
         val ruta = entradaActual?.destination?.route ?: return@LaunchedEffect
         if (ruta == Routes.HOME || ruta.startsWith("inventory")) {
             subloteDelAviso.value = null
-            navController.navigate(Routes.inventoryDetail(id.toString()))
+            if (aviso.cuenta == claveCuenta(FirebaseSessionGateway.usuarioActual()?.uid)) {
+                navController.navigate(Routes.inventoryDetail(aviso.subloteId.toString()))
+            }
         }
     }
 

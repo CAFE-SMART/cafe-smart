@@ -19,53 +19,69 @@ import com.cafesmart.app.viewmodel.recordatorios.AlmacenRecordatorios
 import com.cafesmart.app.viewmodel.recordatorios.GestorRecordatorios
 import com.cafesmart.app.viewmodel.recordatorios.RecordatorioHumedad
 import com.cafesmart.app.viewmodel.recordatorios.TITULO_RECORDATORIO
+import com.cafesmart.app.viewmodel.recordatorios.claveCuenta
+import com.cafesmart.app.viewmodel.recordatorios.claveRecordatorio
+import com.cafesmart.app.viewmodel.recordatorios.etiquetaAviso
+import com.cafesmart.app.viewmodel.recordatorios.leerClave
 import kotlinx.coroutines.flow.MutableStateFlow
 
 private const val CANAL = "recordatorio_humedad"
-private const val ETIQUETA = "humedad"
 private const val EXTRA_SUBLOTE = "sublote_del_aviso"
+private const val EXTRA_CUENTA = "cuenta_del_aviso"
+private const val PREFERENCIAS = "recordatorios_humedad"
 
-/** Sublote que pidió abrir el aviso tocado; la navegación lo consume cuando la persona ya está dentro. */
-val subloteDelAviso = MutableStateFlow<Long?>(null)
+// Aislamiento por cuenta (CuentaLocal): cada uid de Firebase tiene sus recordatorios, su alarma, su aviso en la
+// barra y su base Room. El sublote #3 de una cuenta no es el #3 de otra.
+
+/** Aviso tocado: el sublote y la cuenta dueña. La navegación lo consume cuando esa cuenta ya está dentro. */
+data class AvisoTocado(val cuenta: String, val subloteId: Long)
+
+val subloteDelAviso = MutableStateFlow<AvisoTocado?>(null)
 
 fun leerSubloteDelAviso(intent: Intent) {
     val id = intent.getLongExtra(EXTRA_SUBLOTE, -1L)
-    if (id > 0) subloteDelAviso.value = id
+    val cuenta = intent.getStringExtra(EXTRA_CUENTA) ?: return
+    if (id > 0) subloteDelAviso.value = AvisoTocado(cuenta, id)
 }
 
-/** El gestor real: SharedPreferences, AlarmManager y el interruptor de Ajustes. */
-fun gestorRecordatorios(context: Context): GestorRecordatorios {
+/** El gestor real de la cuenta [uid]: SharedPreferences, AlarmManager y su interruptor de Ajustes. */
+fun gestorRecordatorios(context: Context, uid: String?): GestorRecordatorios {
     val app = context.applicationContext
-    val preferencia = PreferenciaNotificacionesLocal(app)
-    return GestorRecordatorios(AlmacenRecordatoriosLocal(app), AlarmasAndroid(app), preferencia::activas)
+    val cuenta = claveCuenta(uid)
+    val preferencia = PreferenciaNotificacionesLocal(app, uid)
+    return GestorRecordatorios(AlmacenRecordatoriosLocal(app, cuenta), AlarmasAndroid(app, cuenta), preferencia::activas)
 }
 
-private class AlmacenRecordatoriosLocal(context: Context) : AlmacenRecordatorios {
-    private val prefs = context.getSharedPreferences("recordatorios_humedad", Context.MODE_PRIVATE)
+/** Cuentas con recordatorios guardados (para reponer sus alarmas tras reiniciar o actualizar la app). */
+internal fun cuentasConRecordatorios(context: Context): Set<String> =
+    context.applicationContext.getSharedPreferences(PREFERENCIAS, Context.MODE_PRIVATE).all.keys
+        .mapNotNull { leerClave(it)?.first }.toSet()
+
+private class AlmacenRecordatoriosLocal(context: Context, private val cuenta: String) : AlmacenRecordatorios {
+    private val prefs = context.getSharedPreferences(PREFERENCIAS, Context.MODE_PRIVATE)
 
     override fun todos(): List<RecordatorioHumedad> = prefs.all.mapNotNull { (clave, valor) ->
-        val id = clave.toLongOrNull()
-        if (id != null && valor is Long) RecordatorioHumedad(id, valor) else null
+        val (dueno, id) = leerClave(clave) ?: return@mapNotNull null
+        if (dueno == cuenta && valor is Long) RecordatorioHumedad(id, valor) else null
     }
 
     override fun guardar(recordatorio: RecordatorioHumedad) {
-        prefs.edit().putLong(recordatorio.subloteId.toString(), recordatorio.momento).apply()
+        prefs.edit().putLong(claveRecordatorio(cuenta, recordatorio.subloteId), recordatorio.momento).apply()
     }
 
     override fun borrar(subloteId: Long) {
-        prefs.edit().remove(subloteId.toString()).apply()
+        prefs.edit().remove(claveRecordatorio(cuenta, subloteId)).apply()
     }
 }
 
-private class AlarmasAndroid(private val context: Context) : AlarmasRecordatorio {
+private class AlarmasAndroid(private val context: Context, private val cuenta: String) : AlarmasRecordatorio {
     private val alarmas = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
-    // El "data" distingue un sublote de otro: así cada uno tiene su propia alarma.
+    // El "data" distingue cuenta y sublote: así cada uno tiene su propia alarma.
     private fun intencion(subloteId: Long): PendingIntent = PendingIntent.getBroadcast(
         context,
         0,
-        Intent(context, RecordatorioHumedadReceiver::class.java)
-            .setData(Uri.parse("cafesmart://humedad/$subloteId")),
+        Intent(context, RecordatorioHumedadReceiver::class.java).setData(uriRecordatorio(cuenta, subloteId)),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
@@ -81,18 +97,20 @@ private class AlarmasAndroid(private val context: Context) : AlarmasRecordatorio
 
     override fun cancelar(subloteId: Long) {
         alarmas.cancel(intencion(subloteId))
-        NotificationManagerCompat.from(context).cancel(ETIQUETA, subloteId.toInt())
+        NotificationManagerCompat.from(context).cancel(etiquetaAviso(cuenta), subloteId.toInt())
     }
 
     override fun quitarAvisos() {
-        // Los recordatorios de humedad son los únicos avisos de la app.
-        NotificationManagerCompat.from(context).cancelAll()
+        // Solo los avisos de humedad de esta cuenta; nunca los de otra ni otros avisos de la app (antes: cancelAll).
+        val etiqueta = etiquetaAviso(cuenta)
+        val avisos = context.getSystemService(NotificationManager::class.java)
+        avisos.activeNotifications.filter { it.tag == etiqueta }.forEach { avisos.cancel(it.tag, it.id) }
     }
 }
 
 /** Muestra el aviso. Si el sistema tiene bloqueadas las notificaciones de la app, no hace nada. */
 @SuppressLint("MissingPermission")
-internal fun mostrarAvisoHumedad(context: Context, subloteId: Long, sublote: String, humedad: String) {
+internal fun mostrarAvisoHumedad(context: Context, cuenta: String, subloteId: Long, sublote: String, humedad: String) {
     val avisos = NotificationManagerCompat.from(context)
     if (!avisos.areNotificationsEnabled()) return
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -101,9 +119,10 @@ internal fun mostrarAvisoHumedad(context: Context, subloteId: Long, sublote: Str
     }
     val abrirApp = PendingIntent.getActivity(
         context,
-        subloteId.toInt(),
+        "$cuenta/$subloteId".hashCode(),
         Intent(context, MainActivity::class.java)
             .putExtra(EXTRA_SUBLOTE, subloteId)
+            .putExtra(EXTRA_CUENTA, cuenta)
             .addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
             ),
@@ -118,5 +137,9 @@ internal fun mostrarAvisoHumedad(context: Context, subloteId: Long, sublote: Str
         .setContentIntent(abrirApp)
         .setAutoCancel(true)
         .build()
-    avisos.notify(ETIQUETA, subloteId.toInt(), aviso)
+    avisos.notify(etiquetaAviso(cuenta), subloteId.toInt(), aviso)
 }
+
+/** cafesmart://humedad/<cuenta>/<sublote>: lo lee el receptor de la alarma. */
+internal fun uriRecordatorio(cuenta: String, subloteId: Long): Uri =
+    Uri.Builder().scheme("cafesmart").authority("humedad").appendPath(cuenta).appendPath(subloteId.toString()).build()

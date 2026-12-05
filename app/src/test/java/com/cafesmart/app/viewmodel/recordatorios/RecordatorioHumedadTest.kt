@@ -137,4 +137,50 @@ class RecordatorioHumedadTest {
         assertEquals("Mañana", diaCercano(momento(3, 23), momento(4, 1)))
         assertNull(diaCercano(momento(3, 8), momento(5, 8)))
     }
+
+    // ── Aislamiento por cuenta (tarjeta #98, corrección del PR #60) ──
+
+    @Test fun cadaCuentaTieneSuClaveYUnaSinSesionNoSeConfunde() {
+        assertEquals("uidA|12", claveRecordatorio(claveCuenta("uidA"), 12))
+        assertEquals("sin_sesion", claveCuenta(null))
+        assertEquals("sin_sesion", claveCuenta(" "))
+        assertNull(uidDeCuenta(claveCuenta(null)))
+        assertEquals("uidA", uidDeCuenta(claveCuenta("uidA")))
+    }
+
+    @Test fun laClaveSeLeeYUnaDeOtroFormatoSeIgnora() {
+        assertEquals("uidA" to 12L, leerClave("uidA|12"))
+        assertNull(leerClave("12"))          // versión anterior, sin cuenta
+        assertNull(leerClave("|12"))
+        assertNull(leerClave("uidA|doce"))
+    }
+
+    @Test fun elMismoNumeroDeSubloteEnDosCuentasSonRecordatoriosDistintos() {
+        assertFalse(claveRecordatorio("uidA", 3) == claveRecordatorio("uidB", 3))
+        assertFalse(etiquetaAviso("uidA") == etiquetaAviso("uidB"))
+    }
+
+    @Test fun elAvisoSoloSaleEnLaSesionDeSuCuenta() {
+        assertTrue(avisoEsDeLaSesion("uidA", "uidA"))
+        assertFalse(avisoEsDeLaSesion("uidA", "uidB"))
+        assertFalse(avisoEsDeLaSesion("uidA", null))
+    }
+
+    @Test fun unAvisoQueNoSalioPorOtraCuentaSaleAlVolverSuCuenta() {
+        // Quedó pendiente (no se consumió); al entrar la cuenta, reprogramar lo vuelve a poner y sale enseguida.
+        val almacen = object : AlmacenRecordatorios {
+            val datos = mutableMapOf(3L to 1_000L)
+            override fun todos() = datos.map { RecordatorioHumedad(it.key, it.value) }
+            override fun guardar(recordatorio: RecordatorioHumedad) { datos[recordatorio.subloteId] = recordatorio.momento }
+            override fun borrar(subloteId: Long) { datos.remove(subloteId) }
+        }
+        val programados = mutableListOf<RecordatorioHumedad>()
+        val alarmas = object : AlarmasRecordatorio {
+            override fun programar(recordatorio: RecordatorioHumedad) { programados += recordatorio }
+            override fun cancelar(subloteId: Long) {}
+            override fun quitarAvisos() {}
+        }
+        GestorRecordatorios(almacen, alarmas, { true }, { 5_000L }).reprogramar()
+        assertEquals(listOf(RecordatorioHumedad(3, 1_000L)), programados)
+    }
 }
