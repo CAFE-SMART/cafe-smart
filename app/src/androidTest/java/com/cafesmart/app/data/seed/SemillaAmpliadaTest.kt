@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.cafesmart.app.data.finanzas.PeriodoFinanciero
 import com.cafesmart.app.data.gastos.RoomGastosRepository
 import com.cafesmart.app.data.inventario.RoomAjusteSubloteRepository
+import com.cafesmart.app.data.inventario.SolicitudAjuste
 import com.cafesmart.app.data.inventario.RoomInventoryRepository
 import com.cafesmart.app.data.inventario.RoomMovimientosSubloteRepository
 import com.cafesmart.app.data.inventario.resumenMovimientos
@@ -27,6 +28,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -45,6 +47,45 @@ class SemillaAmpliadaTest {
 
     private fun cargar() = runBlocking { sembrarDatosDeEjemplo(db); ampliarDatosDeEjemplo(db, hoy) }
 
+    private fun inventario() =
+        RoomInventoryRepository(db.loteDao(), db.subloteDao(), db.costoSubloteDao().observarPendientes())
+
+    private suspend fun valorEnBodega(): Map<Long, Long> =
+        inventario().observarLotes().first().flatMap { it.sublotes }.associate { it.id to it.valorEnBodega }
+
+    private suspend fun tiposDeAjuste(): List<String> =
+        db.subloteDao().listar().flatMap { db.ajusteSubloteDao().observarPorSublote(it.id).first() }.map { it.tipo }
+
+    // Los ajustes que explican la semilla salen con su costo: la demostración conserva sus cifras en pesos.
+    @Test fun losAjustesDeEjemploNoCambianElValorEnBodega() = runBlocking<Unit> {
+        cargar()
+        val antes = valorEnBodega()
+        assertTrue(explicarKilosDeLaSemilla(db))
+        assertEquals(antes, valorEnBodega())
+        assertEquals(setOf("CORRECCION_CON_PAGO"), tiposDeAjuste().toSet())
+        assertFalse(corregirAjustesDeLaSemilla(db))     // una demo nueva no tiene nada que corregir
+    }
+
+    @Test fun unaDemoQueLosGuardoComoPerdidaRecuperaSusCifras() = runBlocking<Unit> {
+        cargar()
+        val antes = valorEnBodega()
+        explicarKilosDeLaSemilla(db)
+        // Como los dejaba la versión anterior de la semilla.
+        db.openHelper.writableDatabase.execSQL("UPDATE ajuste_sublote SET tipo = 'MERMA', kg_costo = 0")
+        assertNotEquals(antes, valorEnBodega())
+        // Una pérdida anotada a mano en la demostración, aunque use el mismo texto, no se toca.
+        val propio = db.subloteDao().listar().first { it.pesoDisponibleKg > 10 }
+        RoomAjusteSubloteRepository(db.ajusteSubloteDao(), db.subloteDao(), TransaccionRoom(db))
+            .registrar(SolicitudAjuste(propio.id, propio.pesoDisponibleKg - 1, motivo = MOTIVO_AJUSTE_SEMILLA))
+
+        assertTrue(corregirAjustesDeLaSemilla(db))
+
+        assertEquals(antes, valorEnBodega())            // la pérdida propia reparte su costo: el valor no cambia
+        assertEquals(1, tiposDeAjuste().count { it == "MERMA" })
+        assertEquals("MERMA", db.ajusteSubloteDao().observarPorSublote(propio.id).first().first().tipo)
+        assertFalse(corregirAjustesDeLaSemilla(db))     // repetir no cambia nada
+    }
+
     // Movimientos del sublote (RF-G-26): en la demostración ningún sublote puede quedar con kg sin explicar.
     @Test fun conLosAjustesDeEjemploTodosLosSublotesCuadranEnMovimientos() = runBlocking<Unit> {
         cargar()
@@ -53,7 +94,7 @@ class SemillaAmpliadaTest {
         assertEquals(antes, db.subloteDao().listar())   // el inventario no cambia
         val alcance = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val movimientos = RoomMovimientosSubloteRepository(
-            RoomInventoryRepository(db.loteDao(), db.subloteDao()), db.movimientosSubloteDao(),
+            inventario(), db.movimientosSubloteDao(),
             RoomAjusteSubloteRepository(db.ajusteSubloteDao(), db.subloteDao(), TransaccionRoom(db)),
             RoomGastosRepository(db.gastoDao(), alcance),
         )
