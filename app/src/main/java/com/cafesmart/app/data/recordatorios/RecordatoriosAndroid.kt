@@ -96,7 +96,8 @@ private class AlarmasAndroid(private val context: Context, private val cuenta: S
     }
 
     override fun cancelar(subloteId: Long) {
-        alarmas.cancel(intencion(subloteId))
+        // También se cancela el PendingIntent: así no queda nada de este recordatorio en el sistema.
+        intencion(subloteId).let { alarmas.cancel(it); it.cancel() }
         NotificationManagerCompat.from(context).cancel(etiquetaAviso(cuenta), subloteId.toInt())
     }
 

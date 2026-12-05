@@ -16,6 +16,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
+/** uid con sesión en el teléfono (Firebase guarda la sesión aunque la app esté cerrada). Las pruebas lo cambian. */
+@Volatile
+internal var uidSesionDelTelefono: () -> String? = { runCatching { FirebaseSessionGateway.usuarioActual()?.uid }.getOrNull() }
+
 /**
  * Lo llama la alarma, aunque la app esté cerrada. Lee la humedad que tenga el sublote en ese momento, en la base
  * de la cuenta dueña del recordatorio (no en la de la sesión: con la app cerrada esa sería la de "sin sesión").
@@ -26,29 +30,34 @@ class RecordatorioHumedadReceiver : BroadcastReceiver() {
         if (partes.size != 2) return
         val cuenta = partes[0]
         val id = partes[1].toLongOrNull() ?: return
-        val uid = uidDeCuenta(cuenta)
         val app = context.applicationContext
         // Con otra cuenta en el teléfono no se muestra: queda pendiente y sale cuando su cuenta vuelva a entrar.
-        if (!avisoEsDeLaSesion(cuenta, runCatching { FirebaseSessionGateway.usuarioActual()?.uid }.getOrNull())) return
+        if (!avisoEsDeLaSesion(cuenta, uidSesionDelTelefono())) return
         val resultado = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val base = AppDatabase.obtener(app, uid)
-                val sublote = base.subloteDao().buscarPorId(id)
-                val lote = sublote?.let { base.loteDao().buscarPorId(it.loteId) }
-                // Se consume después de leer: si apagaron el interruptor entretanto, no sale nada.
-                val mostrar = gestorRecordatorios(app, uid).consumir(id)
-                // Un sublote que ya no existe o sin café no necesita revisión.
-                if (mostrar && sublote != null && sublote.pesoDisponibleKg > 0.0005) {
-                    val tipo = TipoCafe.entries.firstOrNull { it.name == lote?.tipoCafe }?.etiqueta
-                    val calidad = Calidad.entries.firstOrNull { it.name == lote?.calidad }?.etiqueta
-                    mostrarAvisoHumedad(app, cuenta, id, textoSublote(id, tipo, calidad), textoHumedadAviso(sublote.humedadPorcentaje))
-                }
+                procesarRecordatorio(app, cuenta, id)
             } finally {
                 resultado.finish()
             }
         }
     }
+}
+
+/** Lo que hace la alarma de [cuenta] para el sublote [id]. true si mostró el aviso. */
+internal suspend fun procesarRecordatorio(app: Context, cuenta: String, id: Long): Boolean {
+    val uid = uidDeCuenta(cuenta)
+    val base = AppDatabase.obtener(app, uid)
+    val sublote = base.subloteDao().buscarPorId(id)
+    val lote = sublote?.let { base.loteDao().buscarPorId(it.loteId) }
+    // Se consume después de leer: si apagaron el interruptor entretanto, no sale nada.
+    val mostrar = gestorRecordatorios(app, uid).consumir(id)
+    // Un sublote que ya no existe o sin café no necesita revisión.
+    if (!mostrar || sublote == null || sublote.pesoDisponibleKg <= 0.0005) return false
+    val tipo = TipoCafe.entries.firstOrNull { it.name == lote?.tipoCafe }?.etiqueta
+    val calidad = Calidad.entries.firstOrNull { it.name == lote?.calidad }?.etiqueta
+    mostrarAvisoHumedad(app, cuenta, id, textoSublote(id, tipo, calidad), textoHumedadAviso(sublote.humedadPorcentaje))
+    return true
 }
 
 /** Vuelve a poner las alarmas tras reiniciar, actualizar la app o cambiar el permiso de alarma exacta. */
