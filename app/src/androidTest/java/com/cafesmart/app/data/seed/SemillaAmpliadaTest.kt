@@ -4,14 +4,25 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.cafesmart.app.data.finanzas.PeriodoFinanciero
+import com.cafesmart.app.data.gastos.RoomGastosRepository
+import com.cafesmart.app.data.inventario.RoomAjusteSubloteRepository
+import com.cafesmart.app.data.inventario.RoomInventoryRepository
+import com.cafesmart.app.data.inventario.RoomMovimientosSubloteRepository
+import com.cafesmart.app.data.inventario.resumenMovimientos
 import com.cafesmart.app.data.finanzas.ajustesDeGastos
 import com.cafesmart.app.data.finanzas.mermasRegistradas
 import com.cafesmart.app.data.finanzas.resumirPeriodo
 import com.cafesmart.app.data.finanzas.ventasRegistradas
 import com.cafesmart.app.data.local.AppDatabase
 import com.cafesmart.app.data.local.ProductorEntity
+import com.cafesmart.app.data.local.TransaccionRoom
 import com.cafesmart.app.data.model.Fecha
 import com.cafesmart.app.viewmodel.purchase.milisAFecha
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -33,6 +44,27 @@ class SemillaAmpliadaTest {
     @After fun cerrar() { db.close() }
 
     private fun cargar() = runBlocking { sembrarDatosDeEjemplo(db); ampliarDatosDeEjemplo(db, hoy) }
+
+    // Movimientos del sublote (RF-G-26): en la demostración ningún sublote puede quedar con kg sin explicar.
+    @Test fun conLosAjustesDeEjemploTodosLosSublotesCuadranEnMovimientos() = runBlocking<Unit> {
+        cargar()
+        val antes = db.subloteDao().listar()
+        assertTrue(explicarKilosDeLaSemilla(db))
+        assertEquals(antes, db.subloteDao().listar())   // el inventario no cambia
+        val alcance = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val movimientos = RoomMovimientosSubloteRepository(
+            RoomInventoryRepository(db.loteDao(), db.subloteDao()), db.movimientosSubloteDao(),
+            RoomAjusteSubloteRepository(db.ajusteSubloteDao(), db.subloteDao(), TransaccionRoom(db)),
+            RoomGastosRepository(db.gastoDao(), alcance),
+        )
+        val noCuadran = antes.filter { s ->
+            val t = movimientos.observar(s.id).first()!!
+            !resumenMovimientos(t.sublote, t.movimientos).cuadra
+        }.map { it.id }
+        alcance.cancel()
+        assertEquals(emptyList<Long>(), noCuadran)
+        assertFalse(explicarKilosDeLaSemilla(db))       // repetir no duplica
+    }
 
     @Test fun cargaVentasGastosYSecadosCoherentesYUnaSolaVez() = runBlocking {
         assertTrue(cargar())
