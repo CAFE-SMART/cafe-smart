@@ -160,7 +160,7 @@ class AjusteSubloteViewModel(
         val nuevo = peso.toDoubleOrNull()
         val hayMerma = nuevo != null && errorPeso == null
         val bajaKg = if (hayMerma) mermaDelAjusteKg(disponible, nuevo!!) else 0.0
-        val texto = textoCostoAjuste(tipo(), bajaKg, s.costoEfectivoKg, redondearKgAjuste(disponible - bajaKg))
+        val texto = textoCostoAjuste(tipo(), bajaKg, s.costoKg, s.costoEfectivoKg, redondearKgAjuste(disponible - bajaKg))
         _uiState.value = AjusteSubloteUiState(
             cargando = false,
             codigo = "Sublote ${s.id}",

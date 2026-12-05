@@ -151,6 +151,15 @@ class MermaAjusteFinanzasTest {
         assertEquals(emptyMap<Pair<Long, Long>, Double>(), costosConMerma(listOf(detalle(1, 30.0, 30.0))))
     }
 
+    @Test fun conCorreccionConPagoElGastoSeReparteConSusPropiosKg() {
+        val sub = sublote(disponible = 90.0)
+        // 10 kg corregidos: los 90 que quedan cuestan 90 kg de compra, pero llevan todo el gasto (100 kg de gasto).
+        val r = registroHistorico(sub, 90.0, mapOf(1L to mapOf(7L to 50_000.0)), 7, kgCosto = 90.0, kgGasto = 100.0)
+        assertEquals(50_000L, r.gastosPesos)
+        assertEquals(90.0, r.kgCosto!!, 0.0)
+        assertEquals(100.0, r.kgGasto!!, 0.0)
+    }
+
     @Test fun registroHistoricoReparteLosGastosSobreLosKgDeCompra() {
         val sub = sublote(disponible = 90.0)
         val contribuciones = mapOf(1L to mapOf(7L to 50_000.0))

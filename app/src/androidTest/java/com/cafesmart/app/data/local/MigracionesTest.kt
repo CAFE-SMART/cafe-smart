@@ -105,7 +105,7 @@ class MigracionesTest {
     private fun contar(db: AppDatabase, sql: String): Int =
         db.openHelper.readableDatabase.query(sql).use { it.moveToFirst(); it.getInt(0) }
 
-    // La base actual (v9) llevada a como era la v8: ajuste_sublote sin tipo ni kg_costo, y venta_sublote y
+    // La base actual (v10) llevada a como era la v8: ajuste_sublote sin tipo ni kg_costo, y venta_sublote y
     // secado_sublote sin kg_costo (se reconstruyen con su SQL de la v8, con los mismos datos).
     private fun aVersion8(db: SQLiteDatabase) {
         db.execSQL("PRAGMA foreign_keys = OFF")
@@ -126,6 +126,30 @@ class MigracionesTest {
         db.version = 8
     }
 
+    // Un teléfono que ya tenía la merma de ajustes (v9) solo recibe kg_gasto, vacío: sus ventas quedan igual.
+    @Test
+    fun de9a10AgregaLosKgDeGastoSinCambiarDatos() {
+        crearBase(4, ::ventasV4)
+        abrirActual().apply { openHelper.writableDatabase }.close()
+        SQLiteDatabase.openDatabase(contexto.getDatabasePath(nombre).path, null, SQLiteDatabase.OPEN_READWRITE).use {
+            aVersion8(it)
+            it.execSQL("ALTER TABLE `ajuste_sublote` ADD COLUMN `tipo` TEXT NOT NULL DEFAULT 'MERMA'")
+            it.execSQL("ALTER TABLE `ajuste_sublote` ADD COLUMN `kg_costo` REAL NOT NULL DEFAULT 0")
+            it.execSQL("ALTER TABLE `venta_sublote` ADD COLUMN `kg_costo` REAL")
+            it.execSQL("ALTER TABLE `secado_sublote` ADD COLUMN `kg_costo` REAL")
+            it.execSQL("UPDATE venta_sublote SET kg_costo = peso_kg")
+            it.version = 9
+        }
+        val db = abrirActual()
+        try {
+            assertEquals(10, db.openHelper.readableDatabase.version)
+            assertEquals(2, contar(db, "SELECT COUNT(*) FROM venta_sublote WHERE kg_gasto IS NULL AND kg_costo = peso_kg"))
+            assertEquals(794.0, runBlocking { db.subloteDao().listar() }.sumOf { it.pesoDisponibleKg }, 0.0)
+        } finally {
+            db.close()
+        }
+    }
+
     // Un teléfono con la versión 8 (#58 sin la merma de ajustes) recibe las columnas nuevas: sus ajustes quedan como
     // pérdida física sin kg de compra que salgan, y sus ventas sin kg_costo (= sus kg): no cambia ningún costo.
     @Test
@@ -138,7 +162,7 @@ class MigracionesTest {
         }
         val db = abrirActual()
         try {
-            assertEquals(9, db.openHelper.readableDatabase.version)
+            assertEquals(10, db.openHelper.readableDatabase.version)
             assertEquals(1, contar(db, "SELECT COUNT(*) FROM ajuste_sublote WHERE tipo = 'MERMA' AND kg_costo = 0"))
             assertEquals(2, contar(db, "SELECT COUNT(*) FROM venta_sublote WHERE kg_costo IS NULL"))
             assertEquals(794.0, runBlocking { db.subloteDao().listar() }.sumOf { it.pesoDisponibleKg }, 0.0)
@@ -160,7 +184,7 @@ class MigracionesTest {
         }
         val db = abrirActual()
         try {
-            assertEquals(9, db.openHelper.readableDatabase.version)
+            assertEquals(10, db.openHelper.readableDatabase.version)
             assertEquals(0, contar(db, "SELECT COUNT(*) FROM ajuste_sublote"))
             assertEquals(2, contar(db, "SELECT COUNT(*) FROM venta_sublote"))
             assertEquals(794.0, runBlocking { db.subloteDao().listar() }.sumOf { it.pesoDisponibleKg }, 0.0)
@@ -174,7 +198,7 @@ class MigracionesTest {
         crearBase(4, ::ventasV4)
         val db = abrirActual()
         try {
-            assertEquals(9, db.openHelper.readableDatabase.version)   // 4→5, 5→6 (costo histórico), 6→7 (operación), 7→8 (ajustes) y 8→9 (merma de ajustes)
+            assertEquals(10, db.openHelper.readableDatabase.version)   // 4→5, 5→6 (costo histórico), 6→7 (operación), 7→8 (ajustes) 8→9 (merma de ajustes) y 9→10 (kg de gasto)
             assertEquals(1, db.productorDao().listar().size)
             assertEquals(1, db.compraDao().listar().size)
             assertEquals(listOf(1L, 2L), db.subloteDao().listar().map { it.id })
@@ -240,7 +264,7 @@ class MigracionesTest {
         val db = abrirActual()
         try {
             comprobarDatosV3(db)
-            assertEquals(9, db.openHelper.readableDatabase.version)   // 4→5, 5→6 (costo histórico), 6→7 (operación), 7→8 (ajustes) y 8→9 (merma de ajustes)
+            assertEquals(10, db.openHelper.readableDatabase.version)   // 4→5, 5→6 (costo histórico), 6→7 (operación), 7→8 (ajustes) 8→9 (merma de ajustes) y 9→10 (kg de gasto)
             val sql = db.openHelper.writableDatabase
             sql.execSQL("INSERT INTO cliente (id, nombre, documento, tipo_documento, telefono) VALUES (1, 'Cliente QA', '900000001', 'NIT', '')")
             sql.execSQL("INSERT INTO venta (id, cliente_id, fecha, total_recibido) VALUES (1, 1, 1700000100000, 300000)")

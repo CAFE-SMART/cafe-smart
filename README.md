@@ -185,7 +185,7 @@ Una compra o una venta a medio hacer se guarda como borrador de su cuenta: lo es
 - **Sin duplicados:** cada compra y venta lleva un identificador único (RN-G-35). Si la app se interrumpe justo después de confirmar, confirmar otra vez no la guarda de nuevo.
 
 ## Versiones de la base
-Room versión 9. Las migraciones conservan los datos y nunca borran la base:
+Room versión 10. Las migraciones conservan los datos y nunca borran la base:
 
 | Migración | Qué agrega |
 |---|---|
@@ -195,6 +195,7 @@ Room versión 9. Las migraciones conservan los datos y nunca borran la base:
 | 6→7 | Identificador de operación en compras y ventas |
 | 7→8 | Ajustes de peso y humedad del sublote (`ajuste_sublote`) |
 | 8→9 | Tipo de ajuste (pérdida física o corrección) y kg de compra (`kg_costo`) en ajustes, ventas y envíos a secado |
+| 9→10 | Kg de gasto (`kg_gasto`) en ventas y envíos a secado: una corrección con pago no borra gastos |
 
 ## Contactos registrados
 En Ajustes › Usuarios › Clientes y productores hay dos pestañas: productores (del repositorio de Compras) y clientes (del repositorio de Ventas, los mismos que se eligen en el paso 1 de una venta).

@@ -95,13 +95,20 @@ fun tipoAjuste(esCorreccion: Boolean, pagoCorregido: Boolean): TipoAjuste = when
 data class TextoCostoAjuste(val titulo: String, val valor: String, val nota: String)
 
 /**
- * [bajaKg] × [costoEfectivoKg] (costo por kg antes del ajuste, con la merma anterior ya repartida).
+ * Pérdida física y corrección sin pago valen [bajaKg] × [costoEfectivoKg] (costo por kg antes del ajuste, con la merma
+ * anterior ya repartida). Con pago corregido valen [bajaKg] × [precioCompraKg]: es lo que no se pagó.
  * - Pérdida física: es merma; su costo se reparte entre los [quedanKg].
  * - Corrección sin cambio de pago: no es merma, pero lo pagado sigue: su costo también se reparte.
  * - Corrección con pago corregido: esos kg no se pagaron; su costo sale del inventario.
  */
-fun textoCostoAjuste(tipo: TipoAjuste, bajaKg: Double, costoEfectivoKg: Double, quedanKg: Double): TextoCostoAjuste {
-    val valor = formatoDinero(bajaKg * costoEfectivoKg)
+fun textoCostoAjuste(
+    tipo: TipoAjuste,
+    bajaKg: Double,
+    precioCompraKg: Long,
+    costoEfectivoKg: Double,
+    quedanKg: Double,
+): TextoCostoAjuste {
+    val valor = formatoDinero(bajaKg * if (tipo.repartirCosto) costoEfectivoKg else precioCompraKg.toDouble())
     val reparto = "Su costo se reparte entre los ${formatoKg(quedanKg)} que quedan."
     return when (tipo) {
         TipoAjuste.MERMA -> TextoCostoAjuste("Merma de este ajuste", valor, reparto)

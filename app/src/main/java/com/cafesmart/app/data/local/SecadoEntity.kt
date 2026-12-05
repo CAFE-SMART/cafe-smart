@@ -58,4 +58,6 @@ data class SecadoSubloteEntity(
     // Versión 9: kg de compra que representan los kg enviados (merma de ajustes repartida, ver
     // data/model/CostoMerma.kt). null = pesoEnviadoKg (envíos anteriores o sublote sin ajustes).
     @ColumnInfo(name = "kg_costo") val kgCosto: Double? = null,
+    // Versión 10: kg con los que pasan los gastos al café seco. null = kgCosto.
+    @ColumnInfo(name = "kg_gasto") val kgGasto: Double? = null,
 )

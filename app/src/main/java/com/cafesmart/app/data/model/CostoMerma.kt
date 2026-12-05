@@ -10,8 +10,12 @@ package com.cafesmart.app.data.model
 // - kgCostoPendiente = peso inicial − kg de compra de las ventas − kg de compra enviados a secar (sin cancelar)
 //   − kg de compra que salieron por una corrección en la que también se corrigió el pago.
 // - Sin ajustes, kgCostoPendiente es igual al peso disponible: nada cambia para los sublotes sin ajustes.
-// - Cada venta y cada envío a secado guarda sus kg de compra al hacerse (costo histórico): un ajuste posterior no
-//   cambia una venta ya confirmada.
+// - Una corrección con pago saca exactamente los kg corregidos (1 kg = 1 kg de compra): solo deja de contar lo que
+//   no se pagó. La merma anterior sigue repartida entre los kg que quedan.
+// - Los gastos sí se pagaron, así que se llevan aparte, en "kg de gasto": la misma cuenta pero sin restar las
+//   correcciones. Ningún tipo de ajuste borra gastos: se reparten entre los kg que quedan.
+// - Cada venta y cada envío a secado guarda sus kg de compra y de gasto al hacerse (costo histórico): un ajuste
+//   posterior no cambia una venta ya confirmada.
 // El costo por kg original (costoKg) nunca se modifica: queda como precio de compra para la trazabilidad.
 
 /** Tipo de ajuste de peso. Solo cambia cómo se trata el costo de los kg que bajan. */
@@ -35,7 +39,8 @@ enum class TipoAjuste(val etiqueta: String) {
 }
 
 /**
- * Kg de compra que representan [kg] del sublote ahora.
+ * Kg de compra que representan [kg] del sublote ahora. Sirve igual para los kg de gasto, pasando los pendientes de
+ * gasto en [kgCostoPendiente].
  * - Sin dato de kg pendientes ([kgCostoPendiente] null, el sublote no tiene ajustes que bajen el peso), sin café
  *   disponible o sin costo por repartir: los mismos [kg].
  * - Si se lleva todo lo disponible: todo lo pendiente (sin ruido de decimales).
@@ -57,10 +62,8 @@ fun costoEfectivoKg(costoKg: Long, kgCostoPendiente: Double?, disponibleKg: Doub
 
 /**
  * Kg de compra que salen con un ajuste de [anteriorKg] a [nuevoKg]: 0 si el costo se reparte (merma o corrección
- * sin cambio de pago); si el pago también se corrigió, los kg de compra de lo que bajó (salen al costo vigente).
+ * sin cambio de pago); si el pago también se corrigió, los mismos kg que bajaron, a su precio de compra. Nunca salen
+ * más de los que quedan por reconocer: los pendientes jamás son menores que el disponible.
  */
-fun kgDeCompraQueSalen(tipo: TipoAjuste, anteriorKg: Double, nuevoKg: Double, kgCostoPendiente: Double?): Double {
-    val baja = (anteriorKg - nuevoKg).coerceAtLeast(0.0)
-    if (tipo.repartirCosto || baja <= 0.0) return 0.0
-    return kgDeCompra(baja, kgCostoPendiente, anteriorKg)
-}
+fun kgDeCompraQueSalen(tipo: TipoAjuste, anteriorKg: Double, nuevoKg: Double): Double =
+    if (tipo.repartirCosto) 0.0 else (anteriorKg - nuevoKg).coerceAtLeast(0.0)

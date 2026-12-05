@@ -138,12 +138,12 @@ Los archivos del paquete `data/model` compilan con la versión de Kotlin del pro
 
 ## Merma de los ajustes de peso (tarjeta #87, PR #58)
 
-Extensión de las reglas de negocio (RF-G-31), decidida por el equipo. Base de datos versión 9 (`MIGRACION_8_9`). Código: `data/model/CostoMerma.kt` y `data/local/CostoSubloteDao.kt`.
+Extensión de las reglas de negocio (RF-G-31), decidida por el equipo. Base de datos versión 10 (`MIGRACION_8_9` y `MIGRACION_9_10`). Código: `data/model/CostoMerma.kt` y `data/local/CostoSubloteDao.kt`.
 
 - **Tipos de ajuste** (`ajuste_sublote.tipo`):
   - `MERMA` (pérdida física por almacenamiento o manipulación). Es merma: se ve en kg, % y pesos.
   - `CORRECCION` (corrección de registro sin cambio en lo pagado). No es merma, pero lo pagado sigue: su costo se reparte igual.
-  - `CORRECCION_CON_PAGO` (también se corrigió lo pagado). Los kg corregidos nunca se pagaron: su costo sale del inventario (`kg_costo` del ajuste).
+  - `CORRECCION_CON_PAGO` (también se corrigió lo pagado). Los kg corregidos nunca se pagaron: cada uno resta su precio de compra (`kg_costo` del ajuste = kg corregidos). La merma anterior sigue repartida.
   - Los ajustes anteriores a la versión 9 quedan como `MERMA`.
 - **Costo:** el precio de compra (`sublote.costo_kg`) no cambia. Cada sublote tiene "kg de compra pendientes": peso inicial − kg de compra de ventas − kg de compra de envíos a secado (sin los cancelados) − kg de compra de ajustes con pago corregido. El costo efectivo por kg = `costo_kg × pendientes ÷ disponibles`. Solo se calcula si el sublote tiene un ajuste que bajó el peso; sin ajustes nada cambia.
 - **Ventas y envíos a secado** guardan sus kg de compra al registrarse (`kg_costo`). No se recalculan después: un ajuste posterior no cambia ventas ya confirmadas.
@@ -151,5 +151,6 @@ Extensión de las reglas de negocio (RF-G-31), decidida por el equipo. Base de d
   - Pérdida física o corrección sin cambio de pago: costo $ 1.000.000, utilidad $ 80.000.
   - Corrección con pago corregido (se pagaron $ 900.000): costo $ 900.000, utilidad $ 180.000.
 - **Ventas parciales y varios ajustes:** cada venta lleva su parte de los kg de compra. El redondeo a pesos se reparte por sublote en orden de venta, para que la suma dé el costo exacto.
-- **Gastos del sublote:** se reconocen en proporción a los kg de compra, no a los kg vendidos. Así salen completos una sola vez. Los gastos generales se restan aparte, como antes.
+- **Gastos del sublote:** ya se pagaron, así que ningún ajuste los borra. Se reconocen en proporción a los "kg de gasto" (`kg_gasto` de ventas y envíos a secado): la misma cuenta de los kg de compra pero sin restar las correcciones. Así salen completos una sola vez. Los gastos generales se restan aparte, como antes.
+- **Ejemplo con gasto:** a la compra anterior se le carga un gasto de $ 50.000 y se corrige a 90 kg con pago: costo $ 900.000 y gastos $ 50.000, utilidad $ 130.000.
 - **Peso nuevo > 0:** se mantiene la regla actual (decisión del equipo).
