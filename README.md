@@ -38,7 +38,7 @@ El resto (Ventas desde un sublote y Secado) son *placeholders* (`NavPlaceholder`
 (el splash y el login se sacan de la pila: "atrás" no vuelve a ellos).
 
 **Orden de pantallas (igual que el prototipo del Figma):**
-- Inventario: `inventory` (resumen) → `inventory_type/{tipo}` (calidades de un tipo: VERDE, SECO, TRILLADO o PASILLA) → `inventory_list/{loteId}` (sublotes del grupo) → `inventory_detail/{batchId}` → `inventory_adjust/{batchId}` ("Ajustar peso"), `inventory_batch_expenses/{batchId}` o "Vender sublote" → `sale_step1` (Paso 1 de 2) → `sale_batch_step2` (Resumen de venta) → `sale_done`.
+- Inventario: `inventory` (resumen) → `inventory_type/{tipo}` (calidades de un tipo: VERDE, SECO, TRILLADO o PASILLA) → `inventory_list/{loteId}` (sublotes del grupo) → `inventory_detail/{batchId}` → `inventory_movements/{batchId}`, `inventory_adjust/{batchId}` ("Ajustar peso"), `inventory_batch_expenses/{batchId}` o "Vender sublote" → `sale_step1` (Paso 1 de 2) → `sale_batch_step2` (Resumen de venta) → `sale_done`.
 - Secado: `drying_step1` → `2` → `3` → `4` → `5` → `drying_step6` (sin gastos) **o** `5` → `drying_step7` (gastos) → `drying_step6`. El paso 6 siempre es el final.
 - Se entra a Secado desde `inventory_type` (botón "Iniciar secado"); a "Registrar gasto" (`expense_new`) desde `home`. `settings` es la pantalla real del Figma (perfil que se edita, cuatro pestañas: Negocio, Bodega, Calidades y Usuarios, resumen financiero y "Cerrar sesión"): "Gastos operativos" abre `expenses`, "Información de empresa" abre `settings_business`, "Límites de entrada" abre `settings_limits`, "Clientes y productores" abre `settings_contacts`, "Capacidad de bodega" abre `settings_warehouse` (también la abren los botones "Ajustar bodega" de `home` e `inventory`) y la tarjeta de resumen financiero abre `finance_summary`; las demás filas muestran el aviso "Esta opción estará disponible próximamente."
 - `finance_summary` pide la clave financiera propia (se crea en el primer acceso) y solo con ella muestra el resumen; desde ahí se llega a `finance_history`, que no tiene otra entrada.
@@ -63,6 +63,7 @@ El resto (Ventas desde un sublote y Secado) son *placeholders* (`NavPlaceholder`
 | Inventario | `inventory_list/{loteId}` | Lista de sublotes de un grupo (el lote viaja en la ruta) |
 | Inventario | `inventory_detail/{batchId}` | Detalle del sublote |
 | Inventario | `inventory_adjust/{batchId}` | Ajustar sublote (peso, humedad y factor) |
+| Inventario | `inventory_movements/{batchId}` | Movimientos del sublote |
 | Inventario | `inventory_batch_expenses/{batchId}` | Gastos del sublote |
 | Ventas | `sale_batch_step2` | Vender sublote · Paso 2 de 2 · Resumen de venta (el Paso 1 es `sale_step1`) |
 | Ventas | `sale_step1` | Paso 1 · Cliente |
@@ -106,7 +107,7 @@ Si agregas una pantalla, añade su constante en `Routes.kt`, su `composable` en 
 `google-services.json` no está en el repositorio. Las credenciales están en el Google Doc del equipo (pestaña "Móvil — Credenciales y Firebase"); descárgalo de ahí y colócalo en `app/`. Como referencia de su estructura está `app/google-services.json.example` (quítale el `.example` al nombre).
 
 ## Modo demostración (datos de ejemplo)
-El modo demostración llena la app con datos ficticios para probar pantallas y grabar demos. Se carga en dos partes, cada una una sola vez:
+El modo demostración llena la app con datos ficticios para probar pantallas y grabar demos. Se carga por partes, cada una una sola vez:
 
 - **Compras (semilla de Carlos):** 4 productores, 9 compras, 7 lotes y 10 sublotes, con las cifras del Figma.
 - **Ampliación (versión 2):**
@@ -118,6 +119,7 @@ El modo demostración llena la app con datos ficticios para probar pantallas y g
   - Fechas de hoy, ayer, la semana, el mes y hasta casi 3 meses atrás.
 
   Usa los mismos repositorios y reglas de la app (costo histórico incluido) y corre en una sola transacción.
+- **Kg sin explicar (versiones 4 y 5):** los sublotes que la semilla trae con menos café del que entró llevan un ajuste «Dato de ejemplo» de tipo corrección de registro y de pago. Así Movimientos cuadra y el valor en bodega no cambia.
 
 No crea el Negocio: se crea al registrarse.
 

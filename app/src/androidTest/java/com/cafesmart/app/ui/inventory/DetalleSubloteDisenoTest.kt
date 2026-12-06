@@ -168,20 +168,20 @@ class DetalleSubloteDisenoTest {
     }
 
     // INV-C02 a INV-C05, INV-C12, INV-C13, INV-C15 e INV-C16: cada función pendiente muestra "Próximamente",
-    // al cerrar sigue en Detalles y no llama a ninguna acción real. Ajustar peso y Ver gastos (INV-C08) sí navegan.
+    // al cerrar sigue en Detalles y no llama a ninguna acción real. Ajustar peso, Movimientos y Ver gastos (INV-C08) sí navegan.
     @Test fun funcionesPendientesMuestranProximamenteYVerGastosEsReal() {
         var gastos = 0
         var ajustes = 0
+        var movimientos = 0
         compose.setContent {
             CafesmartTheme {
                 Box(Modifier.width(375.dp).height(780.dp)) {
-                    DetalleSubloteScreen(DetalleSubloteUiState(cargando = false, detalle = detalle), {}, { gastos++ }, null, { ajustes++ })
+                    DetalleSubloteScreen(DetalleSubloteUiState(cargando = false, detalle = detalle), {}, { gastos++ }, null, { ajustes++ }, { movimientos++ })
                 }
             }
         }
         val casos = listOf(
             "detalle_sublote_analisis" to "El análisis financiero del sublote estará disponible próximamente.",
-            "detalle_sublote_movimientos" to "Los movimientos del sublote estarán disponibles próximamente.",
             "detalle_sublote_humedad_agregar" to "Agregar la humedad del sublote estará disponible próximamente.",
             "detalle_sublote_factor_agregar" to "Agregar el factor de rendimiento estará disponible próximamente.",
             "detalle_sublote_vender" to "La venta desde el detalle del sublote estará disponible próximamente.",
@@ -199,6 +199,9 @@ class DetalleSubloteDisenoTest {
         compose.onNodeWithTag("detalle_sublote_ajustar_peso").alaVista().performClick()                // "Ajustar peso" es real
         compose.onNodeWithText("Próximamente").assertDoesNotExist()
         assertEquals(1, ajustes)
+        compose.onNodeWithTag("detalle_sublote_movimientos").alaVista().performClick()                  // Movimientos es real
+        compose.onNodeWithText("Próximamente").assertDoesNotExist()
+        assertEquals(1, movimientos)
         compose.onNodeWithTag("detalle_sublote_ver_gastos").performClick()
         compose.onNodeWithText("Próximamente").assertDoesNotExist()
         assertEquals(1, gastos)
