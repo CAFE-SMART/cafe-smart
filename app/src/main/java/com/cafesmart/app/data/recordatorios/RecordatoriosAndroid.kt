@@ -45,6 +45,14 @@ fun leerSubloteDelAviso(intent: Intent) {
     if (id > 0) subloteDelAviso.value = AvisoTocado(cuenta, id)
 }
 
+/**
+ * true si Android deja poner la alarma a la hora exacta. Desde Android 12 es un permiso ("Alarmas y recordatorios")
+ * que la persona puede dar o quitar; en una instalación nueva con Android 14 o superior viene apagado.
+ */
+fun puedeAlarmaExacta(context: Context): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+        context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+
 /** El gestor real de la cuenta [uid]: SharedPreferences, AlarmManager y su interruptor de Ajustes. */
 fun gestorRecordatorios(context: Context, uid: String?): GestorRecordatorios {
     val app = context.applicationContext
@@ -100,7 +108,7 @@ private class AlarmasAndroid(private val context: Context, private val cuenta: S
 
     override fun programar(recordatorio: RecordatorioHumedad) {
         val alSonar = intencion(recordatorio.subloteId)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmas.canScheduleExactAlarms()) {
+        if (puedeAlarmaExacta(context)) {
             alarmas.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, recordatorio.momento, alSonar)
         } else {
             // Sin permiso de alarma exacta el aviso llega igual, pero Android puede retrasarlo.
