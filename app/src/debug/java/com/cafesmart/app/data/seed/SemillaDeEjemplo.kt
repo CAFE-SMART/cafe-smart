@@ -144,6 +144,13 @@ suspend fun cargarDemoSiCorresponde(context: Context, uid: String) {
                 Log.i(TAG, if (explico) "Ajustes de peso de ejemplo cargados" else "Ajustes de ejemplo no aplicados (no hacían falta o falta la semilla)")
                 prefs.edit().putBoolean(claveV4, true).apply()
             }
+            // Versión 5: una base demo que ya tenía esos ajustes como pérdida física recupera sus cifras.
+            val claveV5 = "$clave:v5"
+            if (!prefs.getBoolean(claveV5, false)) {
+                val corrigio = corregirAjustesDeLaSemilla(db)
+                Log.i(TAG, if (corrigio) "Ajustes de ejemplo corregidos" else "Ajustes de ejemplo sin cambios")
+                prefs.edit().putBoolean(claveV5, true).apply()
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

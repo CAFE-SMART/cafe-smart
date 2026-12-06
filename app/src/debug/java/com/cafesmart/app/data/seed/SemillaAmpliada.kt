@@ -12,6 +12,7 @@ import com.cafesmart.app.data.model.Calidad
 import com.cafesmart.app.data.model.Cliente
 import com.cafesmart.app.data.model.EPSILON_KG
 import com.cafesmart.app.data.model.Fecha
+import com.cafesmart.app.data.model.TipoAjuste
 import com.cafesmart.app.data.model.TipoCafe
 import com.cafesmart.app.data.model.TipoDocumento
 import com.cafesmart.app.data.purchase.CafeValidado
@@ -170,8 +171,10 @@ private const val MEDIO_DIA_MILIS = 12 * 60 * 60 * 1000L
 /**
  * Versión 4 de la demostración: kg sin explicar. La semilla de compras trae sublotes con menos café disponible del que
  * entró (las cifras del Figma) sin venta, secado ni ajuste que lo explique, y Movimientos del sublote avisaba que no
- * sumaban. Registra esos kg como un ajuste de peso del día de la compra: no cambia el inventario, las ventas ni la
- * utilidad. Va después de las otras versiones para registrar solo lo que sigue sin explicar; repetirla no duplica.
+ * sumaban. Registra esos kg como un ajuste del día de la compra, de tipo corrección de registro y de pago: salen con
+ * su costo, así que no cambian los kg ni el valor en bodega, las ventas ni la utilidad. Como pérdida física su costo
+ * se repartiría entre lo que queda (data/model/CostoMerma.kt) y la demostración mostraría otras cifras.
+ * Va después de las otras versiones para registrar solo lo que sigue sin explicar; repetirla no duplica.
  * Solo en la base demo con la semilla de compras. Devuelve true si registró algún ajuste.
  */
 suspend fun explicarKilosDeLaSemilla(db: AppDatabase): Boolean {
@@ -195,8 +198,29 @@ suspend fun explicarKilosDeLaSemilla(db: AppDatabase): Boolean {
             pesoNuevoKg = redondearKg(s.pesoInicialKg - sinExplicar),
             motivo = MOTIVO_AJUSTE_SEMILLA,
             fecha = s.fechaIngreso + MEDIO_DIA_MILIS,
+            tipo = TipoAjuste.CORRECCION_CON_PAGO.name,
+            kgCosto = sinExplicar,
         )
     }
     db.withTransaction { faltantes.forEach { db.ajusteSubloteDao().insertar(it) } }
     return faltantes.isNotEmpty()
+}
+
+/**
+ * Versión 5 de la demostración: una base demo que ya guardó los ajustes de la versión 4 como pérdida física. Los pasa
+ * a corrección de registro y de pago. Solo toca los de la semilla (su motivo y su fecha exacta, el mediodía del
+ * ingreso); repetirla no cambia nada. Devuelve true si corrigió alguno.
+ */
+suspend fun corregirAjustesDeLaSemilla(db: AppDatabase): Boolean = db.withTransaction {
+    db.openHelper.writableDatabase.compileStatement(
+        "UPDATE ajuste_sublote SET tipo = ?, kg_costo = ROUND(peso_anterior_kg - peso_nuevo_kg, 3) " +
+            "WHERE tipo = ? AND motivo = ? " +
+            "AND fecha = (SELECT s.fecha_ingreso FROM sublote s WHERE s.id = ajuste_sublote.sublote_id) + ?",
+    ).use { sentencia ->
+        sentencia.bindString(1, TipoAjuste.CORRECCION_CON_PAGO.name)
+        sentencia.bindString(2, TipoAjuste.MERMA.name)
+        sentencia.bindString(3, MOTIVO_AJUSTE_SEMILLA)
+        sentencia.bindLong(4, MEDIO_DIA_MILIS)
+        sentencia.executeUpdateDelete() > 0
+    }
 }

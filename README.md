@@ -107,7 +107,7 @@ Si agregas una pantalla, añade su constante en `Routes.kt`, su `composable` en 
 `google-services.json` no está en el repositorio. Las credenciales están en el Google Doc del equipo (pestaña "Móvil — Credenciales y Firebase"); descárgalo de ahí y colócalo en `app/`. Como referencia de su estructura está `app/google-services.json.example` (quítale el `.example` al nombre).
 
 ## Modo demostración (datos de ejemplo)
-El modo demostración llena la app con datos ficticios para probar pantallas y grabar demos. Se carga en dos partes, cada una una sola vez:
+El modo demostración llena la app con datos ficticios para probar pantallas y grabar demos. Se carga por partes, cada una una sola vez:
 
 - **Compras (semilla de Carlos):** 4 productores, 9 compras, 7 lotes y 10 sublotes, con las cifras del Figma.
 - **Ampliación (versión 2):**
@@ -119,6 +119,7 @@ El modo demostración llena la app con datos ficticios para probar pantallas y g
   - Fechas de hoy, ayer, la semana, el mes y hasta casi 3 meses atrás.
 
   Usa los mismos repositorios y reglas de la app (costo histórico incluido) y corre en una sola transacción.
+- **Kg sin explicar (versiones 4 y 5):** los sublotes que la semilla trae con menos café del que entró llevan un ajuste «Dato de ejemplo» de tipo corrección de registro y de pago. Así Movimientos cuadra y el valor en bodega no cambia.
 
 No crea el Negocio: se crea al registrarse.
 
