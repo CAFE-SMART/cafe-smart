@@ -284,7 +284,7 @@ fun BuscadorPersonas(
     filas: @Composable ColumnScope.() -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-        BarraBusqueda(valor = busqueda, onValueChange = onBusquedaChange, placeholder = placeholder)
+        BarraBusqueda(valor = busqueda, onValueChange = onBusquedaChange, placeholder = placeholder, onLimpiar = { onBusquedaChange("") })
 
         // Si no hay nadie muestra el mensaje; si hay, muestra la lista.
         if (mensajeListaVacia != null) {
