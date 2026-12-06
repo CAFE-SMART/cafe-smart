@@ -1,6 +1,8 @@
 package com.cafesmart.app
 
+import android.content.Intent
 import android.os.Bundle
+import com.cafesmart.app.data.recordatorios.leerSubloteDelAviso
 import com.cafesmart.app.data.limites.AlmacenLimitesPreferencias
 import com.cafesmart.app.data.limites.ConfiguracionLimites
 import androidx.activity.ComponentActivity
@@ -31,6 +33,8 @@ class MainActivity : ComponentActivity() {
         ConfiguracionLimites(AlmacenLimitesPreferencias(applicationContext, CuentaLocal.uidActual())).cargar()
         // Los datos de ejemplo ya no se cargan al abrir: solo con el modo demostración (-PcafeSmartDemo=true),
         // después de iniciar sesión y en una base aparte (AppNavHost llama a cargarDemoSiCorresponde).
+        // Solo en un arranque nuevo: al girar la pantalla no se vuelve a abrir el sublote.
+        if (savedInstanceState == null) leerSubloteDelAviso(intent)
         setContent {
             CafesmartTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
@@ -49,5 +53,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    // Se tocó el aviso con la app ya abierta.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        leerSubloteDelAviso(intent)
     }
 }

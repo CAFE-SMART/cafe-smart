@@ -113,7 +113,7 @@ fun DetalleSubloteRoute(
         DetalleSubloteViewModel(inventario, batchId, negocios, uid)
     }
     val estado by modelo.uiState.collectAsState()
-    DetalleSubloteScreen(estado, onBack, onVerGastos, onVender, onAjustar, onVerMovimientos)
+    DetalleSubloteScreen(estado, onBack, onVerGastos, onVender, onAjustar, onVerMovimientos, recordatorio = { id -> RecordatorioHumedadCard(id) })
 }
 
 @Composable
@@ -125,6 +125,8 @@ fun DetalleSubloteScreen(
     onAjustar: () -> Unit = {},
     onVerMovimientos: () -> Unit = {},
     modifier: Modifier = Modifier,
+    // Tarjeta del recordatorio de humedad; vacía en vistas previas y pruebas de la pantalla.
+    recordatorio: @Composable (Long) -> Unit = {},
 ) {
     Column(modifier.fillMaxSize().background(SurfaceScreen).safeDrawingPadding()) {
         EncabezadoPantalla(titulo = "Detalles", onBack = onBack)
@@ -139,7 +141,7 @@ fun DetalleSubloteScreen(
                     modifier = Modifier.testTag("detalle_sublote_no_encontrado"),
                 )
             }
-            else -> Contenido(estado.detalle, onVerGastos, onVender, onAjustar, onVerMovimientos, Modifier.weight(1f))
+            else -> Contenido(estado.detalle, onVerGastos, onVender, onAjustar, onVerMovimientos, recordatorio, Modifier.weight(1f))
         }
     }
 }
@@ -162,6 +164,7 @@ private fun Contenido(
     onVender: (() -> Unit)?,
     onAjustar: () -> Unit,
     onVerMovimientos: () -> Unit,
+    recordatorio: @Composable (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Un solo aviso para todas las funciones pendientes (se conserva al girar el teléfono).
@@ -187,6 +190,7 @@ private fun Contenido(
             )
             InformacionBasica(d)
             DatosDeCalidad(d, onAgregar = { pendiente = it })
+            if (!d.agotado) recordatorio(d.id)
         }
         // Pie del Figma: "Vender sublote" arriba; "Ajustar peso" (abre "Ajustar sublote") y "Ver gastos" debajo.
         Surface(color = SurfaceCard) {

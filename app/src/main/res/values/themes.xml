@@ -3,6 +3,13 @@
 
     <style name="Theme.Cafesmart" parent="android:Theme.Material.Light.NoActionBar" />
 
+    <!-- Calendario y reloj del recordatorio de humedad, con el azul de la app (Primary y PrimaryDark de Color.kt). -->
+    <style name="Theme.Cafesmart.Selector" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#1C4ED8</item>
+        <item name="android:colorPrimary">#1C4ED8</item>
+        <item name="android:colorPrimaryDark">#1E3A8A</item>
+    </style>
+
     <!-- Solo mientras abre la app: la ventana ya es del azul oscuro del Splash (#03143B) y no se ve blanca.
          MainActivity vuelve a Theme.Cafesmart antes de dibujar, así las demás pantallas no cambian. -->
     <style name="Theme.Cafesmart.Arranque" parent="Theme.Cafesmart">

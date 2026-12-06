@@ -325,9 +325,10 @@ En cada pull request el workflow `CI` corre las pruebas y guarda el reporte:
 | `viewmodel/settings/NegocioInfoRulesTest.kt` | Validación y guardado de Información de empresa (conserva capacidad y bulto)                                                                                  | 10      |
 | `viewmodel/settings/NegocioInfoViewModelTest.kt` | Estado de la pantalla Información de empresa                                                                                                                  | 7       |
 | `viewmodel/settings/CapacidadBodegaTest.kt` | Capacidad de bodega y peso por bulto (reglas, guardado y lectura en Inventario)                                                                               | 13      |
+| `viewmodel/recordatorios/RecordatorioHumedadTest.kt` | Recordatorio de humedad: programar, apagar y encender, reinicio, atajos, texto del aviso y aislamiento por cuenta | 17 |
 | `ExampleUnitTest.kt` | Prueba de ejemplo de Android Studio                                                                                                                           | 1       |
 
-Total: 616 pruebas unitarias (46 archivos). El CI del proyecto corre `./gradlew testDebugUnitTest assembleDebug`.
+Total: 633 pruebas unitarias (47 archivos). El CI del proyecto corre `./gradlew testDebugUnitTest assembleDebug`.
 
 Las pruebas instrumentadas (`androidTest`: Room real en `data/local/AppDatabaseTest`, `data/local/ComprasRoomTest` e `data/local/InventarioRoomTest`, pantallas de Gastos y selector de fecha) compilan pero no corren en el CI: necesitan emulador. Para correr una clase: clic derecho sobre ella en Android Studio → Run, o `./gradlew connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.cafesmart.app.data.local.ComprasRoomTest"` (Cubre el documento repetido que podría colarse. Aclaración:cambia la clase por la que se desea probar; `--tests` no funciona con esta tarea).
 Ojo: ese comando desinstala la app del emulador al terminar (borra la sesión y el negocio guardado).
