@@ -143,7 +143,7 @@ fun ListaPersonas(
         verticalArrangement = Arrangement.spacedBy(Spacing.s12)
     ) {
         Text(text = titulo, style = AppTypography.titleModal)
-        BarraBusqueda(valor = busqueda, onValueChange = onBusquedaChange, placeholder = placeholder)
+        BarraBusqueda(valor = busqueda, onValueChange = onBusquedaChange, placeholder = placeholder, onLimpiar = { onBusquedaChange("") })
 
         if (mensajeSinResultados != null) {
             Text(text = mensajeSinResultados, style = AppTypography.bodyMd)

@@ -25,13 +25,32 @@ import com.cafesmart.app.ui.theme.CafesmartTheme
 import com.cafesmart.app.ui.auth.AuthViewModel
 import com.cafesmart.app.viewmodel.gastos.GastosViewModel
 import kotlinx.coroutines.flow.first
+import androidx.test.platform.app.InstrumentationRegistry
+import com.cafesmart.app.data.session.PreferenciaSesionLocal
+import org.junit.After
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
 /** Regresión del propietario de Gastos: una instancia por HOME y otra al iniciar una sesión nueva. */
 class GastosNavigationScopeTest {
     @get:Rule val compose = createComposeRule()
+
+    // La app recuerda el correo de la última cuenta con «Recordar mi cuenta»: al salir lo rellena a propósito.
+    // Esta prueba comprueba el caso sin cuenta recordada, así que lo fija al empezar y deja lo que había al terminar
+    // (el teléfono puede tener una cuenta recordada de pruebas manuales).
+    private val preferenciaSesion = PreferenciaSesionLocal(InstrumentationRegistry.getInstrumentation().targetContext)
+    private var correoAntes = ""
+
+    @Before fun sinCuentaRecordada() {
+        correoAntes = preferenciaSesion.correoRecordado()
+        preferenciaSesion.guardarCorreo(null)
+    }
+
+    @After fun dejarCuentaRecordada() {
+        preferenciaSesion.guardarCorreo(correoAntes)
+    }
 
     /** Rutas, cierre de sesión y reingreso reales; solo la fuente de autenticación es local. */
     @Test fun N01_comparteViewModelYRenuevaPropietarioAlReingresar() {

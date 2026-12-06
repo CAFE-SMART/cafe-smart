@@ -46,7 +46,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 
 // Configuración de textos
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 
 // Permite visualizar la pantalla en Android Studio
@@ -1248,11 +1251,19 @@ private fun TarjetaResumen(
         }
     }
 
-    // Si la tarjeta queda angosta para su letra (pantalla pequeña o letra aumentada en Ajustes del teléfono),
-    // el ícono va encima del texto: así la etiqueta usa todo el ancho y "Kg comprados" no se corta.
-    // En un celular común con la letra normal la tarjeta se ve igual que antes.
+    // Si la etiqueta más larga de la grilla no cabe en una línea junto al ícono (pantalla pequeña o letra aumentada
+    // en Ajustes del teléfono), el ícono va encima del texto. Las cuatro tarjetas miden la misma etiqueta, así que
+    // cambian juntas y quedan alineadas: antes, con la letra a 1,1 y 375 dp, "Kg comprados" bajaba a dos líneas y
+    // su tarjeta quedaba más alta que "Kg vendidos". En un celular común con la letra normal se ve igual que antes.
+    val medidor = rememberTextMeasurer()
+    val estiloEtiqueta = LocalTextStyle.current.merge(TextStyle(fontSize = 11.sp, lineHeight = 13.sp))
+    val densidad = LocalDensity.current
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val angosta = maxWidth / LocalDensity.current.fontScale < ANCHO_MINIMO_EN_FILA
+        val anchoEtiqueta = with(densidad) {
+            medidor.measure(ETIQUETA_INDICADOR_MAS_LARGA, estiloEtiqueta).size.width.toDp()
+        }
+        // Lo que queda junto al ícono: tarjeta − relleno (2 × 10) − ícono (36) − separación (8).
+        val angosta = anchoEtiqueta > maxWidth - 64.dp
         if (angosta) {
             Column(
                 modifier = marco,
@@ -1274,9 +1285,8 @@ private fun TarjetaResumen(
     }
 }
 
-// Ancho de tarjeta (medido sin la letra aumentada) por debajo del cual el ícono va arriba y no al lado.
-// Un celular común de 375 dp deja unos 144 dp por tarjeta; uno de 320 dp, unos 117 dp.
-internal val ANCHO_MINIMO_EN_FILA = 125.dp
+// La etiqueta más larga del resumen del día: decide si las cuatro tarjetas llevan el ícono al lado o encima.
+internal const val ETIQUETA_INDICADOR_MAS_LARGA = "Kg comprados"
 
 
 // ============================================================

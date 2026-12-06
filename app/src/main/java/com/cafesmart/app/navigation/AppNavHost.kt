@@ -122,6 +122,7 @@ import com.cafesmart.app.ui.screens.SplashRoute
 import com.cafesmart.app.ui.screens.LoadingScreen
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import com.cafesmart.app.ui.screens.purchase.PurchaseFlow
 import com.cafesmart.app.ui.screens.drying.SecadoStep1Flow
 import com.cafesmart.app.ui.screens.drying.SecadoStep2Flow
@@ -203,6 +204,8 @@ fun AppNavHost(
 
     // "Continuar con Google" (login y registro): abre el selector de cuentas y entra con Firebase. El resultado llega
     // por authViewModel.events, igual que el login con correo.
+    // Se lee al componer (no dentro de la acción): así lo pide Lint para los recursos en Compose.
+    val idClienteWebGoogle = stringResource(R.string.default_web_client_id)
     val iniciarConGoogle: () -> Unit = {
         val actividad = context.actividad()
         if (actividad == null) {
@@ -210,7 +213,7 @@ fun AppNavHost(
         } else {
             // Si la persona cierra el selector no llega ningún evento: se apaga aquí la pantalla de carga.
             authViewModel.loginConGoogle(
-                ProveedorTokenGoogleCredentialManager(actividad, context.getString(R.string.default_web_client_id))
+                ProveedorTokenGoogleCredentialManager(actividad, idClienteWebGoogle)
                     .avisandoCancelacion { cargandoCuenta = false }
             )
         }

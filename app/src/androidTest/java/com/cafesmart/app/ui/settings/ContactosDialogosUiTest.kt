@@ -73,8 +73,25 @@ private class Clientes(private val ventas: Map<Long, Int>) : VentaRepository {
     }
 }
 
+@OptIn(ExperimentalTestApi::class)
 class ContactosDialogosUiTest {
     @get:Rule val compose = createComposeRule()
+
+    // En un teléfono real el teclado y las hojas se animan: un toque inyectado mientras el botón aún se mueve cae
+    // en su posición vieja y se pierde. Se espera a que su posición deje de cambiar y luego se toca de verdad.
+    private fun tocarQuieto(nodo: SemanticsNodeInteraction) {
+        nodo.performScrollTo()
+        var antes = nodo.fetchSemanticsNode().boundsInRoot
+        var quietas = 0
+        val limite = System.currentTimeMillis() + 3_000
+        while (quietas < 3 && System.currentTimeMillis() < limite) {
+            Thread.sleep(100)
+            compose.waitForIdle()
+            val ahora = nodo.fetchSemanticsNode().boundsInRoot
+            if (ahora == antes) quietas++ else { quietas = 0; antes = ahora }
+        }
+        nodo.performClick()
+    }
 
     private fun abrir(vm: ContactosViewModel, escala: Float = 1f, ancho: Int? = null) {
         compose.setContent {
@@ -215,7 +232,10 @@ class ContactosDialogosUiTest {
         accionesLegibles("contacto_seguir_editando", "contacto_descartar")
         compose.onNodeWithTag("contacto_seguir_editando").performClick()
         compose.onNode(hasSetTextAction() and hasText("Ana Cambiada")).assertExists()
-        compose.onNodeWithContentDescription("Cerrar").performScrollTo().performClick()
+        // El diálogo se cierra con animación: el segundo toque a Cerrar debe llegar a la hoja, no al diálogo saliente.
+        compose.waitUntilDoesNotExist(hasText("¿Descartar cambios?"), 3_000)
+        tocarQuieto(compose.onNodeWithContentDescription("Cerrar"))
+        compose.waitUntilExactlyOneExists(hasTestTag("contacto_descartar"), 3_000)
         compose.onNodeWithTag("contacto_descartar").performClick()
         compose.onNodeWithContentDescription("Cerrar").assertDoesNotExist()
         assertEquals("Ana Pérez", repo.datos.first().nombre)
@@ -267,7 +287,7 @@ class ContactosDialogosUiTest {
         abrir(vm)
         editar("Luis Rojas")
         compose.onNode(hasSetTextAction() and hasText("Luis Rojas")).performTextReplacement("Luis Rojas Gil")
-        compose.onNodeWithText("Guardar productor").performScrollTo().performClick()
+        tocarQuieto(compose.onNodeWithText("Guardar productor"))
         compose.waitUntil(5_000) { vm.estado.value.aviso != null }
         compose.onNodeWithContentDescription("Cerrar").assertDoesNotExist()
         compose.onNodeWithText("Productor actualizado correctamente").assertIsDisplayed()
@@ -282,7 +302,7 @@ class ContactosDialogosUiTest {
         abrir(vm, escala = 1.5f)
         editar("Luis Rojas")
         compose.onNode(hasSetTextAction() and hasText("Luis Rojas")).performTextReplacement("Luis Rojas Gil")
-        compose.onNodeWithText("Guardar productor").performScrollTo().performClick()
+        tocarQuieto(compose.onNodeWithText("Guardar productor"))
         compose.waitUntil(5_000) { vm.estado.value.aviso != null }
         compose.onNodeWithText("No se pudo actualizar el productor. Inténtalo nuevamente").assertIsDisplayed()
         compose.onNodeWithContentDescription("Cerrar").assertExists()
