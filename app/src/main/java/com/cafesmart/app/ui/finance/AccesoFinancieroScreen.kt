@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -89,40 +90,60 @@ fun AccesoFinancieroScreen(
             titulo = if (olvido) "Olvidé mi clave" else "Resumen financiero",
             onBack = if (olvido) onCancelarOlvido else onBack
         )
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.s20, vertical = Spacing.s28),
-            verticalArrangement = Arrangement.spacedBy(Spacing.s28),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            when (estado.paso) {
-                PasoAcceso.CREAR -> ContenidoCrear(estado, onClave, onConfirmacion)
-                PasoAcceso.PEDIR -> ContenidoPedir(estado, onClave)
-                PasoAcceso.CONFIRMAR_IDENTIDAD -> ContenidoConfirmar(estado, onContrasenaCuenta, onConfirmarContrasena, onConfirmarGoogle, onCancelarOlvido)
-                PasoAcceso.NUEVA_CLAVE -> ContenidoNuevaClave(estado, onClave, onConfirmacion)
-                PasoAcceso.DENTRO -> Unit
+        // Con poco alto (teléfono en horizontal o teclado abierto) el pie fijo dejaba sin espacio al campo de la clave:
+        // entonces el pie baja dentro del desplazamiento, debajo del formulario.
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val pieDentro = maxHeight < ALTO_MINIMO_PIE_FIJO
+            Column(Modifier.fillMaxSize()) {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s20, vertical = Spacing.s28),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.s28),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        when (estado.paso) {
+                            PasoAcceso.CREAR -> ContenidoCrear(estado, onClave, onConfirmacion)
+                            PasoAcceso.PEDIR -> ContenidoPedir(estado, onClave)
+                            PasoAcceso.CONFIRMAR_IDENTIDAD -> ContenidoConfirmar(estado, onContrasenaCuenta, onConfirmarContrasena, onConfirmarGoogle, onCancelarOlvido)
+                            PasoAcceso.NUEVA_CLAVE -> ContenidoNuevaClave(estado, onClave, onConfirmacion)
+                            PasoAcceso.DENTRO -> Unit
+                        }
+                    }
+                    if (pieDentro) PieAcceso(estado, onGuardarClave, onIngresar, onOlvide, onCancelarOlvido)
+                }
+                if (!pieDentro) PieAcceso(estado, onGuardarClave, onIngresar, onOlvide, onCancelarOlvido)
             }
         }
-        when (estado.paso) {
-            PasoAcceso.CREAR -> PieDeAccion(
-                textoBoton = if (estado.trabajando) "Guardando…" else "Guardar clave",
-                botonActivo = !estado.trabajando, cargando = estado.trabajando, onBoton = onGuardarClave
-            )
-            PasoAcceso.PEDIR -> PieDeAccion(
-                textoBoton = if (estado.trabajando) "Comprobando…" else "Ver resumen financiero",
-                botonActivo = !estado.trabajando, cargando = estado.trabajando, onBoton = onIngresar,
-                textoEnlace = "¿Olvidaste tu clave?", onEnlace = onOlvide
-            )
-            PasoAcceso.NUEVA_CLAVE -> PieDeAccion(
-                textoBoton = if (estado.trabajando) "Guardando…" else "Guardar clave nueva",
-                botonActivo = !estado.trabajando, cargando = estado.trabajando, onBoton = onGuardarClave,
-                textoEnlace = "Cancelar", onEnlace = onCancelarOlvido
-            )
-            else -> Unit
-        }
+    }
+}
+
+// Por debajo de este alto (sin contar encabezado ni teclado) el pie no queda fijo: se desplaza con el formulario.
+private val ALTO_MINIMO_PIE_FIJO = 420.dp
+
+@Composable
+private fun PieAcceso(
+    estado: AccesoUiState,
+    onGuardarClave: () -> Unit,
+    onIngresar: () -> Unit,
+    onOlvide: () -> Unit,
+    onCancelarOlvido: () -> Unit,
+) {
+    when (estado.paso) {
+        PasoAcceso.CREAR -> PieDeAccion(
+            textoBoton = if (estado.trabajando) "Guardando…" else "Guardar clave",
+            botonActivo = !estado.trabajando, cargando = estado.trabajando, onBoton = onGuardarClave
+        )
+        PasoAcceso.PEDIR -> PieDeAccion(
+            textoBoton = if (estado.trabajando) "Comprobando…" else "Ver resumen financiero",
+            botonActivo = !estado.trabajando, cargando = estado.trabajando, onBoton = onIngresar,
+            textoEnlace = "¿Olvidaste tu clave?", onEnlace = onOlvide
+        )
+        PasoAcceso.NUEVA_CLAVE -> PieDeAccion(
+            textoBoton = if (estado.trabajando) "Guardando…" else "Guardar clave nueva",
+            botonActivo = !estado.trabajando, cargando = estado.trabajando, onBoton = onGuardarClave,
+            textoEnlace = "Cancelar", onEnlace = onCancelarOlvido
+        )
+        else -> Unit
     }
 }
 
