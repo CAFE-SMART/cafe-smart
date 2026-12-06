@@ -133,10 +133,15 @@ class GestorRecordatorios(
         if (activas()) almacen.todos().forEach(alarmas::programar)
     }
 
-    /** Sonó la alarma: saca el pendiente y dice si todavía se debe mostrar. */
-    fun consumir(subloteId: Long): Boolean {
+    /**
+     * Sonó la alarma: saca el pendiente y dice si se debe mostrar el aviso.
+     * Con el interruptor apagado o con las notificaciones bloqueadas por el teléfono ([puedeMostrar] = false)
+     * el pendiente se conserva: así no se pierde sin que la persona se entere.
+     */
+    fun consumir(subloteId: Long, puedeMostrar: Boolean = true): Boolean {
         if (pendiente(subloteId) == null) return false
+        if (!activas() || !puedeMostrar) return false
         almacen.borrar(subloteId)
-        return activas()
+        return true
     }
 }
