@@ -58,7 +58,11 @@ class RecordatorioCuentasTest {
         listOf(a, b).forEach { uid ->
             listOf(1L, 99L).forEach { gestorRecordatorios(contexto, uid).quitar(it) }   // no deja alarmas sueltas
             avisos.activeNotifications.filter { it.tag == etiquetaAviso(claveCuenta(uid)) }.forEach { avisos.cancel(it.tag, it.id) }
-            contexto.getSharedPreferences("ajustes", Context.MODE_PRIVATE).edit().remove("notificaciones_activas:$uid").apply()
+            contexto.getSharedPreferences("ajustes", Context.MODE_PRIVATE).edit().remove("notificaciones_activas:$uid").commit()
+            // quitar() borra con apply(), que es asíncrono: al terminar la corrida el proceso se cierra y el borrado
+            // podía perderse (quedaba "uid-recordatorio-b-…|1" en el teléfono). commit() lo escribe antes de seguir.
+            val recordatorios = contexto.getSharedPreferences("recordatorios_humedad", Context.MODE_PRIVATE)
+            recordatorios.edit().apply { recordatorios.all.keys.filter { it.startsWith("$uid|") }.forEach(::remove) }.commit()
             runCatching { AppDatabase.obtener(contexto, uid).close() }
             contexto.deleteDatabase(CuentaLocal.nombreDeBase(uid))
         }
