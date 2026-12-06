@@ -94,6 +94,52 @@ class RecordatorioCuentasTest {
     private fun hayAviso(uid: String) = esperar { avisoDe(uid) != null }
     private fun sinAviso(uid: String) = esperar { avisoDe(uid) == null }
 
+    // Lo que pasa al reiniciar el teléfono: el recordatorio sigue guardado, pero Android borró la alarma.
+    private fun perderAlarmaComoAlReiniciar(uid: String) {
+        val alarma = requireNotNull(alarmaDe(uid))
+        contexto.getSystemService(AlarmManager::class.java).cancel(alarma)
+        alarma.cancel()
+        assertNull(alarmaDe(uid))
+        assertNotNull(gestorRecordatorios(contexto, uid).pendiente(1))
+    }
+
+    // El receptor de reinicio y actualización repone las alarmas de todas las cuentas. Se llama directo porque
+    // BOOT_COMPLETED es un aviso protegido: que el sistema lo entregue depende del teléfono (autoarranque, batería).
+    @Test fun alReiniciarElReceptorReponeLasAlarmasDeCadaCuenta() {
+        assertTrue(gestorRecordatorios(contexto, a).programar(1, manana))
+        assertTrue(gestorRecordatorios(contexto, b).programar(1, manana))
+        perderAlarmaComoAlReiniciar(a)
+        perderAlarmaComoAlReiniciar(b)
+
+        ReprogramarRecordatoriosReceiver().onReceive(contexto, Intent(Intent.ACTION_BOOT_COMPLETED))
+
+        assertNotNull(alarmaDe(a))
+        assertNotNull(alarmaDe(b))
+    }
+
+    @Test fun alActualizarLaAppTambienSeReponenYOtroAvisoNoHaceNada() {
+        assertTrue(gestorRecordatorios(contexto, a).programar(1, manana))
+        perderAlarmaComoAlReiniciar(a)
+
+        ReprogramarRecordatoriosReceiver().onReceive(contexto, Intent(Intent.ACTION_TIME_CHANGED))
+        assertNull(alarmaDe(a))
+
+        ReprogramarRecordatoriosReceiver().onReceive(contexto, Intent(Intent.ACTION_MY_PACKAGE_REPLACED))
+        assertNotNull(alarmaDe(a))
+    }
+
+    @Test fun conLosAvisosApagadosNoSeReponeLaAlarma() {
+        assertTrue(gestorRecordatorios(contexto, a).programar(1, manana))
+        perderAlarmaComoAlReiniciar(a)
+        PreferenciaNotificacionesLocal(contexto, a).guardar(false)
+
+        ReprogramarRecordatoriosReceiver().onReceive(contexto, Intent(Intent.ACTION_BOOT_COMPLETED))
+
+        assertNull(alarmaDe(a))
+        // El recordatorio se conserva: si vuelve a encender los avisos, se repone.
+        assertNotNull(gestorRecordatorios(contexto, a).pendiente(1))
+    }
+
     @Test fun cadaCuentaGuardaYProgramaSuPropioRecordatorio() {
         assertTrue(gestorRecordatorios(contexto, a).programar(1, manana))
         assertNull(gestorRecordatorios(contexto, b).pendiente(1))
