@@ -2,6 +2,7 @@ package com.cafesmart.app.data.seed
 
 import androidx.room.withTransaction
 import com.cafesmart.app.data.finanzas.restarDias
+import com.cafesmart.app.data.local.AjusteSubloteEntity
 import com.cafesmart.app.data.local.AppDatabase
 import com.cafesmart.app.data.local.GastoEntity
 import com.cafesmart.app.data.local.GastoSubloteEntity
@@ -9,7 +10,9 @@ import com.cafesmart.app.data.local.SubloteEntity
 import com.cafesmart.app.data.local.TransaccionRoom
 import com.cafesmart.app.data.model.Calidad
 import com.cafesmart.app.data.model.Cliente
+import com.cafesmart.app.data.model.EPSILON_KG
 import com.cafesmart.app.data.model.Fecha
+import com.cafesmart.app.data.model.TipoAjuste
 import com.cafesmart.app.data.model.TipoCafe
 import com.cafesmart.app.data.model.TipoDocumento
 import com.cafesmart.app.data.purchase.CafeValidado
@@ -20,7 +23,9 @@ import com.cafesmart.app.data.sale.RoomVentaRepository
 import com.cafesmart.app.data.sale.costoHistoricoRoom
 import com.cafesmart.app.data.secado.EnvioASecar
 import com.cafesmart.app.data.secado.RoomSecadoRepository
+import com.cafesmart.app.viewmodel.inventory.redondearKg
 import com.cafesmart.app.viewmodel.purchase.fechaAMilis
+import kotlinx.coroutines.flow.first
 
 // Datos de ejemplo AMPLIADOS (ciclo 3, Amelia, orden 24): ventas, gastos y secados encima de la semilla de compras
 // (SemillaDeEjemplo, de Carlos). SOLO DEBUG y solo con el modo demostración (-PcafeSmartDemo=true), en la base demo de
@@ -155,4 +160,67 @@ suspend fun completarDatosDeCalidad(db: AppDatabase): Boolean {
         comprado?.let { sql.execSQL("UPDATE sublote SET humedad_porcentaje = ? WHERE id = ? AND humedad_porcentaje IS NULL", arrayOf<Any>(12.0, it.id)) }
     }
     return true
+}
+
+/** Motivo de los ajustes que explican los kg que la semilla de compras ya trae descontados. */
+internal const val MOTIVO_AJUSTE_SEMILLA = "Dato de ejemplo"
+
+// Las fechas guardadas como día valen la medianoche UTC: con 12 horas más, el ajuste cae ese mismo día en Colombia.
+private const val MEDIO_DIA_MILIS = 12 * 60 * 60 * 1000L
+
+/**
+ * Versión 4 de la demostración: kg sin explicar. La semilla de compras trae sublotes con menos café disponible del que
+ * entró (las cifras del Figma) sin venta, secado ni ajuste que lo explique, y Movimientos del sublote avisaba que no
+ * sumaban. Registra esos kg como un ajuste del día de la compra, de tipo corrección de registro y de pago: salen con
+ * su costo, así que no cambian los kg ni el valor en bodega, las ventas ni la utilidad. Como pérdida física su costo
+ * se repartiría entre lo que queda (data/model/CostoMerma.kt) y la demostración mostraría otras cifras.
+ * Va después de las otras versiones para registrar solo lo que sigue sin explicar; repetirla no duplica.
+ * Solo en la base demo con la semilla de compras. Devuelve true si registró algún ajuste.
+ */
+suspend fun explicarKilosDeLaSemilla(db: AppDatabase): Boolean {
+    val docsSemilla = PRODUCTORES_SEMILLA.map { it.documento }.toSet()
+    if (db.productorDao().listar().none { it.documento in docsSemilla }) return false
+
+    // Se lee antes de la transacción: observarPorSublote es un Flow y Room no permite recogerlo dentro de ella.
+    val vendidos = db.ventaDao().listarDetalles().groupBy { it.subloteId }
+        .mapValues { (_, filas) -> filas.sumOf { it.pesoKg } }
+    val enSecado = (db.secadoDao().listarEnCurso() + db.secadoDao().listarFinalizados()).flatMap { it.envios }
+        .groupBy { it.subloteId }.mapValues { (_, filas) -> filas.sumOf { it.pesoEnviadoKg } }
+    val faltantes = db.subloteDao().listar().mapNotNull { s ->
+        val ajustados = db.ajusteSubloteDao().observarPorSublote(s.id).first().sumOf { it.pesoAnteriorKg - it.pesoNuevoKg }
+        val sinExplicar = redondearKg(
+            s.pesoInicialKg - s.pesoDisponibleKg - (vendidos[s.id] ?: 0.0) - (enSecado[s.id] ?: 0.0) - ajustados,
+        )
+        if (sinExplicar <= EPSILON_KG) return@mapNotNull null
+        AjusteSubloteEntity(
+            subloteId = s.id,
+            pesoAnteriorKg = s.pesoInicialKg,
+            pesoNuevoKg = redondearKg(s.pesoInicialKg - sinExplicar),
+            motivo = MOTIVO_AJUSTE_SEMILLA,
+            fecha = s.fechaIngreso + MEDIO_DIA_MILIS,
+            tipo = TipoAjuste.CORRECCION_CON_PAGO.name,
+            kgCosto = sinExplicar,
+        )
+    }
+    db.withTransaction { faltantes.forEach { db.ajusteSubloteDao().insertar(it) } }
+    return faltantes.isNotEmpty()
+}
+
+/**
+ * Versión 5 de la demostración: una base demo que ya guardó los ajustes de la versión 4 como pérdida física. Los pasa
+ * a corrección de registro y de pago. Solo toca los de la semilla (su motivo y su fecha exacta, el mediodía del
+ * ingreso); repetirla no cambia nada. Devuelve true si corrigió alguno.
+ */
+suspend fun corregirAjustesDeLaSemilla(db: AppDatabase): Boolean = db.withTransaction {
+    db.openHelper.writableDatabase.compileStatement(
+        "UPDATE ajuste_sublote SET tipo = ?, kg_costo = ROUND(peso_anterior_kg - peso_nuevo_kg, 3) " +
+            "WHERE tipo = ? AND motivo = ? " +
+            "AND fecha = (SELECT s.fecha_ingreso FROM sublote s WHERE s.id = ajuste_sublote.sublote_id) + ?",
+    ).use { sentencia ->
+        sentencia.bindString(1, TipoAjuste.CORRECCION_CON_PAGO.name)
+        sentencia.bindString(2, TipoAjuste.MERMA.name)
+        sentencia.bindString(3, MOTIVO_AJUSTE_SEMILLA)
+        sentencia.bindLong(4, MEDIO_DIA_MILIS)
+        sentencia.executeUpdateDelete() > 0
+    }
 }
