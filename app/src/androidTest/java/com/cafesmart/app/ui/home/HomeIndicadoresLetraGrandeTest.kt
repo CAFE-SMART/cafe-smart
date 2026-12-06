@@ -16,6 +16,7 @@ import com.cafesmart.app.data.model.Fecha
 import com.cafesmart.app.ui.theme.CafesmartTheme
 import com.cafesmart.app.viewmodel.home.HomeUiState
 import com.cafesmart.app.viewmodel.inventory.resumirInventario
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -28,7 +29,9 @@ class HomeIndicadoresLetraGrandeTest {
     // Las dos etiquetas largas de la segunda fila; "Compras" y "Ventas" caben de sobra.
     private val etiquetas = listOf("Kg comprados", "Kg vendidos")
 
-    private fun comprobarSinCorte(escala: Float, anchoPantalla: Dp = 375.dp) {
+    // unaLinea: con la letra normal o la ampliada a 1,1 cada etiqueta cabe en una línea. Antes "Kg comprados"
+    // bajaba a dos líneas junto al ícono y su tarjeta quedaba más alta que la de "Kg vendidos".
+    private fun comprobarSinCorte(escala: Float, anchoPantalla: Dp = 375.dp, unaLinea: Boolean = false) {
         compose.setContent {
             val densidad = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(densidad.density, escala)) {
@@ -50,18 +53,19 @@ class HomeIndicadoresLetraGrandeTest {
                 "«$etiqueta» se corta con letra $escala y pantalla de $anchoPantalla",
                 texto.isLineEllipsized(texto.lineCount - 1)
             )
+            if (unaLinea) assertEquals("«$etiqueta» con letra $escala y pantalla de $anchoPantalla", 1, texto.lineCount)
         }
     }
 
-    @Test fun letraNormal() = comprobarSinCorte(1.0f)
+    @Test fun letraNormal() = comprobarSinCorte(1.0f, unaLinea = true)
 
-    @Test fun letraDelTelefonoDeLaUsuaria() = comprobarSinCorte(1.1f)
+    @Test fun letraDelTelefonoDeLaUsuaria() = comprobarSinCorte(1.1f, unaLinea = true)
 
     @Test fun letraGrande() = comprobarSinCorte(1.5f)
 
     @Test fun letraMaxima() = comprobarSinCorte(2.0f)
 
-    @Test fun pantallaPequena() = comprobarSinCorte(1.0f, anchoPantalla = 320.dp)
+    @Test fun pantallaPequena() = comprobarSinCorte(1.0f, anchoPantalla = 320.dp, unaLinea = true)
 
-    @Test fun pantallaPequenaConLaLetraDeLaUsuaria() = comprobarSinCorte(1.1f, anchoPantalla = 320.dp)
+    @Test fun pantallaPequenaConLaLetraDeLaUsuaria() = comprobarSinCorte(1.1f, anchoPantalla = 320.dp, unaLinea = true)
 }
