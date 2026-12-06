@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import androidx.core.app.NotificationManagerCompat
 import com.cafesmart.app.data.local.AppDatabase
 import com.cafesmart.app.data.model.Calidad
 import com.cafesmart.app.data.model.TipoCafe
@@ -51,7 +52,8 @@ internal suspend fun procesarRecordatorio(app: Context, cuenta: String, id: Long
     val sublote = base.subloteDao().buscarPorId(id)
     val lote = sublote?.let { base.loteDao().buscarPorId(it.loteId) }
     // Se consume después de leer: si apagaron el interruptor entretanto, no sale nada.
-    val mostrar = gestorRecordatorios(app, uid).consumir(id)
+    // Con las notificaciones bloqueadas por el teléfono el pendiente se conserva (no se pierde en silencio).
+    val mostrar = gestorRecordatorios(app, uid).consumir(id, NotificationManagerCompat.from(app).areNotificationsEnabled())
     // Un sublote que ya no existe o sin café no necesita revisión.
     if (!mostrar || sublote == null || sublote.pesoDisponibleKg <= 0.0005) return false
     val tipo = TipoCafe.entries.firstOrNull { it.name == lote?.tipoCafe }?.etiqueta
