@@ -33,6 +33,10 @@ import androidx.compose.ui.unit.dp
 import com.cafesmart.app.R
 import com.cafesmart.app.data.recordatorios.escucharRecordatorios
 import com.cafesmart.app.data.recordatorios.gestorRecordatorios
+import com.cafesmart.app.data.recordatorios.puedeAlarmaExacta
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.cafesmart.app.data.session.PreferenciaNotificacionesLocal
 import com.cafesmart.app.ui.components.AppIcons
 import com.cafesmart.app.ui.components.rememberPedirPermisoNotificaciones
@@ -75,8 +79,22 @@ import java.util.Date
 
 // Tarjeta desplegable del detalle del sublote: elegir cuándo, guardar y después editar o eliminar.
 @Composable
-fun RecordatorioHumedadCard(subloteId: Long) {
+fun RecordatorioHumedadCard(
+    subloteId: Long,
+    // Las pruebas lo cambian: el permiso real no se puede quitar sin que Android cierre la app.
+    consultarHoraExacta: (Context) -> Boolean = ::puedeAlarmaExacta,
+) {
     val context = LocalContext.current
+    // Se vuelve a consultar al regresar a la app, por ejemplo desde los ajustes del teléfono.
+    var horaExacta by remember { mutableStateOf(consultarHoraExacta(context)) }
+    val ciclo = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(ciclo) {
+        val oyente = LifecycleEventObserver { _, evento ->
+            if (evento == Lifecycle.Event.ON_RESUME) horaExacta = consultarHoraExacta(context)
+        }
+        ciclo.addObserver(oyente)
+        onDispose { ciclo.removeObserver(oyente) }
+    }
     // De la cuenta con sesión: sus recordatorios y su interruptor de Ajustes.
     val uid = CuentaLocal.uidActual()
     val gestor = remember(uid) { gestorRecordatorios(context, uid) }
@@ -220,6 +238,18 @@ fun RecordatorioHumedadCard(subloteId: Long) {
             }
             if (!activas) return@Column
 
+            // Sin el permiso de alarma exacta el aviso llega igual, pero Android puede retrasarlo (hasta una hora).
+            if (!horaExacta && mostrado != null) {
+                Text(
+                    "Sin el permiso «Alarmas y recordatorios», el aviso puede llegar tarde.",
+                    style = AppTypography.helper,
+                    modifier = Modifier.testTag("recordatorio_humedad_aviso_hora"),
+                )
+                BotonRecordatorio("Permitir hora exacta", "recordatorio_humedad_hora_exacta", Modifier.fillMaxWidth()) {
+                    abrirPermisoHoraExacta(context)
+                }
+            }
+
             error?.let { Text(it, style = AppTypography.helper, color = ErrorText) }
             if (bloqueadas) {
                 Text(
@@ -319,6 +349,16 @@ private fun abrirAjustesDeAvisos(context: Context) {
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
     }
     context.startActivity(intent)
+}
+
+// Ajuste "Alarmas y recordatorios" de la app (existe desde Android 12). Al concederlo, el sistema avisa a
+// ReprogramarRecordatoriosReceiver y lo ya guardado pasa a hora exacta. Si el teléfono no tiene esa pantalla,
+// se abre la ficha de la app.
+private fun abrirPermisoHoraExacta(context: Context) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    val paquete = Uri.fromParts("package", context.packageName, null)
+    runCatching { context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, paquete)) }
+        .onFailure { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, paquete)) }
 }
 
 // "Mañana, 8:00 a. m." o "10 dic 2026, 8:00 a. m."
