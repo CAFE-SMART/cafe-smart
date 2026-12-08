@@ -4,9 +4,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
@@ -209,9 +212,10 @@ fun AjusteSubloteScreen(
 private fun TipoDeAjuste(estado: AjusteSubloteUiState, onCorreccion: (Boolean) -> Unit, onPagoCorregido: (Boolean) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
         Text("Tipo de ajuste", style = AppTypography.labelField)
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s12), modifier = Modifier.fillMaxWidth()) {
-            ChoiceButton("Pérdida física", !estado.esCorreccion, { onCorreccion(false) }, Modifier.weight(1f).testTag("ajuste_tipo_perdida"))
-            ChoiceButton("Corrección de registro", estado.esCorreccion, { onCorreccion(true) }, Modifier.weight(1f).testTag("ajuste_tipo_correccion"))
+        // Misma altura para los dos: si uno necesita dos lineas (letra grande o pantalla angosta), el otro crece igual.
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s12), modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            ChoiceButton("Pérdida física", !estado.esCorreccion, { onCorreccion(false) }, Modifier.weight(1f).fillMaxHeight().testTag("ajuste_tipo_perdida"), textoLargo = true)
+            ChoiceButton("Corregir registro", estado.esCorreccion, { onCorreccion(true) }, Modifier.weight(1f).fillMaxHeight().testTag("ajuste_tipo_correccion"), textoLargo = true)
         }
         if (estado.esCorreccion) {
             Text("¿También se corrigió lo que se pagó?", style = AppTypography.labelField)
