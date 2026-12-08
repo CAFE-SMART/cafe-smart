@@ -26,7 +26,6 @@ import androidx.compose.material3.*
 
 // Herramientas para manejar estados de Compose
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 
 // Permite alinear elementos
 import androidx.compose.ui.Alignment
@@ -81,7 +80,6 @@ import com.cafesmart.app.viewmodel.inventory.resumirInventario
 import com.cafesmart.app.viewmodel.purchase.formatoKg
 
 // Permite redondear números decimales
-import kotlin.math.roundToInt
 
 
 // ============================================================
