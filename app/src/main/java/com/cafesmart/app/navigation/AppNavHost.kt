@@ -116,8 +116,6 @@ import com.cafesmart.app.viewmodel.gastos.GastosViewModel
 import com.cafesmart.app.viewmodel.gastos.paraGasto
 import com.cafesmart.app.viewmodel.gastos.totalGastosDelSecado
 import com.cafesmart.app.ui.gastos.GastosSubloteRoute
-import com.cafesmart.app.ui.screens.PlaceholderAction
-import com.cafesmart.app.ui.screens.PlaceholderScreen
 import com.cafesmart.app.ui.screens.SplashRoute
 import com.cafesmart.app.ui.screens.LoadingScreen
 import androidx.compose.ui.input.pointer.pointerInput
@@ -1649,27 +1647,6 @@ private fun NavHostController.logout() =
     navigate(Routes.LOGIN) {
         popUpTo(Routes.HOME) { inclusive = true }
     }
-
-/** Placeholder con botón "atrás" opcional y botones que navegan a otras rutas. */
-@Composable
-private fun NavPlaceholder(
-    navController: NavHostController,
-    title: String,
-    route: String,
-    canGoBack: Boolean = true,
-    vararg links: Pair<String, String>
-) {
-    PlaceholderScreen(
-        title = title,
-        route = route,
-        onBack = if (canGoBack) ({ navController.popBackStack() }) else null,
-        actions = links.map { (label, target) ->
-            PlaceholderAction(label) {
-                navController.navigate(target) { launchSingleTop = true }
-            }
-        }
-    )
-}
 
 /** Aviso al recuperar una venta interrumpida: verde si todo sigue igual, rojo si hay algo que corregir. */
 @Composable
