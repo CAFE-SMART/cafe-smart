@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -26,7 +25,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,24 +38,13 @@ import com.cafesmart.app.ui.screens.purchase.PurchaseBottomBar
 import com.cafesmart.app.ui.theme.AppShapes
 import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.BorderDefault
-import com.cafesmart.app.ui.theme.BorderField
 import com.cafesmart.app.ui.theme.ButtonSoft
-import com.cafesmart.app.ui.theme.ErrorBg
-import com.cafesmart.app.ui.theme.ErrorDot
-import com.cafesmart.app.ui.theme.ErrorText
 import com.cafesmart.app.ui.theme.OnPrimary
-import com.cafesmart.app.ui.theme.Primary
 import com.cafesmart.app.ui.theme.PrimaryDark
 import com.cafesmart.app.ui.theme.Spacing
-import com.cafesmart.app.ui.theme.SuccessBg
-import com.cafesmart.app.ui.theme.SuccessDot
 import com.cafesmart.app.ui.theme.SuccessSolid
-import com.cafesmart.app.ui.theme.SuccessText
 import com.cafesmart.app.ui.theme.SurfaceCard
 import com.cafesmart.app.ui.theme.SurfaceSelected
-import com.cafesmart.app.ui.theme.WarningBg
-import com.cafesmart.app.ui.theme.WarningDot
-import com.cafesmart.app.ui.theme.WarningText
 
 // Piezas que comparten las pantallas de Secado. Son solo apariencia: no tienen logica.
 
