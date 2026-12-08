@@ -46,7 +46,6 @@ import com.cafesmart.app.ui.theme.BorderDefault
 import com.cafesmart.app.ui.theme.BorderSelectedSoft
 import com.cafesmart.app.ui.theme.ErrorText
 import com.cafesmart.app.ui.theme.Primary
-import com.cafesmart.app.ui.theme.PrimaryDark
 import com.cafesmart.app.ui.theme.Spacing
 import com.cafesmart.app.ui.theme.SurfaceSelected
 import com.cafesmart.app.viewmodel.recordatorios.ERROR_MOMENTO_PASADO
