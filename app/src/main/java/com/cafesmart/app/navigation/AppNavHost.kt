@@ -135,7 +135,6 @@ import com.cafesmart.app.ui.screens.sale.SaleStep1Flow
 import com.cafesmart.app.ui.screens.sale.SaleStep2Flow
 import com.cafesmart.app.ui.screens.sale.SaleStep3Flow
 import com.cafesmart.app.ui.screens.sale.SaleSuccessFlow
-import com.cafesmart.app.data.model.TipoCafe
 import com.cafesmart.app.data.inventario.AjusteSubloteRepository
 import com.cafesmart.app.data.inventario.MovimientosSubloteRepository
 import com.cafesmart.app.ui.inventory.AjusteSubloteRoute

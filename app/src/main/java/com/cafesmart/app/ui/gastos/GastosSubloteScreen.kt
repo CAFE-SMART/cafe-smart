@@ -26,7 +26,6 @@ import androidx.navigation.NavHostController
 import com.cafesmart.app.navigation.Routes
 import com.cafesmart.app.data.inventario.InventoryRepository
 import androidx.compose.ui.platform.LocalContext
-import com.cafesmart.app.ui.components.BackArrow
 import com.cafesmart.app.ui.theme.*
 import com.cafesmart.app.viewmodel.gastos.*
 
