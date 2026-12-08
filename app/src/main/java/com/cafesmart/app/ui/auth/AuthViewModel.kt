@@ -576,26 +576,6 @@ class AuthViewModel(
 
 
     // ========================================================
-    // 15. MOSTRAR ERROR GENERAL DE SOLICITUD
-    // ========================================================
-
-    /**
-     * Guarda un mensaje cuando ocurre un error
-     * durante una solicitud.
-     *
-     * Por ejemplo, un error de autenticación
-     * que se informe desde otra capa.
-     */
-    fun showRequestError(message: String) {
-
-        _state.value = uiState.copy(
-
-            requestError = message
-        )
-    }
-
-
-    // ========================================================
     // 16. LIMPIAR LOS DATOS DE AUTENTICACIÓN
     // ========================================================
     // INICIO DE SESIÓN, REGISTRO Y CIERRE DE SESIÓN (Firebase)
