@@ -113,25 +113,13 @@ fun SaleStep3Screen(
             }
         }
 
-        PurchaseBottomBar {
-            // Solo se activa cuando el ViewModel dice que la venta esta completa y la fecha sirve.
-            // Mientras se guarda queda bloqueado (con la ruedita) para no guardar dos veces.
-            ContinueButton(
-                text = "Confirmar venta",
-                enabled = estado.puedeConfirmar && !estado.guardando,
-                cargando = estado.guardando,
-                onClick = onConfirmar
-            )
-            TextButton(
-                // "Cancelar" no borra nada todavia: primero pregunta con la hoja.
-                onClick = { mostrarCancelar = true },
-                // No se puede cancelar mientras se guarda la venta.
-                enabled = !estado.guardando,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            ) {
-                Text(text = "Cancelar", style = AppTypography.labelSection)
-            }
-        }
+        PieConfirmarVenta(
+            puedeConfirmar = estado.puedeConfirmar,
+            guardando = estado.guardando,
+            onConfirmar = onConfirmar,
+            // "Cancelar" no borra nada todavía: primero pregunta con la hoja.
+            onCancelar = { mostrarCancelar = true }
+        )
     }
 
     if (mostrarCalendario) {
@@ -161,6 +149,34 @@ fun SaleStep3Screen(
             // "Seguir editando" solo cierra la hoja.
             onSeguir = { mostrarCancelar = false }
         )
+    }
+}
+
+/** Pie de las dos pantallas que registran una venta: "Confirmar venta" y "Cancelar". */
+@Composable
+internal fun PieConfirmarVenta(
+    puedeConfirmar: Boolean,
+    guardando: Boolean,
+    onConfirmar: () -> Unit,
+    onCancelar: () -> Unit
+) {
+    PurchaseBottomBar {
+        // Solo se activa cuando el ViewModel dice que la venta está completa.
+        // Mientras se guarda queda bloqueado (con la ruedita) para no guardar dos veces.
+        ContinueButton(
+            text = "Confirmar venta",
+            enabled = puedeConfirmar && !guardando,
+            cargando = guardando,
+            onClick = onConfirmar
+        )
+        TextButton(
+            onClick = onCancelar,
+            // No se puede cancelar mientras se guarda la venta.
+            enabled = !guardando,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        ) {
+            Text(text = "Cancelar", style = AppTypography.labelSection)
+        }
     }
 }
 

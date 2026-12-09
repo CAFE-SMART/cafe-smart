@@ -40,9 +40,7 @@ import com.cafesmart.app.ui.components.AppIcons
 import com.cafesmart.app.ui.components.AppTextField
 import com.cafesmart.app.ui.components.BackArrow
 import com.cafesmart.app.ui.components.CancelarSheet
-import com.cafesmart.app.ui.components.ContinueButton
 import com.cafesmart.app.ui.components.SegmentedProgressBar
-import com.cafesmart.app.ui.screens.purchase.PurchaseBottomBar
 import com.cafesmart.app.ui.components.CalendarioCafeSmart
 import com.cafesmart.app.viewmodel.sale.FECHA_MINIMA_VENTA
 import com.cafesmart.app.ui.screens.purchase.ResumenPago
@@ -222,23 +220,13 @@ fun SaleStep2DesdeSubloteScreen(
             }
         }
 
-        PurchaseBottomBar {
-            // Solo se activa cuando el ViewModel dice que la venta está completa (cliente, cantidad, mínimo, precio y fecha).
-            ContinueButton(
-                text = "Confirmar venta",
-                enabled = estado.puedeConfirmar && !estado.guardando,
-                cargando = estado.guardando,
-                onClick = onConfirmar
-            )
-            TextButton(
-                // "Cancelar" no borra nada todavía: primero pregunta con la hoja.
-                onClick = { mostrarCancelar = true },
-                enabled = !estado.guardando,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            ) {
-                Text(text = "Cancelar", style = AppTypography.labelSection)
-            }
-        }
+        PieConfirmarVenta(
+            puedeConfirmar = estado.puedeConfirmar,
+            guardando = estado.guardando,
+            onConfirmar = onConfirmar,
+            // "Cancelar" no borra nada todavía: primero pregunta con la hoja.
+            onCancelar = { mostrarCancelar = true }
+        )
     }
 
     if (mostrarCalendario && !estado.guardando) {
