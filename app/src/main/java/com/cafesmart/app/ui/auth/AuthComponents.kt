@@ -2,6 +2,13 @@
 package com.cafesmart.app.ui.auth
 
 // Importaciones para los elementos visuales y la distribución
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import com.cafesmart.app.ui.theme.Primary
+import com.cafesmart.app.ui.theme.SurfaceCard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -592,4 +599,21 @@ private val IconoOjoTachado: ImageVector by lazy {
         "M17.48 17.5A10.75 10.75 0 0 1 12 19c-4.64 0-8.58-3.01-9.94-7.15a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 4.45-5.14",
         "M2 2l20 20"
     )
+}
+
+
+/** Botón azul con borde de las ventanas de ayuda ("Recuperar contraseña", "Contactar soporte"). */
+@Composable
+internal fun BotonAyuda(texto: String, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        border = BorderStroke(width = 1.dp, color = Primary),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = SurfaceCard,
+            contentColor = Primary
+        )
+    ) {
+        Text(text = texto, color = Primary)
+    }
 }

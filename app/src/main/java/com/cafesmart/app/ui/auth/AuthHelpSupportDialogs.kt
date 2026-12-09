@@ -6,7 +6,6 @@ package com.cafesmart.app.ui.auth
 // ============================================================
 
 // Permite definir el borde de los botones
-import androidx.compose.foundation.BorderStroke
 
 // Componentes para manejar tamaños y espacios
 import androidx.compose.foundation.layout.*
@@ -246,31 +245,7 @@ fun LoginHelpDialog(
                      * La acción real depende
                      * de onRecovery.
                      */
-                    OutlinedButton(
-
-                        onClick = onRecovery,
-
-                        modifier = Modifier.fillMaxWidth(),
-
-                        // Borde del botón
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = Primary
-                        ),
-
-                        // Colores del tema
-                        colors =
-                            ButtonDefaults.outlinedButtonColors(
-                                containerColor = SurfaceCard,
-                                contentColor = Primary
-                            )
-                    ) {
-
-                        Text(
-                            text = "Recuperar contraseña",
-                            color = Primary
-                        )
-                    }
+                    BotonAyuda(texto = "Recuperar contraseña", onClick = onRecovery)
                 }
 
 
@@ -312,31 +287,7 @@ fun LoginHelpDialog(
                      *
                      * Ejecuta la acción onSupport.
                      */
-                    OutlinedButton(
-
-                        onClick = onSupport,
-
-                        modifier = Modifier.fillMaxWidth(),
-
-                        // Borde del botón
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = Primary
-                        ),
-
-                        // Colores del botón
-                        colors =
-                            ButtonDefaults.outlinedButtonColors(
-                                containerColor = SurfaceCard,
-                                contentColor = Primary
-                            )
-                    ) {
-
-                        Text(
-                            text = "Contactar soporte",
-                            color = Primary
-                        )
-                    }
+                    BotonAyuda(texto = "Contactar soporte", onClick = onSupport)
                 }
             }
         },
