@@ -26,8 +26,6 @@ import com.cafesmart.app.data.local.AppDatabase
 import com.cafesmart.app.data.local.CuentaLocal
 import com.cafesmart.app.data.local.PorCuenta
 import com.cafesmart.app.data.purchase.PurchaseRepository
-import com.cafesmart.app.ui.settings.CapacidadBodegaScreen
-import com.cafesmart.app.viewmodel.settings.CapacidadBodegaViewModel
 import com.cafesmart.app.data.negocio.NegocioRepository
 import com.cafesmart.app.data.negocio.AlmacenNegocioPendiente
 import com.cafesmart.app.data.negocio.NegocioPendiente
@@ -41,15 +39,12 @@ import com.cafesmart.app.data.borradores.AlmacenBorradoresPreferencias
 import com.cafesmart.app.data.borradores.BorradorDeOperacion
 import com.cafesmart.app.data.borradores.TipoOperacion
 import com.cafesmart.app.data.borradores.claveBorrador
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.createSavedStateHandle
 import com.cafesmart.app.data.session.DestinoInicial
-import com.cafesmart.app.data.session.PreferenciaNotificacionesLocal
 import com.cafesmart.app.data.recordatorios.gestorRecordatorios
 import com.cafesmart.app.data.recordatorios.subloteDelAviso
 import com.cafesmart.app.viewmodel.recordatorios.claveCuenta
 import androidx.navigation.compose.currentBackStackEntryAsState
-import com.cafesmart.app.ui.components.rememberPedirPermisoNotificaciones
 import com.cafesmart.app.data.session.PreferenciaSesionLocal
 import com.cafesmart.app.data.session.recordarTrasIngresar
 import com.cafesmart.app.data.secado.SecadoRepository
@@ -115,15 +110,11 @@ import com.cafesmart.app.ui.inventory.DetalleSubloteRoute
 import com.cafesmart.app.ui.inventory.InventoryScreen
 import com.cafesmart.app.ui.inventory.MovimientosSubloteRoute
 import com.cafesmart.app.ui.inventory.SublotesGrupoScreen
-import com.cafesmart.app.ui.settings.NegocioInfoScreen
-import com.cafesmart.app.ui.settings.SettingsScreen
 import com.cafesmart.app.viewmodel.inventory.InventoryViewModel
 import com.cafesmart.app.viewmodel.home.HomeViewModel
 import com.cafesmart.app.viewmodel.inventory.tipoCafeDesdeRuta
 import com.cafesmart.app.viewmodel.purchase.PurchaseViewModel
 import com.cafesmart.app.viewmodel.sale.SaleViewModel
-import com.cafesmart.app.viewmodel.settings.NegocioInfoViewModel
-import com.cafesmart.app.viewmodel.settings.SettingsViewModel
 
 @Composable
 fun AppNavHost(
@@ -245,12 +236,16 @@ fun AppNavHost(
     // Cada cuenta tiene su propia base Room (CuentaLocal). PorCuenta entrega en cada lectura el repositorio de la
     // cuenta con sesión, sin cambiar de objeto: la navegación no se rehace al iniciar o cerrar sesión.
     // Negocio de la cuenta (nombre, tipo, teléfono, bodega y bulto).
-    val negocios: NegocioRepository by remember<PorCuenta<NegocioRepository>> { PorCuenta<NegocioRepository> { NegocioRepository.de(context) } }
+    val negociosPorCuenta = remember<PorCuenta<NegocioRepository>> { PorCuenta<NegocioRepository> { NegocioRepository.de(context) } }
+    val negocios: NegocioRepository by negociosPorCuenta
     // Compras y bodega en Room: el repositorio guarda productores y compras; la ocupación suma los sublotes con existencia.
-    val compras: PurchaseRepository by remember<PorCuenta<PurchaseRepository>> { PorCuenta<PurchaseRepository> { PurchaseRepository.de(context) } }
-    val ocupacion: OrigenOcupacionRoom by remember<PorCuenta<OrigenOcupacionRoom>> { PorCuenta<OrigenOcupacionRoom> { OrigenOcupacionRoom(AppDatabase.obtener(context).subloteDao()) } }
+    val comprasPorCuenta = remember<PorCuenta<PurchaseRepository>> { PorCuenta<PurchaseRepository> { PurchaseRepository.de(context) } }
+    val compras: PurchaseRepository by comprasPorCuenta
+    val ocupacionPorCuenta = remember<PorCuenta<OrigenOcupacionRoom>> { PorCuenta<OrigenOcupacionRoom> { OrigenOcupacionRoom(AppDatabase.obtener(context).subloteDao()) } }
+    val ocupacion: OrigenOcupacionRoom by ocupacionPorCuenta
     // Ventas en Room: el repositorio guarda clientes y ventas; el inventario es el mismo que lee la pantalla Inventario.
-    val ventas: VentaRepository by remember<PorCuenta<VentaRepository>> { PorCuenta<VentaRepository> { VentaRepository.de(context) } }
+    val ventasPorCuenta = remember<PorCuenta<VentaRepository>> { PorCuenta<VentaRepository> { VentaRepository.de(context) } }
+    val ventas: VentaRepository by ventasPorCuenta
     val inventario: InventoryRepository by remember<PorCuenta<InventoryRepository>> { PorCuenta<InventoryRepository> { InventoryRepository.de(context) } }
     val ajustesSublote: AjusteSubloteRepository by remember<PorCuenta<AjusteSubloteRepository>> { PorCuenta<AjusteSubloteRepository> { AjusteSubloteRepository.de(context) } }
     val movimientosSublote: MovimientosSubloteRepository by remember<PorCuenta<MovimientosSubloteRepository>> { PorCuenta<MovimientosSubloteRepository> { MovimientosSubloteRepository.de(context) } }
@@ -953,142 +948,10 @@ fun AppNavHost(
             GastosRoute(navController, backStackEntry, registro = true, asociar = true)
         }
 
-        // ── Ajustes ─────────────────────────────────────────
-        composable(Routes.SETTINGS) { entrada ->
-            val pedirPermisoNotificaciones = rememberPedirPermisoNotificaciones()
-            val settingsViewModel: SettingsViewModel = viewModel {
-                SettingsViewModel(
-                    FirebaseSessionGateway,
-                    negocios,
-                    PreferenciaNotificacionesLocal(context, FirebaseSessionGateway.usuarioActual()?.uid),
-                    gestorRecordatorios(context, FirebaseSessionGateway.usuarioActual()?.uid)::alCambiarInterruptor,
-                )
-            }
-            val settingsState by settingsViewModel.uiState.collectAsState()
-            // Avisos que dejan otras pantallas al volver a Ajustes (por ejemplo "Información de empresa"):
-            // se pasan al ViewModel y se borran del handle enseguida para que no reaparezcan.
-            val avisoDeOtraPantalla by entrada.savedStateHandle
-                .getStateFlow<String?>(CLAVE_AVISO_AJUSTES, null).collectAsState()
-            LaunchedEffect(avisoDeOtraPantalla) {
-                avisoDeOtraPantalla?.let {
-                    settingsViewModel.mostrarAviso(AvisoUi(it))
-                    entrada.savedStateHandle[CLAVE_AVISO_AJUSTES] = null
-                }
-            }
+        grafoAjustes(navController, context, cerrarSesion, negociosPorCuenta, comprasPorCuenta, ocupacionPorCuenta, ventasPorCuenta)
 
-            SettingsScreen(
-                perfil = settingsState.perfil,
-                mostrarConfirmacion = settingsState.mostrarConfirmacion,
-                onBack = { navController.popBackStack() },
-                onGastosOperativos = { navController.navigateTo(Routes.EXPENSES) },
-                onInformacionEmpresa = { navController.navigateTo(Routes.SETTINGS_BUSINESS) },
-                onResumenFinanciero = { navController.navigateTo(Routes.FINANCE_SUMMARY) },
-                onLimitesEntrada = { navController.navigateTo(Routes.SETTINGS_LIMITS) },
-                onContactos = { navController.navigateTo(Routes.SETTINGS_CONTACTS) },
-                onCapacidadBodega = { navController.navigateTo(Routes.SETTINGS_WAREHOUSE) },
-                onProcesoSecado = { navController.navigateTo(Routes.DRYING_STEP1) },
-                aviso = settingsState.aviso,
-                onAvisoOculto = settingsViewModel::ocultarAviso,
-                pestana = settingsState.pestana,
-                onPestana = settingsViewModel::seleccionarPestana,
-                notificaciones = settingsState.notificaciones,
-                onNotificaciones = { activas ->
-                    settingsViewModel.cambiarNotificaciones(activas)
-                    // Al encender se pide el permiso; si se niega, el detalle del sublote explica cómo darlo.
-                    if (activas) pedirPermisoNotificaciones {}
-                },
-                edicion = settingsState.edicion,
-                onEditarPerfil = settingsViewModel::abrirEditarPerfil,
-                onNombreChange = settingsViewModel::cambiarNombre,
-                onGuardarNombre = settingsViewModel::guardarNombre,
-                onCancelarEdicion = settingsViewModel::cancelarEdicion,
-                onPedirCerrarSesion = settingsViewModel::pedirCerrarSesion,
-                onCancelarCierre = settingsViewModel::cancelarCierre,
-                onConfirmarCierre = {
-                    // Oculta la hoja; cerrarSesion() hace el signOut y vuelve al login borrando la pila.
-                    settingsViewModel.confirmarCierre()
-                    cerrarSesion()
-                }
-            )
-        }
-
-        composable(Routes.SETTINGS_CONTACTS) {
-            val vm: com.cafesmart.app.viewmodel.contactos.ContactosViewModel = viewModel {
-                com.cafesmart.app.viewmodel.contactos.ContactosViewModel(
-                    compras, ventas,
-                    // Formulario sin guardar: por cuenta y aparte en la demostración, como Compras y Ventas.
-                    BorradorDeOperacion(
-                        AlmacenBorradoresPreferencias(context),
-                        claveBorrador(TipoOperacion.CONTACTO, FirebaseSessionGateway.usuarioActual()?.uid, CuentaLocal.demo),
-                        createSavedStateHandle(),
-                    ),
-                )
-            }
-            val estado by vm.estado.collectAsState()
-            com.cafesmart.app.ui.settings.ContactosScreen(estado, vm, onBack = { navController.popBackStack() })
-        }
-
-        composable(Routes.SETTINGS_LIMITS) {
-            val configuracion = remember {
-                com.cafesmart.app.data.limites.ConfiguracionLimites(
-                    com.cafesmart.app.data.limites.AlmacenLimitesPreferencias(context, FirebaseSessionGateway.usuarioActual()?.uid)
-                )
-            }
-            com.cafesmart.app.ui.settings.LimitesEntradaScreen(configuracion, onBack = { navController.popBackStack() })
-        }
-
-        // Finanzas · Resumen financiero: pide la clave propia (o la crea en el primer acceso) y solo con ella
-        // muestra el resumen. El estado del acceso vive en esta entrada: al salir se pierde y se vuelve a pedir la clave.
         grafoFinanzas(navController, context)
 
-        composable(Routes.SETTINGS_WAREHOUSE) {
-            val capacidadViewModel: CapacidadBodegaViewModel = viewModel {
-                CapacidadBodegaViewModel(FirebaseSessionGateway, negocios, ocupacion)
-            }
-            val capacidadState by capacidadViewModel.uiState.collectAsState()
-            LaunchedEffect(capacidadState.guardado) {
-                if (capacidadState.guardado) {
-                    navController.previousBackStackEntry?.savedStateHandle?.set(CLAVE_AVISO_AJUSTES, AVISO_CAPACIDAD_GUARDADA)
-                    navController.popBackStack()
-                }
-            }
-            LaunchedEffect(capacidadState.irAEmpresa) {
-                if (capacidadState.irAEmpresa) {
-                    capacidadViewModel.empresaAbierta()
-                    navController.navigateTo(Routes.SETTINGS_BUSINESS)
-                }
-            }
-            CapacidadBodegaScreen(
-                estado = capacidadState,
-                onBack = { navController.popBackStack() },
-                onEditar = capacidadViewModel::editar,
-                onGuardar = capacidadViewModel::guardar,
-                onAvisoOculto = capacidadViewModel::ocultarAviso
-            )
-        }
-
-        // Ajustes · Información de empresa: completa o edita el Negocio (Room). Al guardar vuelve a Ajustes,
-        // que se actualiza solo porque observa el Negocio.
-        composable(Routes.SETTINGS_BUSINESS) {
-            val negocioViewModel: NegocioInfoViewModel = viewModel {
-                NegocioInfoViewModel(FirebaseSessionGateway, negocios)
-            }
-            val negocioState by negocioViewModel.uiState.collectAsState()
-            LaunchedEffect(negocioState.guardado) {
-                if (negocioState.guardado) {
-                    // Deja el aviso para Ajustes, que lo muestra al aparecer.
-                    navController.previousBackStackEntry?.savedStateHandle?.set(CLAVE_AVISO_AJUSTES, AVISO_NEGOCIO_GUARDADO)
-                    navController.popBackStack()
-                }
-            }
-            NegocioInfoScreen(
-                estado = negocioState,
-                onBack = { navController.popBackStack() },
-                onEditar = negocioViewModel::editar,
-                onGuardar = negocioViewModel::guardar,
-                onAvisoOculto = negocioViewModel::ocultarAviso
-            )
-        }
     }
 
     if (cargandoCuenta) {
@@ -1126,17 +989,12 @@ fun AppNavHost(
     )
 }
 
-// Aviso de éxito que otra pantalla deja a Ajustes (se lee en su SavedStateHandle).
-private const val CLAVE_AVISO_AJUSTES = "aviso_ajustes"
-private const val AVISO_NEGOCIO_GUARDADO = "Datos del negocio guardados"
 // Diálogo de "Vender sublote" con otra venta sin terminar (textos propuestos, pendientes de confirmar con el equipo).
 private const val TITULO_VENTA_SIN_TERMINAR = "Tienes una venta sin terminar"
 private const val MENSAJE_VENTA_SIN_TERMINAR = "Si vendes este sublote, se descarta la venta que dejaste a medias."
 private const val BOTON_SEGUIR_VENTA_ANTERIOR = "Seguir esa venta"
 private const val BOTON_VENDER_ESTE_SUBLOTE = "Vender este sublote"
 private const val AVISO_NEGOCIO_SIN_GUARDAR = "No se pudo guardar la información del negocio. Inténtalo nuevamente."
-private const val AVISO_CAPACIDAD_GUARDADA = "Capacidad de bodega actualizada correctamente"
-
 private fun NavBackStackEntry.subloteDeVenta(): Long? =
     savedStateHandle.get<Long>(Routes.ARG_SALE_BATCH_ID)?.takeIf { it > 0L }
 
