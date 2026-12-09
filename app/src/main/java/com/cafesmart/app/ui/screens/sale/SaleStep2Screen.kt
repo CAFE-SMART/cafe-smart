@@ -3,7 +3,7 @@ package com.cafesmart.app.ui.screens.sale
 import com.cafesmart.app.ui.components.EncabezadoCalidad
 import com.cafesmart.app.ui.components.MensajeSinCafe
 import com.cafesmart.app.ui.components.TarjetaSeleccionarTodo
-import com.cafesmart.app.ui.components.Casilla
+import com.cafesmart.app.ui.components.TarjetaSubloteElegible
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,13 +16,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,15 +49,12 @@ import com.cafesmart.app.ui.theme.AppShapes
 import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.BorderDefault
 import com.cafesmart.app.ui.theme.CafesmartTheme
-import com.cafesmart.app.ui.theme.DividerOnBlue
 import com.cafesmart.app.ui.theme.ErrorText
 import com.cafesmart.app.ui.theme.OnPrimary
-import com.cafesmart.app.ui.theme.Primary
 import com.cafesmart.app.ui.theme.PrimaryDark
 import com.cafesmart.app.ui.theme.Spacing
 import com.cafesmart.app.ui.theme.SurfaceCard
 import com.cafesmart.app.ui.theme.SurfaceScreen
-import com.cafesmart.app.ui.theme.SurfaceSelected
 import com.cafesmart.app.ui.theme.SurfaceSoft
 import com.cafesmart.app.ui.theme.TextMuted
 import com.cafesmart.app.ui.theme.TextPrimary
@@ -222,50 +217,29 @@ private fun TarjetaSublote(
     onTerminarEdicion: () -> Unit,
     onCantidadChange: (String) -> Unit
 ) {
-    Surface(
-        onClick = onClick,
-        shape = AppShapes.medium,
-        color = if (fila.elegido) SurfaceSelected else SurfaceCard,
-        border = BorderStroke(
-            width = if (fila.elegido) 2.dp else 1.dp,
-            color = if (fila.elegido) Primary else BorderDefault
-        ),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+    TarjetaSubloteElegible(titulo = fila.titulo, detalle = fila.detalle, elegido = fila.elegido, onClick = onClick) {
+        if (editando) {
+            AppTextField(
+                label = "Cantidad a vender (kg)",
+                value = fila.cantidadCampo,
+                onValueChange = onCantidadChange,
+                placeholder = "Ej. 150",
+                keyboardType = KeyboardType.Decimal,
+                helper = fila.ayudaCantidad,
+                error = fila.errorCantidad
+            )
+            // "Listo" solo se activa cuando lo escrito sirve: asi la tarjeta nunca muestra una cantidad distinta a la del campo.
+            TextButton(onClick = onTerminarEdicion, enabled = fila.cantidadValida, modifier = Modifier.align(Alignment.End)) {
+                Text(text = "Listo", style = AppTypography.buttonLink)
+            }
+        } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(text = fila.titulo, style = AppTypography.titleCard)
-                    Text(text = fila.detalle, style = AppTypography.bodyMd)
+                    Text(text = "Cantidad a vender", style = AppTypography.caption)
+                    Text(text = fila.cantidadTexto, style = AppTypography.valueStrongBold)
                 }
-                Casilla(marcada = fila.elegido)
-            }
-            if (fila.elegido) {
-                HorizontalDivider(color = DividerOnBlue)
-                if (editando) {
-                    AppTextField(
-                        label = "Cantidad a vender (kg)",
-                        value = fila.cantidadCampo,
-                        onValueChange = onCantidadChange,
-                        placeholder = "Ej. 150",
-                        keyboardType = KeyboardType.Decimal,
-                        helper = fila.ayudaCantidad,
-                        error = fila.errorCantidad
-                    )
-                    // "Listo" solo se activa cuando lo escrito sirve: asi la tarjeta nunca muestra una cantidad distinta a la del campo.
-                    TextButton(onClick = onTerminarEdicion, enabled = fila.cantidadValida, modifier = Modifier.align(Alignment.End)) {
-                        Text(text = "Listo", style = AppTypography.buttonLink)
-                    }
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(text = "Cantidad a vender", style = AppTypography.caption)
-                            Text(text = fila.cantidadTexto, style = AppTypography.valueStrongBold)
-                        }
-                        TextButton(onClick = onEditar) {
-                            Text(text = "Cambiar", style = AppTypography.buttonLink)
-                        }
-                    }
+                TextButton(onClick = onEditar) {
+                    Text(text = "Cambiar", style = AppTypography.buttonLink)
                 }
             }
         }

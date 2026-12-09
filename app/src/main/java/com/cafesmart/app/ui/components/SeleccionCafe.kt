@@ -7,11 +7,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,6 +28,7 @@ import com.cafesmart.app.ui.theme.AppShapes
 import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.BorderDefault
 import com.cafesmart.app.ui.theme.BorderField
+import com.cafesmart.app.ui.theme.DividerOnBlue
 import com.cafesmart.app.ui.theme.ErrorBg
 import com.cafesmart.app.ui.theme.ErrorDot
 import com.cafesmart.app.ui.theme.ErrorText
@@ -36,6 +39,7 @@ import com.cafesmart.app.ui.theme.SuccessBg
 import com.cafesmart.app.ui.theme.SuccessDot
 import com.cafesmart.app.ui.theme.SuccessText
 import com.cafesmart.app.ui.theme.SurfaceCard
+import com.cafesmart.app.ui.theme.SurfaceSelected
 import com.cafesmart.app.ui.theme.WarningBg
 import com.cafesmart.app.ui.theme.WarningDot
 import com.cafesmart.app.ui.theme.WarningText
@@ -63,6 +67,44 @@ fun EtiquetaCalidad(calidad: Calidad, texto: String, rellenoHorizontal: Dp = Spa
     ) {
         Box(modifier = Modifier.size(8.dp).background(punto, CircleShape))
         Text(text = texto, style = AppTypography.pill.copy(color = letra))
+    }
+}
+
+/**
+ * Tarjeta de un sublote que se elige tocándola (Ventas y Secado). Ya elegida, bajo la línea muestra [contenidoElegido]
+ * (la cantidad con su botón "Cambiar" o el campo para editarla).
+ */
+@Composable
+fun TarjetaSubloteElegible(
+    titulo: String,
+    detalle: String,
+    elegido: Boolean,
+    onClick: () -> Unit,
+    contenidoElegido: @Composable ColumnScope.() -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = AppShapes.medium,
+        color = if (elegido) SurfaceSelected else SurfaceCard,
+        border = BorderStroke(
+            width = if (elegido) 2.dp else 1.dp,
+            color = if (elegido) Primary else BorderDefault
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = titulo, style = AppTypography.titleCard)
+                    Text(text = detalle, style = AppTypography.bodyMd)
+                }
+                Casilla(marcada = elegido)
+            }
+            if (elegido) {
+                HorizontalDivider(color = DividerOnBlue)
+                contenidoElegido()
+            }
+        }
     }
 }
 
