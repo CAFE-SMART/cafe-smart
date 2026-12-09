@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cafesmart.app.data.model.Calidad
@@ -134,4 +135,30 @@ fun TarjetaFecha(etiqueta: String, fecha: String, onCambiar: () -> Unit, modifie
             Text(text = "Cambiar", style = AppTypography.buttonLink)
         }
     }
+}
+
+/** Etiqueta de una calidad con su resumen ("Calidad buena · 2 sublotes · 200 kg"); sus sublotes van debajo. */
+@Composable
+fun EncabezadoCalidad(calidad: Calidad, etiqueta: String, resumen: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s8)
+    ) {
+        EtiquetaCalidad(calidad = calidad, texto = etiqueta)
+        Text(text = resumen, style = AppTypography.bodyMd)
+    }
+}
+
+/** Texto centrado que reemplaza la lista cuando no hay café para elegir. */
+@Composable
+fun MensajeSinCafe(texto: String) {
+    Text(
+        text = texto,
+        style = AppTypography.bodyMd,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.s20, vertical = Spacing.s20)
+    )
 }

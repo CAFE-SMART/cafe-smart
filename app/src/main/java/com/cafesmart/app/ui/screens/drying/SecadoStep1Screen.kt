@@ -1,8 +1,9 @@
 package com.cafesmart.app.ui.screens.drying
 
+import com.cafesmart.app.ui.components.EncabezadoCalidad
+import com.cafesmart.app.ui.components.MensajeSinCafe
 import com.cafesmart.app.ui.components.TarjetaSeleccionarTodo
 import com.cafesmart.app.ui.components.Casilla
-import com.cafesmart.app.ui.components.EtiquetaCalidad
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -27,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.cafesmart.app.data.model.SubloteConLote
@@ -52,7 +52,6 @@ import com.cafesmart.app.ui.theme.SurfaceScreen
 import com.cafesmart.app.ui.theme.SurfaceSelected
 import com.cafesmart.app.ui.theme.SurfaceSoft
 import com.cafesmart.app.viewmodel.drying.AjusteEnPantalla
-import com.cafesmart.app.viewmodel.drying.GrupoSecado
 import com.cafesmart.app.viewmodel.drying.SecadoUiState
 import com.cafesmart.app.viewmodel.drying.SubloteSecadoEnPantalla
 import kotlinx.coroutines.runBlocking
@@ -101,14 +100,7 @@ fun SecadoStep1Screen(
             val mensajeSinCafe = estado.mensajeSinCafe
             if (mensajeSinCafe != null) {
                 item(key = "sin_cafe") {
-                    Text(
-                        text = mensajeSinCafe,
-                        style = AppTypography.bodyMd,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = Spacing.s20, vertical = Spacing.s20)
-                    )
+                    MensajeSinCafe(mensajeSinCafe)
                 }
             } else {
                 item(key = "seleccionar_todo") {
@@ -123,7 +115,7 @@ fun SecadoStep1Screen(
                 }
                 estado.grupos.forEach { grupo ->
                     item(key = "calidad-${grupo.calidad.name}", contentType = "calidad") {
-                        EncabezadoGrupo(grupo, Modifier.padding(start = Spacing.s20, end = Spacing.s20, top = Spacing.s4))
+                        EncabezadoCalidad(grupo.calidad, grupo.etiqueta, grupo.resumen, Modifier.padding(start = Spacing.s20, end = Spacing.s20, top = Spacing.s4))
                     }
                     items(grupo.sublotes, key = { "sublote-${it.sublote.sublote.id}" }, contentType = { "sublote" }) { fila ->
                         Box(Modifier.padding(horizontal = Spacing.s20)) {
@@ -185,19 +177,6 @@ private fun AvisoSoloVerde() {
                 modifier = Modifier.weight(1f)
             )
         }
-    }
-}
-
-// Etiqueta de una calidad con su resumen ("Calidad buena · 2 sublotes · 200 kg"); sus sublotes van debajo.
-@Composable
-private fun EncabezadoGrupo(grupo: GrupoSecado, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s8)
-    ) {
-        EtiquetaCalidad(calidad = grupo.calidad, texto = grupo.etiqueta)
-        Text(text = grupo.resumen, style = AppTypography.bodyMd)
     }
 }
 

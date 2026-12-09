@@ -1,8 +1,9 @@
 package com.cafesmart.app.ui.screens.sale
 
+import com.cafesmart.app.ui.components.EncabezadoCalidad
+import com.cafesmart.app.ui.components.MensajeSinCafe
 import com.cafesmart.app.ui.components.TarjetaSeleccionarTodo
 import com.cafesmart.app.ui.components.Casilla
-import com.cafesmart.app.ui.components.EtiquetaCalidad
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.cafesmart.app.data.model.Calidad
@@ -64,7 +64,6 @@ import com.cafesmart.app.ui.theme.SurfaceSoft
 import com.cafesmart.app.ui.theme.TextMuted
 import com.cafesmart.app.ui.theme.TextPrimary
 import com.cafesmart.app.ui.theme.TextStrong
-import com.cafesmart.app.viewmodel.sale.GrupoCalidad
 import com.cafesmart.app.viewmodel.sale.PrecioEnPantalla
 import com.cafesmart.app.viewmodel.sale.SaleUiState
 import com.cafesmart.app.viewmodel.sale.SubloteEnPantalla
@@ -121,14 +120,7 @@ fun SaleStep2Screen(
             val mensajeSinCafe = estado.mensajeSinCafe
             if (mensajeSinCafe != null) {
                 item(key = "sin_cafe") {
-                    Text(
-                        text = mensajeSinCafe,
-                        style = AppTypography.bodyMd,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = Spacing.s20, vertical = Spacing.s20)
-                    )
+                    MensajeSinCafe(mensajeSinCafe)
                 }
             } else {
                 item(key = "seleccionar_todo") {
@@ -143,7 +135,7 @@ fun SaleStep2Screen(
                 }
                 estado.grupos.forEach { grupo ->
                     item(key = "calidad-${grupo.calidad.name}", contentType = "calidad") {
-                        EncabezadoGrupo(grupo, Modifier.padding(start = Spacing.s20, end = Spacing.s20, top = Spacing.s4))
+                        EncabezadoCalidad(grupo.calidad, grupo.etiqueta, grupo.resumen, Modifier.padding(start = Spacing.s20, end = Spacing.s20, top = Spacing.s4))
                     }
                     items(grupo.sublotes, key = { "sublote-${it.sublote.sublote.id}" }, contentType = { "sublote" }) { fila ->
                         val id = fila.sublote.sublote.id
@@ -217,19 +209,6 @@ private fun SelectorTipoCafe(tipos: List<TipoCafe>, elegido: TipoCafe, onTipoCaf
                 )
             }
         }
-    }
-}
-
-// Etiqueta de una calidad con su resumen; debajo van sus sublotes y, si hay alguno elegido, el precio de esa calidad.
-@Composable
-private fun EncabezadoGrupo(grupo: GrupoCalidad, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s8)
-    ) {
-        EtiquetaCalidad(calidad = grupo.calidad, texto = grupo.etiqueta)
-        Text(text = grupo.resumen, style = AppTypography.bodyMd)
     }
 }
 
