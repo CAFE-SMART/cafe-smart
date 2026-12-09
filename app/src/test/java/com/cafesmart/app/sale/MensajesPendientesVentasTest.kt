@@ -5,10 +5,12 @@ import com.cafesmart.app.data.model.TipoDocumento
 import com.cafesmart.app.data.sale.ModoCliente
 import com.cafesmart.app.data.sale.clientesDeEjemplo
 import com.cafesmart.app.viewmodel.purchase.MENSAJE_PRECIO
+import com.cafesmart.app.viewmodel.sale.CampoCliente
 import com.cafesmart.app.viewmodel.sale.MENSAJE_REVISA_CAMPOS
 import com.cafesmart.app.viewmodel.sale.SaleViewModel
 import com.cafesmart.app.viewmodel.sale.mensajePrecioPendiente
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -16,7 +18,8 @@ import org.junit.Rule
 import org.junit.Test
 
 // Texto sobre "Continuar" que dice que falta en el paso 1 y en el paso 2 de Ventas.
-// Regla de oro: hay mensaje justo cuando el boton esta deshabilitado (salvo el minimo de kg, que ya se ve en rojo).
+// Regla de oro: hay mensaje justo cuando el boton esta deshabilitado (salvo el minimo de kg, que ya se ve en rojo,
+// y "Cliente nuevo" sin tocar, que queda neutro hasta que se sale de un campo).
 class MensajesPendientesVentasTest {
 
     @get:Rule val principal = PrincipalDeVentasRule()
@@ -54,8 +57,17 @@ class MensajesPendientesVentasTest {
     }
 
     @Test
-    fun paso1_clienteNuevoVacioPideElDocumento() {
+    fun paso1_clienteNuevoSinTocarNoMuestraAvisos() {
         val vm = viewModelDeVentasDePrueba().apply { elegirModo(ModoCliente.NUEVO) }
+        // Igual que "Productor nuevo": el boton sigue deshabilitado, pero sin rojo ni aviso general.
+        assertNull(vm.paso1())
+        assertNull(vm.uiState.value.documentoError)
+        assertFalse(vm.uiState.value.continuarPaso1Habilitado)
+    }
+
+    @Test
+    fun paso1_clienteNuevoAlSalirDelDocumentoVacioPideElDocumento() {
+        val vm = viewModelDeVentasDePrueba().apply { conClienteNuevoVisitado(CampoCliente.DOCUMENTO) }
         assertEquals(MENSAJE_REVISA_CAMPOS, vm.paso1())
         assertEquals("Escribe el documento del cliente.", vm.uiState.value.documentoError)
     }
@@ -63,7 +75,7 @@ class MensajesPendientesVentasTest {
     @Test
     fun paso1_clienteNuevoConDocumentoCortoMuestraSuError() {
         val vm = viewModelDeVentasDePrueba().apply {
-            elegirModo(ModoCliente.NUEVO)
+            conClienteNuevoVisitado()
             cambiarDocumento("123")
         }
         assertEquals(MENSAJE_REVISA_CAMPOS, vm.paso1())
@@ -73,7 +85,7 @@ class MensajesPendientesVentasTest {
     @Test
     fun paso1_clienteNuevoConDocumentoBuenoPideElNombre() {
         val vm = viewModelDeVentasDePrueba().apply {
-            elegirModo(ModoCliente.NUEVO)
+            conClienteNuevoVisitado()
             cambiarDocumento("1112223334")
         }
         assertEquals(MENSAJE_REVISA_CAMPOS, vm.paso1())
@@ -83,7 +95,7 @@ class MensajesPendientesVentasTest {
     @Test
     fun paso1_clienteNuevoEmpresaSinNombrePideElNombreDeLaEmpresa() {
         val vm = viewModelDeVentasDePrueba().apply {
-            elegirModo(ModoCliente.NUEVO)
+            conClienteNuevoVisitado()
             cambiarTipoDocumento(TipoDocumento.NIT)
             cambiarDocumento("800987654")
         }
@@ -94,7 +106,7 @@ class MensajesPendientesVentasTest {
     @Test
     fun paso1_clienteNuevoConSoloUnNombreMuestraSuError() {
         val vm = viewModelDeVentasDePrueba().apply {
-            elegirModo(ModoCliente.NUEVO)
+            conClienteNuevoVisitado()
             cambiarDocumento("1112223334")
             cambiarNombre("Juan")
         }
@@ -105,7 +117,7 @@ class MensajesPendientesVentasTest {
     @Test
     fun paso1_clienteNuevoConCelularMalMuestraSuError() {
         val vm = viewModelDeVentasDePrueba().apply {
-            elegirModo(ModoCliente.NUEVO)
+            conClienteNuevoVisitado()
             cambiarDocumento("1112223334")
             cambiarNombre("Juan Pérez")
             cambiarTelefono("123")
@@ -117,7 +129,7 @@ class MensajesPendientesVentasTest {
     @Test
     fun paso1_clienteNuevoCompletoNoTieneMensajeYElBotonSeHabilita() {
         val vm = viewModelDeVentasDePrueba().apply {
-            elegirModo(ModoCliente.NUEVO)
+            conClienteNuevoVisitado()
             cambiarDocumento("1112223334")
             cambiarNombre("Juan Pérez")
             cambiarTelefono("3101234567")
@@ -129,7 +141,7 @@ class MensajesPendientesVentasTest {
     @Test
     fun paso1_clienteNuevoSinCelularEsValidoPorqueEsOpcional() {
         val vm = viewModelDeVentasDePrueba().apply {
-            elegirModo(ModoCliente.NUEVO)
+            conClienteNuevoVisitado()
             cambiarDocumento("1112223334")
             cambiarNombre("Juan Pérez")
         }
@@ -140,7 +152,7 @@ class MensajesPendientesVentasTest {
     fun paso1_documentoYaRegistradoAvisa() {
         val repetido = clientesDeEjemplo.first().documento
         val vm = viewModelDeVentasDePrueba().apply {
-            elegirModo(ModoCliente.NUEVO)
+            conClienteNuevoVisitado()
             cambiarDocumento(repetido)
         }
         assertEquals(MENSAJE_REVISA_CAMPOS, vm.paso1())
@@ -155,7 +167,8 @@ class MensajesPendientesVentasTest {
             { it.elegirModo(ModoCliente.REGISTRADO) },
             { it.elegirCliente(clientesDeEjemplo.first()) },
             { it.elegirModo(ModoCliente.SIN_REGISTRAR) },
-            { it.elegirModo(ModoCliente.NUEVO) },
+            // Con los campos ya visitados (entrar y salir), cada campo pendiente se ve en rojo.
+            { it.conClienteNuevoVisitado() },
             { it.cambiarDocumento("1112223334") },
             { it.cambiarNombre("Juan Pérez") },
             { it.cambiarTelefono("99") },
@@ -275,7 +288,7 @@ class MensajesPendientesVentasTest {
 
     @Test
     fun paso1_conUnCampoMarcado_elErrorExactoEstaSoloEnElCampoYAbajoVaElAvisoGeneral() {
-        val vm = viewModelDeVentasDePrueba().apply { elegirModo(ModoCliente.NUEVO) }
+        val vm = viewModelDeVentasDePrueba().apply { conClienteNuevoVisitado() }
         assertEquals("Escribe el documento del cliente.", vm.uiState.value.documentoError)
         assertEquals(MENSAJE_REVISA_CAMPOS, vm.paso1())
         vm.cambiarDocumento("1112223334")

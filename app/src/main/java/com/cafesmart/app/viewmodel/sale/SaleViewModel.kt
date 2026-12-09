@@ -132,6 +132,8 @@ data class SaleUiState(
     val busquedaLista: String = "",
     // Lo que se va escribiendo en la tarjeta "Cliente nuevo"
     val nuevoCliente: NuevoCliente = NuevoCliente(),
+    // Campos de "Cliente nuevo" de los que la persona ya salio: solo esos pueden marcarse en rojo.
+    val camposVisitados: Set<CampoCliente> = emptySet(),
     // Cliente que se modifica en la hoja "Clientes" (null mientras se ve la lista) y lo que se va escribiendo
     val clienteEnEdicion: Cliente? = null,
     val datosEdicion: NuevoCliente = NuevoCliente(),
@@ -212,15 +214,15 @@ data class SaleUiState(
     val esEmpresa: Boolean
         get() = nuevoCliente.tipo == TipoDocumento.NIT
 
-    // Se marca el primer campo que falta (documento, luego nombre) y los que tienen algo escrito mal.
+    // Cada campo se marca en rojo solo despues de visitarlo (entrar y salir) con un valor que no sirve.
     val documentoError: String?
-        get() = errorDocumentoNuevo(nuevoCliente, clientes, nuevoSeleccionado)
+        get() = errorDocumentoNuevo(nuevoCliente, clientes, nuevoSeleccionado && CampoCliente.DOCUMENTO in camposVisitados)
 
     val nombreError: String?
-        get() = errorNombreNuevo(nuevoCliente, clientes, nuevoSeleccionado)
+        get() = errorNombreNuevo(nuevoCliente, nuevoSeleccionado && CampoCliente.NOMBRE in camposVisitados)
 
     val telefonoError: String?
-        get() = validarTelefono(nuevoCliente.telefono)
+        get() = errorTelefonoNuevo(nuevoCliente, nuevoSeleccionado && CampoCliente.TELEFONO in camposVisitados)
 
     // Modificar cliente: el documento del propio cliente no cuenta como repetido.
     private val clientesSinElEditado: List<Cliente>
@@ -247,7 +249,7 @@ data class SaleUiState(
 
     // Texto sobre "Continuar" que dice que falta (null cuando ya se puede continuar).
     val mensajePendientePaso1: String?
-        get() = cargaSublote.aviso ?: mensajePendientePaso1(modo, cliente, nuevoCliente, clientes)
+        get() = cargaSublote.aviso ?: mensajePendientePaso1(modo, cliente, nuevoCliente, clientes, camposVisitados)
 
     // A quien se le vende: el cliente elegido, o null cuando es "Sin registrar" (Venta.clienteId = null).
     val clienteDeLaVenta: Cliente?
@@ -649,7 +651,18 @@ class SaleViewModel(
 
     fun elegirModo(modo: ModoCliente) {
         if (_uiState.value.guardando) return
-        _uiState.value = _uiState.value.copy(modo = modo)
+        val actual = _uiState.value
+        if (actual.modo == modo) return
+        // Al cambiar de opcion se reinicia lo visitado: "Cliente nuevo" abre neutro y solo marca lo que ya tenia texto.
+        _uiState.value = actual.copy(modo = modo, camposVisitados = camposConTexto(actual.nuevoCliente))
+    }
+
+    // La vista avisa cuando la persona sale de un campo de "Cliente nuevo": desde ahi su error se puede ver.
+    fun salirDeCampoCliente(campo: CampoCliente) {
+        val actual = _uiState.value
+        // Al cambiar de opcion la tarjeta se cierra y el campo pierde el foco: eso no cuenta como visita.
+        if (actual.modo != ModoCliente.NUEVO || campo in actual.camposVisitados) return
+        _uiState.value = actual.copy(camposVisitados = actual.camposVisitados + campo)
     }
 
     fun cambiarBusqueda(texto: String) {
@@ -767,7 +780,9 @@ class SaleViewModel(
         // Un segundo toque mientras se guarda el primero no hace nada: no se guarda dos veces ni se navega dos veces.
         if (estado.guardandoCliente) return
         val nuevo = crearCliente(estado.nuevoCliente)
-        _uiState.update { it.copy(errorCliente = null, guardandoCliente = true) }
+        // Intento de envio: todos los campos cuentan como visitados. Si Room avisa que el documento ya existia,
+        // el rojo se ve aunque la persona no haya salido del campo.
+        _uiState.update { it.copy(errorCliente = null, guardandoCliente = true, camposVisitados = CampoCliente.entries.toSet()) }
         viewModelScope.launch {
             try {
                 when (val resultado = repositorio.guardarCliente(nuevo)) {
@@ -779,6 +794,7 @@ class SaleViewModel(
                                 cliente = resultado.cliente,
                                 modo = ModoCliente.REGISTRADO,
                                 nuevoCliente = NuevoCliente(),
+                                camposVisitados = emptySet(),
                                 busqueda = ""
                             )
                         }

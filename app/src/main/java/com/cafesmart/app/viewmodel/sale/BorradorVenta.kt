@@ -85,6 +85,8 @@ data class BorradorVenta(
             modo = modo,
             cliente = cliente,
             nuevoCliente = nuevoCliente,
+            // Lo recuperado con texto cuenta como visitado: si quedo mal, se ve en rojo para corregirlo.
+            camposVisitados = camposConTexto(nuevoCliente),
             tipoCafe = tipoCafe,
             elegidos = validos,
             textosCantidad = textosCantidad.filterKeys { it in idsValidos },

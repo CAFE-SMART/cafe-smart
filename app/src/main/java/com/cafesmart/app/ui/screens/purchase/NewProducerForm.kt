@@ -23,6 +23,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.cafesmart.app.data.model.TipoDocumento
 import com.cafesmart.app.ui.components.AppTextField
+import com.cafesmart.app.ui.components.alSalirDelCampo
 import com.cafesmart.app.ui.components.AppIcons
 import com.cafesmart.app.ui.components.ChoiceButton
 import com.cafesmart.app.ui.components.ContinueButton
@@ -99,6 +100,7 @@ fun NewProducerForm(
 
 // Los cuatro campos de una persona (tipo de documento, documento, nombre y celular): los usan las hojas
 // "Productor nuevo" y "Modificar productor" y la tarjeta "Cliente nuevo" de Ventas.
+// Los avisos al salir de cada campo son opcionales: los usa Ventas para validar al salir; Compras no los pasa.
 @Composable
 fun CamposPersona(
     esEmpresa: Boolean,
@@ -111,7 +113,10 @@ fun CamposPersona(
     onTipoDocumentoChange: (TipoDocumento) -> Unit,
     onDocumentoChange: (String) -> Unit,
     onNombreChange: (String) -> Unit,
-    onTelefonoChange: (String) -> Unit
+    onTelefonoChange: (String) -> Unit,
+    onDocumentoSalir: () -> Unit = {},
+    onNombreSalir: () -> Unit = {},
+    onTelefonoSalir: () -> Unit = {}
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s16)) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
@@ -138,6 +143,7 @@ fun CamposPersona(
             label = "Número de documento",
             value = documento,
             onValueChange = onDocumentoChange,
+            modifier = Modifier.alSalirDelCampo(onDocumentoSalir),
             // El ejemplo cambia segun el tipo de documento.
             placeholder = if (esEmpresa) "Ej. 9001234567" else "Ej. 1114059684",
             // Abre el teclado numerico.
@@ -150,6 +156,7 @@ fun CamposPersona(
             label = if (esEmpresa) "Nombre de la empresa" else "Nombre completo",
             value = nombre,
             onValueChange = onNombreChange,
+            modifier = Modifier.alSalirDelCampo(onNombreSalir),
             placeholder = if (esEmpresa) "Ej. Café Los Alpes" else "Ej. Pepito Pérez",
             // El máximo se ve mientras se escribe ("Solo letras. 12/30").
             helper = ayudaNombre(nombre, if (esEmpresa) TipoDocumento.NIT else TipoDocumento.CC),
@@ -159,6 +166,7 @@ fun CamposPersona(
             label = "Celular (opcional)",
             value = telefono,
             onValueChange = onTelefonoChange,
+            modifier = Modifier.alSalirDelCampo(onTelefonoSalir),
             placeholder = "Ej. 3001234567",
             helper = "10 números, empieza por 3.",
             // Abre el teclado de telefono.

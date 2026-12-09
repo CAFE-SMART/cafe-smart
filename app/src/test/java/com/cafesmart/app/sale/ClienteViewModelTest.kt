@@ -7,6 +7,7 @@ import com.cafesmart.app.data.sale.ModoCliente
 import com.cafesmart.app.data.sale.NuevoCliente
 import com.cafesmart.app.data.sale.clientesDeEjemplo
 import com.cafesmart.app.viewmodel.purchase.SIN_RESULTADOS
+import com.cafesmart.app.viewmodel.sale.CampoCliente
 import com.cafesmart.app.viewmodel.sale.SaleUiState
 import com.cafesmart.app.viewmodel.sale.SaleViewModel
 import org.junit.Assert.assertEquals
@@ -312,21 +313,95 @@ class ClienteViewModelTest {
     // ---------- Formulario "Cliente nuevo" (Figma: "Cliente nuevo") ----------
 
     @Test
-    fun nuevo_sinEscribirNada_continuarEstaDeshabilitadoYSoloSeMarcaElDocumento() {
+    fun nuevo_sinEscribirNada_continuarEstaDeshabilitadoYNingunCampoSeMarca() {
         val viewModel = viewModelDeVentasDePrueba()
         viewModel.elegirModo(ModoCliente.NUEVO)
         val estado = viewModel.uiState.value
         assertFalse(estado.continuarPaso1Habilitado)
-        // Solo el primer campo que falta: el documento. El nombre se marca cuando el documento ya esta bien.
+        // Al abrir el formulario todo queda neutro (solo la ayuda), igual que "Productor nuevo" en Compras.
+        assertNull(estado.documentoError)
+        assertNull(estado.nombreError)
+        assertNull(estado.telefonoError)
+        assertNull(estado.mensajePendientePaso1)
+    }
+
+    @Test
+    fun nuevo_alSalirDelDocumentoVacio_seMarcaSoloEseCampo() {
+        val viewModel = viewModelDeVentasDePrueba().conClienteNuevoVisitado(CampoCliente.DOCUMENTO)
+        val estado = viewModel.uiState.value
         assertEquals("Escribe el documento del cliente.", estado.documentoError)
         assertNull(estado.nombreError)
         assertNull(estado.telefonoError)
     }
 
     @Test
-    fun nuevo_conDocumentoBueno_seMarcaElNombreVacio() {
+    fun nuevo_mientrasSeEscribeSinSalir_noSeMarcaElError() {
         val viewModel = viewModelDeVentasDePrueba()
         viewModel.elegirModo(ModoCliente.NUEVO)
+        viewModel.cambiarDocumento("123")
+        assertNull(viewModel.uiState.value.documentoError)
+        viewModel.salirDeCampoCliente(CampoCliente.DOCUMENTO)
+        assertEquals("La cédula debe tener entre 6 y 10 números.", viewModel.uiState.value.documentoError)
+    }
+
+    @Test
+    fun nuevo_alCorregirUnCampoEnRojo_elErrorSeQuitaEnseguida() {
+        val viewModel = viewModelDeVentasDePrueba().conClienteNuevoVisitado(CampoCliente.DOCUMENTO)
+        viewModel.cambiarDocumento("12345")
+        assertEquals("La cédula debe tener entre 6 y 10 números.", viewModel.uiState.value.documentoError)
+        viewModel.cambiarDocumento("123456")
+        assertNull(viewModel.uiState.value.documentoError)
+    }
+
+    @Test
+    fun nuevo_alCambiarDeOpcion_seReinicianLosCamposVisitados() {
+        val viewModel = viewModelDeVentasDePrueba().conClienteNuevoVisitado()
+        assertEquals("Escribe el documento del cliente.", viewModel.uiState.value.documentoError)
+        viewModel.elegirModo(ModoCliente.SIN_REGISTRAR)
+        viewModel.elegirModo(ModoCliente.NUEVO)
+        val estado = viewModel.uiState.value
+        assertNull(estado.documentoError)
+        assertNull(estado.nombreError)
+        assertNull(estado.mensajePendientePaso1)
+    }
+
+    @Test
+    fun nuevo_alVolverConTextoMalo_eseCampoSigueEnRojo() {
+        val viewModel = viewModelDeVentasDePrueba()
+        viewModel.elegirModo(ModoCliente.NUEVO)
+        viewModel.cambiarDocumento("123")
+        viewModel.elegirModo(ModoCliente.REGISTRADO)
+        viewModel.elegirModo(ModoCliente.NUEVO)
+        // Lo que ya tenia texto cuenta como visitado; el nombre vacio sigue neutro.
+        assertEquals("La cédula debe tener entre 6 y 10 números.", viewModel.uiState.value.documentoError)
+        assertNull(viewModel.uiState.value.nombreError)
+    }
+
+    @Test
+    fun nuevo_siRoomDiceQueElDocumentoYaExistia_seMarcaAunqueNoSeHayaSalidoDelCampo() {
+        val repositorio = RepositorioDeVentasFalso(clientesDeEjemplo)
+        val viewModel = viewModelDeVentasDePrueba(repositorio)
+        // Otro registro guardo ese documento despues de leer la lista: la copia del ViewModel esta desactualizada.
+        repositorio.clientes += Cliente(id = 99, nombre = "Ana Gómez", documento = "1112223334", tipoDocumento = TipoDocumento.CC, telefono = "")
+        viewModel.elegirModo(ModoCliente.NUEVO)
+        viewModel.cambiarDocumento("1112223334")
+        viewModel.cambiarNombre("Juan Pérez")
+        viewModel.continuarPaso1()
+        assertEquals("Este documento ya está registrado. Verifica en tu lista.", viewModel.uiState.value.documentoError)
+    }
+
+    @Test
+    fun nuevo_salirDeUnCampoFueraDeClienteNuevo_noCuentaComoVisita() {
+        val viewModel = viewModelDeVentasDePrueba()
+        viewModel.elegirModo(ModoCliente.REGISTRADO)
+        viewModel.salirDeCampoCliente(CampoCliente.DOCUMENTO)
+        viewModel.elegirModo(ModoCliente.NUEVO)
+        assertNull(viewModel.uiState.value.documentoError)
+    }
+
+    @Test
+    fun nuevo_conDocumentoBueno_alSalirDelNombreVacioSeMarca() {
+        val viewModel = viewModelDeVentasDePrueba().conClienteNuevoVisitado()
         viewModel.cambiarDocumento("1112223334")
         val estado = viewModel.uiState.value
         assertNull(estado.documentoError)
@@ -335,8 +410,7 @@ class ClienteViewModelTest {
 
     @Test
     fun nuevo_empresaSinNombre_pideElNombreDeLaEmpresa() {
-        val viewModel = viewModelDeVentasDePrueba()
-        viewModel.elegirModo(ModoCliente.NUEVO)
+        val viewModel = viewModelDeVentasDePrueba().conClienteNuevoVisitado()
         viewModel.cambiarTipoDocumento(TipoDocumento.NIT)
         viewModel.cambiarDocumento("800987654")
         assertEquals("Escribe el nombre de la empresa.", viewModel.uiState.value.nombreError)
@@ -452,7 +526,7 @@ class ClienteViewModelTest {
 
     @Test
     fun error_cedulaConMenosDeSeisNumeros() {
-        val viewModel = viewModelDeVentasDePrueba()
+        val viewModel = viewModelDeVentasDePrueba().conClienteNuevoVisitado()
         viewModel.cambiarDocumento("12345")
         assertEquals("La cédula debe tener entre 6 y 10 números.", viewModel.uiState.value.documentoError)
         viewModel.cambiarDocumento("123456")
@@ -461,7 +535,7 @@ class ClienteViewModelTest {
 
     @Test
     fun error_nitConMenosDeNueveNumeros() {
-        val viewModel = viewModelDeVentasDePrueba()
+        val viewModel = viewModelDeVentasDePrueba().conClienteNuevoVisitado()
         viewModel.cambiarTipoDocumento(TipoDocumento.NIT)
         viewModel.cambiarDocumento("12345678")
         assertEquals("El NIT debe tener 9 o 10 números.", viewModel.uiState.value.documentoError)
@@ -471,7 +545,7 @@ class ClienteViewModelTest {
 
     @Test
     fun error_alCambiarDeTipoElMismoNumeroSeRevisaConLaReglaNueva() {
-        val viewModel = viewModelDeVentasDePrueba()
+        val viewModel = viewModelDeVentasDePrueba().conClienteNuevoVisitado()
         viewModel.cambiarDocumento("1234567")
         assertNull(viewModel.uiState.value.documentoError)
         viewModel.cambiarTipoDocumento(TipoDocumento.NIT)
@@ -480,14 +554,14 @@ class ClienteViewModelTest {
 
     @Test
     fun error_documentoDeUnClienteYaRegistrado() {
-        val viewModel = viewModelDeVentasDePrueba()
+        val viewModel = viewModelDeVentasDePrueba().conClienteNuevoVisitado()
         viewModel.cambiarDocumento("16780012")
         assertEquals("Este documento ya está registrado. Verifica en tu lista.", viewModel.uiState.value.documentoError)
     }
 
     @Test
     fun error_nombreDePersonaNecesitaNombreYApellido() {
-        val viewModel = viewModelDeVentasDePrueba()
+        val viewModel = viewModelDeVentasDePrueba().conClienteNuevoVisitado()
         viewModel.cambiarNombre("Juan")
         assertEquals("Escribe tu nombre y apellido.", viewModel.uiState.value.nombreError)
         viewModel.cambiarNombre("Juan P")
@@ -498,7 +572,7 @@ class ClienteViewModelTest {
 
     @Test
     fun error_nombreDeEmpresaBastaConUnaPalabra() {
-        val viewModel = viewModelDeVentasDePrueba()
+        val viewModel = viewModelDeVentasDePrueba().conClienteNuevoVisitado()
         viewModel.cambiarTipoDocumento(TipoDocumento.NIT)
         viewModel.cambiarNombre("Alpes")
         assertNull(viewModel.uiState.value.nombreError)
@@ -506,7 +580,7 @@ class ClienteViewModelTest {
 
     @Test
     fun error_celularFueraDeFormato() {
-        val viewModel = viewModelDeVentasDePrueba()
+        val viewModel = viewModelDeVentasDePrueba().conClienteNuevoVisitado()
         val mensaje = "Recuerda, tu celular debe tener 10 números y empezar por el 3."
         viewModel.cambiarTelefono("6012345678")
         assertEquals(mensaje, viewModel.uiState.value.telefonoError)
@@ -518,14 +592,15 @@ class ClienteViewModelTest {
 
     @Test
     fun error_celularVacioNoEsError() {
-        val viewModel = viewModelDeVentasDePrueba()
+        val viewModel = viewModelDeVentasDePrueba().conClienteNuevoVisitado()
         viewModel.cambiarTelefono("")
         assertNull(viewModel.uiState.value.telefonoError)
     }
 
     @Test
-    fun error_noHayErroresMientrasLosCamposEstanVacios() {
+    fun error_noHayErroresMientrasLosCamposNoSeHanVisitado() {
         val viewModel = viewModelDeVentasDePrueba()
+        viewModel.elegirModo(ModoCliente.NUEVO)
         viewModel.cambiarDocumento("")
         viewModel.cambiarNombre("")
         viewModel.cambiarTelefono("")
@@ -641,7 +716,7 @@ class ClienteViewModelTest {
         val viewModel = viewModelDeVentasDePrueba()
         viewModel.escribirClienteValido()
         viewModel.continuarPaso1()
-        viewModel.elegirModo(ModoCliente.NUEVO)
+        viewModel.conClienteNuevoVisitado()
         viewModel.cambiarDocumento("1114059684")
         assertEquals("Este documento ya está registrado. Verifica en tu lista.", viewModel.uiState.value.documentoError)
     }

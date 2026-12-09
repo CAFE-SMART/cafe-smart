@@ -38,6 +38,7 @@ import com.cafesmart.app.ui.theme.CafesmartTheme
 import com.cafesmart.app.ui.theme.ErrorText
 import com.cafesmart.app.ui.theme.Spacing
 import com.cafesmart.app.ui.theme.SurfaceScreen
+import com.cafesmart.app.viewmodel.sale.CampoCliente
 import com.cafesmart.app.viewmodel.sale.SaleUiState
 
 // Buscador de los clientes: el Figma de Ventas dice "documento" en lugar de "cédula o NIT".
@@ -66,6 +67,7 @@ fun SaleStep1Screen(
     onNombreChange: (String) -> Unit,
     onTelefonoChange: (String) -> Unit,
     onContinuar: () -> Unit,
+    onSalirDeCampo: (CampoCliente) -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onHistorial: (() -> Unit)? = null,
@@ -163,7 +165,11 @@ fun SaleStep1Screen(
                         onTipoDocumentoChange = onTipoDocumentoChange,
                         onDocumentoChange = onDocumentoChange,
                         onNombreChange = onNombreChange,
-                        onTelefonoChange = onTelefonoChange
+                        onTelefonoChange = onTelefonoChange,
+                        // Al salir de un campo, el ViewModel ya puede marcarlo en rojo si quedo mal.
+                        onDocumentoSalir = { onSalirDeCampo(CampoCliente.DOCUMENTO) },
+                        onNombreSalir = { onSalirDeCampo(CampoCliente.NOMBRE) },
+                        onTelefonoSalir = { onSalirDeCampo(CampoCliente.TELEFONO) }
                     )
                 }
             }
