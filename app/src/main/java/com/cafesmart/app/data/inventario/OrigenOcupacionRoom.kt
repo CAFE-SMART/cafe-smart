@@ -5,7 +5,6 @@ import com.cafesmart.app.data.model.EPSILON_KG
 import com.cafesmart.app.viewmodel.inventory.redondearKg
 
 // Kilos que hay hoy en la bodega, leídos de los sublotes guardados en Room.
-// Reemplaza a OcupacionDeEjemplo en AppNavHost (Compras y Capacidad de bodega).
 
 class OrigenOcupacionRoom(private val subloteDao: SubloteDao) : OrigenOcupacion {
 

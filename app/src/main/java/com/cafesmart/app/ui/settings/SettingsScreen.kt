@@ -155,8 +155,7 @@ fun SettingsScreen(
                         onInformacionEmpresa = onInformacionEmpresa,
                         onGastosOperativos = onGastosOperativos,
                         onLimitesEntrada = onLimitesEntrada,
-                        onProcesoSecado = onProcesoSecado,
-                        proximamente = proximamente
+                        onProcesoSecado = onProcesoSecado
                     )
                     PestanaAjustes.BODEGA -> OpcionesBodega(onCapacidadBodega, proximamente)
                     PestanaAjustes.CALIDADES -> OpcionesCalidades(proximamente)
@@ -265,7 +264,6 @@ private fun OpcionesNegocio(
     onGastosOperativos: () -> Unit,
     onLimitesEntrada: () -> Unit,
     onProcesoSecado: () -> Unit,
-    proximamente: () -> Unit,
 ) {
     TituloSeccion("Configuración del negocio")
     // Si ya hay negocio guardado, se muestra su nombre; si no, se invita a completarlo.
