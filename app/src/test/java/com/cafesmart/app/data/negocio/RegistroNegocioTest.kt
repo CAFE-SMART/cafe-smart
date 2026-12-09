@@ -1,7 +1,7 @@
 package com.cafesmart.app.data.negocio
 
 import com.cafesmart.app.data.local.NegocioEntity
-import com.cafesmart.app.ui.auth.BusinessType
+import com.cafesmart.app.viewmodel.auth.BusinessType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map

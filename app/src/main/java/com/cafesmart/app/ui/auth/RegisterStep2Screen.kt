@@ -1,6 +1,8 @@
 
 package com.cafesmart.app.ui.auth
 
+import com.cafesmart.app.viewmodel.auth.AuthPage
+import com.cafesmart.app.viewmodel.auth.AuthUiState
 import com.cafesmart.app.viewmodel.purchase.NOMBRE_MAX
 import com.cafesmart.app.viewmodel.purchase.limpiarNombre
 

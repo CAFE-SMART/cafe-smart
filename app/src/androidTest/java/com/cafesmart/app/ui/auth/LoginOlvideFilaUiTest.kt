@@ -1,5 +1,6 @@
 package com.cafesmart.app.ui.auth
 
+import com.cafesmart.app.viewmodel.auth.AuthViewModel
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.junit4.createComposeRule

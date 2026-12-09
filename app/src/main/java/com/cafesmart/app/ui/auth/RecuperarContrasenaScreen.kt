@@ -1,5 +1,7 @@
 package com.cafesmart.app.ui.auth
 
+import com.cafesmart.app.viewmodel.auth.ERROR_CORREO_INVALIDO
+import com.cafesmart.app.viewmodel.auth.RecuperarContrasenaUiState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

@@ -7,6 +7,10 @@ package com.cafesmart.app.ui.auth
 
 // Permite crear funciones que muestran interfaces
 // gráficas utilizando Jetpack Compose
+import com.cafesmart.app.viewmodel.auth.AuthPage
+import com.cafesmart.app.viewmodel.auth.AuthViewModel
+import com.cafesmart.app.viewmodel.auth.LoginCredentials
+import com.cafesmart.app.viewmodel.auth.RegistrationData
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue

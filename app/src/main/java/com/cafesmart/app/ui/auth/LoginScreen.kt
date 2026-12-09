@@ -6,6 +6,7 @@ package com.cafesmart.app.ui.auth
 // ============================================================
 
 // Permite mostrar imágenes y aplicar fondos
+import com.cafesmart.app.viewmodel.auth.AuthUiState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 

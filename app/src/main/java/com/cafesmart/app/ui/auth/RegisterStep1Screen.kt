@@ -6,6 +6,9 @@ package com.cafesmart.app.ui.auth
 // ============================================================
 
 // Permite establecer fondos y bordes
+import com.cafesmart.app.viewmodel.auth.AuthPage
+import com.cafesmart.app.viewmodel.auth.AuthUiState
+import com.cafesmart.app.viewmodel.auth.BusinessType
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 

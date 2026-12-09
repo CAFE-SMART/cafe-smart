@@ -29,7 +29,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.cafesmart.app.ui.auth.AuthField
 import com.cafesmart.app.ui.auth.BusinessChoice
-import com.cafesmart.app.ui.auth.BusinessType
+import com.cafesmart.app.viewmodel.auth.BusinessType
 import com.cafesmart.app.ui.components.AvisoSuperior
 import com.cafesmart.app.ui.components.BackArrow
 import com.cafesmart.app.ui.theme.AppShapes

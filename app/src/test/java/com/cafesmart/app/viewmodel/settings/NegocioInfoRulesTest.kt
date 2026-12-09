@@ -1,7 +1,7 @@
 package com.cafesmart.app.viewmodel.settings
 
 import com.cafesmart.app.data.local.NegocioEntity
-import com.cafesmart.app.ui.auth.BusinessType
+import com.cafesmart.app.viewmodel.auth.BusinessType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

@@ -1,5 +1,5 @@
 
-package com.cafesmart.app.ui.auth
+package com.cafesmart.app.viewmodel.auth
 
 // ============================================================
 // IMPORTACIONES NECESARIAS
@@ -12,6 +12,7 @@ package com.cafesmart.app.ui.auth
 // Permite modificar valores de estado usando "by"
 
 // Clase base para implementar el patrón MVVM
+import com.cafesmart.app.ui.auth.contrasenaValida
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cafesmart.app.data.auth.AuthError

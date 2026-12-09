@@ -2,7 +2,7 @@ package com.cafesmart.app.data.session
 
 import com.cafesmart.app.data.auth.AuthRepository
 import com.cafesmart.app.data.auth.AuthResult
-import com.cafesmart.app.ui.auth.AuthViewModel
+import com.cafesmart.app.viewmodel.auth.AuthViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

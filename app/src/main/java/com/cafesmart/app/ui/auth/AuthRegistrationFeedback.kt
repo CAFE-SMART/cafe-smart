@@ -6,6 +6,8 @@ package com.cafesmart.app.ui.auth
 // ============================================================
 
 // Permite crear componentes de interfaz con Jetpack Compose
+import com.cafesmart.app.viewmodel.auth.BusinessType
+import com.cafesmart.app.viewmodel.auth.RegistrationData
 import androidx.compose.runtime.Composable
 
 // Permite visualizar la pantalla en Android Studio

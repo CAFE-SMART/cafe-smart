@@ -1,5 +1,10 @@
 package com.cafesmart.app.ui.auth
 
+import com.cafesmart.app.viewmodel.auth.ERROR_CORREO_INVALIDO
+import com.cafesmart.app.viewmodel.auth.ERROR_CORREO_VACIO
+import com.cafesmart.app.viewmodel.auth.RecuperarContrasenaUiState
+import com.cafesmart.app.viewmodel.auth.RecuperarContrasenaViewModel
+import com.cafesmart.app.viewmodel.auth.errorDeCorreoParaRecuperar
 import com.cafesmart.app.data.auth.AuthError
 import com.cafesmart.app.data.auth.AuthRepository
 import com.cafesmart.app.data.auth.AuthResult
