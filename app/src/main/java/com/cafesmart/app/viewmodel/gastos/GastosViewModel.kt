@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cafesmart.app.data.gastos.DemoGastosRepository
 import com.cafesmart.app.data.gastos.GastosRepository
+import com.cafesmart.app.data.model.LoteConSublotes
 import com.cafesmart.app.data.model.Sublote
 import com.cafesmart.app.data.model.AplicaGasto
 import com.cafesmart.app.data.model.TipoGasto
@@ -39,7 +40,9 @@ import kotlinx.coroutines.withContext
  */
 class GastosViewModel(
     private val repository: GastosRepository = DemoGastosRepository(),
-    sublotes: List<Sublote>? = lotesEjemplo().flatMap { it.sublotesConExistencia }
+    sublotes: List<Sublote>? = lotesEjemplo().flatMap { it.sublotesConExistencia },
+    /** Lotes del inventario (tipo y calidad) para el encabezado de "Gastos del sublote". */
+    val lotes: Flow<List<LoteConSublotes>> = flowOf(emptyList())
 ) : ViewModel() {
     // MutableStateFlow permite publicar cambios. uiState se expone como StateFlow de lectura
     // para que las pantallas observen el estado sin escribir directamente en este contenedor.

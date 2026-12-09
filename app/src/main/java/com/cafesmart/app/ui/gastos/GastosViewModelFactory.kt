@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.cafesmart.app.data.gastos.RoomGastosRepository
+import com.cafesmart.app.data.inventario.InventoryRepository
 import com.cafesmart.app.viewmodel.gastos.GastosViewModel
 
 /**
@@ -21,7 +22,7 @@ fun rememberGastosViewModelFactory(): ViewModelProvider.Factory {
     val contexto = LocalContext.current.applicationContext
     return remember(contexto) {
         viewModelFactory {
-            initializer { GastosViewModel(RoomGastosRepository.obtener(contexto), sublotes = null) }
+            initializer { GastosViewModel(RoomGastosRepository.obtener(contexto), sublotes = null, lotes = InventoryRepository.de(contexto).observarLotes()) }
         }
     }
 }
