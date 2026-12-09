@@ -1,13 +1,9 @@
 package com.cafesmart.app.ui.screens.sale
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -22,6 +18,7 @@ import com.cafesmart.app.data.model.Calidad
 import com.cafesmart.app.data.model.Cliente
 import com.cafesmart.app.data.sale.ModoCliente
 import com.cafesmart.app.data.sale.SubloteElegido
+import com.cafesmart.app.ui.components.MarcoPasoConPie
 import com.cafesmart.app.ui.components.AppErrorDialog
 import com.cafesmart.app.ui.components.CancelarSheet
 import com.cafesmart.app.ui.components.ContinueButton
@@ -35,7 +32,6 @@ import com.cafesmart.app.ui.screens.purchase.TarjetaPersonaYFecha
 import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.CafesmartTheme
 import com.cafesmart.app.ui.theme.Spacing
-import com.cafesmart.app.ui.theme.SurfaceScreen
 import com.cafesmart.app.viewmodel.sale.SaleUiState
 
 // Paso 3 de Ventas: Confirma tu venta.
@@ -60,16 +56,10 @@ fun SaleStep3Screen(
     // Mientras se guarda la venta, el "atras" del sistema no sale de la pantalla.
     BackHandler(enabled = estado.guardando) {}
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(SurfaceScreen)
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-        ) {
+    MarcoPasoConPie(
+        modifier = modifier,
+        conTeclado = false,
+        contenido = {
             // La flecha no responde mientras se guarda la venta.
             PurchaseHeader(
                 paso = 3,
@@ -111,16 +101,17 @@ fun SaleStep3Screen(
                     etiquetaTotal = "Total a recibir"
                 )
             }
+        },
+        pie = {
+            PieConfirmarVenta(
+                puedeConfirmar = estado.puedeConfirmar,
+                guardando = estado.guardando,
+                onConfirmar = onConfirmar,
+                // "Cancelar" no borra nada todavía: primero pregunta con la hoja.
+                onCancelar = { mostrarCancelar = true }
+            )
         }
-
-        PieConfirmarVenta(
-            puedeConfirmar = estado.puedeConfirmar,
-            guardando = estado.guardando,
-            onConfirmar = onConfirmar,
-            // "Cancelar" no borra nada todavía: primero pregunta con la hoja.
-            onCancelar = { mostrarCancelar = true }
-        )
-    }
+    )
 
     if (mostrarCalendario) {
         CalendarioCafeSmart(

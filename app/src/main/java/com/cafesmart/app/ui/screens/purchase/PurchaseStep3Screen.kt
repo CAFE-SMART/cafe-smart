@@ -1,5 +1,6 @@
 package com.cafesmart.app.ui.screens.purchase
 
+import com.cafesmart.app.ui.components.MarcoPasoConPie
 import com.cafesmart.app.ui.components.CalendarioCafeSmart
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -9,14 +10,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
@@ -53,7 +51,6 @@ import com.cafesmart.app.ui.theme.Spacing
 import com.cafesmart.app.ui.theme.SuccessBg
 import com.cafesmart.app.ui.theme.SuccessIcon
 import com.cafesmart.app.ui.theme.SurfaceCard
-import com.cafesmart.app.ui.theme.SurfaceScreen
 import com.cafesmart.app.ui.theme.SurfaceSelected
 import com.cafesmart.app.ui.theme.SurfaceSoft
 import com.cafesmart.app.ui.theme.TextSecondary
@@ -83,17 +80,10 @@ fun PurchaseStep3Screen(
     // Estado visual: si la hoja de cancelar esta abierta.
     var mostrarCancelar by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(SurfaceScreen)
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                // Permite desplazar el contenido si no cabe en la pantalla.
-                .verticalScroll(rememberScrollState())
-        ) {
+    MarcoPasoConPie(
+        modifier = modifier,
+        conTeclado = false,
+        contenido = {
             PurchaseHeader(paso = 3, pregunta = "Confirma tu compra", onBack = onBack)
 
             Column(
@@ -130,35 +120,36 @@ fun PurchaseStep3Screen(
 
                 ResumenPago(totalKg = estado.totalKgTexto, totalPagar = estado.totalEstimadoTexto)
             }
-        }
-
-        PurchaseBottomBar {
-            // Si no se pudo guardar la compra, se avisa aqui y el boton queda activo para intentarlo de nuevo
-            // (hasta MAX_INTENTOS_GUARDAR_COMPRA fallos seguidos; despues se bloquea y solo queda Cancelar).
-            estado.errorAlGuardar?.let {
-                Text(
-                    text = it,
-                    style = AppTypography.caption.copy(color = ErrorText),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
+        },
+        pie = {
+            PurchaseBottomBar {
+                // Si no se pudo guardar la compra, se avisa aqui y el boton queda activo para intentarlo de nuevo
+                // (hasta MAX_INTENTOS_GUARDAR_COMPRA fallos seguidos; despues se bloquea y solo queda Cancelar).
+                estado.errorAlGuardar?.let {
+                    Text(
+                        text = it,
+                        style = AppTypography.caption.copy(color = ErrorText),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                // Boton principal del equipo. Mientras se guarda queda bloqueado (con la ruedita) para no guardar dos veces.
+                ContinueButton(
+                    text = "Confirmar compra",
+                    onClick = onConfirmar,
+                    enabled = !estado.guardando && !estado.reintentosAgotados,
+                    cargando = estado.guardando
                 )
-            }
-            // Boton principal del equipo. Mientras se guarda queda bloqueado (con la ruedita) para no guardar dos veces.
-            ContinueButton(
-                text = "Confirmar compra",
-                onClick = onConfirmar,
-                enabled = !estado.guardando && !estado.reintentosAgotados,
-                cargando = estado.guardando
-            )
-            TextButton(
-                // "Cancelar" no borra nada todavia: primero pregunta con la hoja.
-                onClick = { mostrarCancelar = true },
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            ) {
-                Text(text = "Cancelar", style = AppTypography.labelSection)
+                TextButton(
+                    // "Cancelar" no borra nada todavia: primero pregunta con la hoja.
+                    onClick = { mostrarCancelar = true },
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                ) {
+                    Text(text = "Cancelar", style = AppTypography.labelSection)
+                }
             }
         }
-    }
+    )
 
     if (mostrarCalendario) {
         CalendarioCafeSmart(

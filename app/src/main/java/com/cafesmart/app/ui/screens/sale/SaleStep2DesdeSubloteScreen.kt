@@ -11,11 +11,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -35,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.cafesmart.app.data.model.Cliente
 import com.cafesmart.app.data.sale.ModoCliente
 import com.cafesmart.app.data.sale.SubloteElegido
+import com.cafesmart.app.ui.components.MarcoPasoConPie
 import com.cafesmart.app.ui.components.AppIcons
 import com.cafesmart.app.ui.components.AppTextField
 import com.cafesmart.app.ui.components.BackArrow
@@ -149,17 +147,9 @@ fun SaleStep2DesdeSubloteScreen(
     // Mientras se guarda la venta, el "atrás" del sistema no sale de la pantalla.
     BackHandler(enabled = estado.guardando) {}
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(SurfaceScreen)
-            .imePadding()
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-        ) {
+    MarcoPasoConPie(
+        modifier = modifier,
+        contenido = {
             EncabezadoResumenDeVenta(onBack = { if (!estado.guardando) onBack() })
 
             Column(
@@ -217,16 +207,17 @@ fun SaleStep2DesdeSubloteScreen(
                     etiquetaTotal = "Total a recibir"
                 )
             }
+        },
+        pie = {
+            PieConfirmarVenta(
+                puedeConfirmar = estado.puedeConfirmar,
+                guardando = estado.guardando,
+                onConfirmar = onConfirmar,
+                // "Cancelar" no borra nada todavía: primero pregunta con la hoja.
+                onCancelar = { mostrarCancelar = true }
+            )
         }
-
-        PieConfirmarVenta(
-            puedeConfirmar = estado.puedeConfirmar,
-            guardando = estado.guardando,
-            onConfirmar = onConfirmar,
-            // "Cancelar" no borra nada todavía: primero pregunta con la hoja.
-            onCancelar = { mostrarCancelar = true }
-        )
-    }
+    )
 
     if (mostrarCalendario && !estado.guardando) {
         CalendarioCafeSmart(
