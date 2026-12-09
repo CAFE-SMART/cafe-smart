@@ -8,16 +8,13 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.text.format.DateFormat
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,6 +35,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.cafesmart.app.data.session.PreferenciaNotificacionesLocal
+import com.cafesmart.app.ui.components.BotonContorno
 import com.cafesmart.app.ui.components.AppIcons
 import com.cafesmart.app.ui.components.rememberPedirPermisoNotificaciones
 import com.cafesmart.app.ui.theme.AppShapes
@@ -49,11 +47,9 @@ import com.cafesmart.app.ui.theme.Primary
 import com.cafesmart.app.ui.theme.Spacing
 import com.cafesmart.app.ui.theme.SurfaceSelected
 import com.cafesmart.app.viewmodel.recordatorios.ERROR_MOMENTO_PASADO
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
-import com.cafesmart.app.ui.theme.SurfaceCard
 import com.cafesmart.app.ui.theme.SurfaceSoft
 import com.cafesmart.app.ui.theme.TextSecondary
 import com.cafesmart.app.viewmodel.recordatorios.DIAS_ATAJO
@@ -330,14 +326,7 @@ private val IconoPlegar by lazy { icono("Plegar", "m18 15-6-6-6 6") }
 // Botón suave azul. El color va explícito porque en este tema el texto de botón por defecto es blanco.
 @Composable
 private fun BotonRecordatorio(texto: String, tag: String, modifier: Modifier, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        shape = AppShapes.medium,
-        border = BorderStroke(1.dp, BorderSelectedSoft),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = SurfaceCard, contentColor = Primary),
-        contentPadding = PaddingValues(horizontal = Spacing.s8),
-        modifier = modifier.heightIn(min = 48.dp).testTag(tag),
-    ) { Text(texto, style = AppTypography.buttonLink) }
+    BotonContorno(texto = texto, onClick = onClick, colorBorde = BorderSelectedSoft, modifier = modifier.testTag(tag))
 }
 
 // Pantalla de notificaciones de la app en el teléfono (antes de Android 8, la ficha de la app).

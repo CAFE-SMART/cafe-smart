@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import com.cafesmart.app.ui.components.AccionDialogo
+import com.cafesmart.app.ui.components.BotonContorno
 import com.cafesmart.app.ui.components.DialogoCafeSmart
 import com.cafesmart.app.ui.components.EstiloAccion
 import com.cafesmart.app.ui.theme.BorderDashed
@@ -583,14 +584,13 @@ private fun FilaCalidad(
             },
             valor = {
                 if (valor != null) Valor(valor, tag)
-                else OutlinedButton(
+                else BotonContorno(
+                    texto = "Agregar",
                     onClick = onAgregar,
-                    shape = AppShapes.medium,
-                    border = BorderStroke(1.dp, BorderDashed),
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = SurfaceCard, contentColor = Primary),
-                    contentPadding = PaddingValues(horizontal = Spacing.s12),
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("${tag}_agregar"),
-                ) { Text("Agregar", style = AppTypography.buttonLink) }
+                    colorBorde = BorderDashed,
+                    modifier = Modifier.testTag("${tag}_agregar"),
+                    relleno = Spacing.s12,
+                )
             },
             etiquetaEnUnaLinea = false,
             modifier = Modifier.weight(1f),
