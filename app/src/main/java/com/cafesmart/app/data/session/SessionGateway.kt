@@ -1,11 +1,9 @@
 package com.cafesmart.app.data.session
 
 import com.cafesmart.app.data.auth.AuthError
-import com.cafesmart.app.data.auth.authErrorDesdeCodigo
+import com.cafesmart.app.data.auth.authErrorDeFallo
 import com.cafesmart.app.data.auth.await
-import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.UserProfileChangeRequest
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -52,14 +50,8 @@ object FirebaseSessionGateway : SessionGateway {
             null
         } catch (e: CancellationException) {
             throw e
-        } catch (e: FirebaseAuthException) {
-            authErrorDesdeCodigo(e.errorCode)
-        } catch (e: FirebaseNetworkException) {
-            com.cafesmart.app.data.auth.registrarFallo(e)
-            AuthError.SIN_CONEXION
         } catch (e: Exception) {
-            com.cafesmart.app.data.auth.registrarFallo(e)
-            com.cafesmart.app.data.auth.authErrorDeExcepcion(e)
+            authErrorDeFallo(e)
         }
     }
 }
