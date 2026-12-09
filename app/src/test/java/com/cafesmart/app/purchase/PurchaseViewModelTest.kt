@@ -90,6 +90,30 @@ class PurchaseViewModelTest {
     }
 
     @Test
+    fun productorNuevo_alGuardarVacio_marcaLosCamposQueFaltan() {
+        val viewModel = viewModelDePrueba()
+        assertNull(viewModel.uiState.value.documentoError)
+        assertNull(viewModel.uiState.value.nombreError)
+        viewModel.guardarNuevoProductor()
+        assertEquals("Escribe solo números, sin puntos, comas ni espacios.", viewModel.uiState.value.documentoError)
+        assertEquals("Escribe tu nombre y apellido.", viewModel.uiState.value.nombreError)
+        // Cancelar borra lo escrito y los avisos.
+        viewModel.cancelarNuevoProductor()
+        assertNull(viewModel.uiState.value.documentoError)
+        assertNull(viewModel.uiState.value.nombreError)
+    }
+
+    @Test
+    fun productorNuevo_alGuardarConNombreIncompleto_marcaElNombre() {
+        val viewModel = viewModelDePrueba()
+        viewModel.cambiarDocumento("1112223334")
+        viewModel.cambiarNombre("Juan")
+        viewModel.guardarNuevoProductor()
+        assertNull(viewModel.uiState.value.documentoError)
+        assertEquals("Escribe tu nombre y apellido.", viewModel.uiState.value.nombreError)
+    }
+
+    @Test
     fun documentoYaRegistrado_noDejaContinuar() {
         val viewModel = viewModelDePrueba()
         viewModel.cambiarDocumento("890301886")
