@@ -79,9 +79,9 @@ internal fun EncabezadoInicio(
 
                 end = 16.dp,
 
-                top = 30.dp,
+                top = 12.dp,
 
-                bottom = 22.dp
+                bottom = 16.dp
             )
 
     ) {
@@ -198,7 +198,7 @@ internal fun EncabezadoInicio(
 
                 colors = ButtonDefaults.buttonColors(
 
-                    containerColor = Color(0xFFFFE5E8)
+                    containerColor = Color.White.copy(alpha = 0.17f)
                 ),
 
                 contentPadding = PaddingValues(
@@ -213,7 +213,7 @@ internal fun EncabezadoInicio(
 
                     name = "salir",
 
-                    color = Color(0xFFDC2626),
+                    color = Color.White,
 
                     modifier = Modifier.size(20.dp)
                 )
@@ -226,76 +226,11 @@ internal fun EncabezadoInicio(
 
                     text = "Salir",
 
-                    color = Color(0xFFDC2626),
+                    color = Color.White,
 
                     fontWeight = FontWeight.Bold
                 )
             }
-        }
-
-        Spacer(
-            modifier = Modifier.height(14.dp)
-        )
-
-        /**
-         * Muestra una etiqueta con el estado
-         * de conexión a internet.
-         *
-         * IMPORTANTE:
-         *
-         * Actualmente es información de ejemplo.
-         * No comprueba la conexión real del dispositivo.
-         */
-        Row(
-
-            modifier = Modifier
-
-                .clip(
-                    RoundedCornerShape(30.dp)
-                )
-
-                .background(
-
-                    Color.White.copy(
-                        alpha = 0.15f
-                    )
-                )
-
-                .padding(
-
-                    horizontal = 12.dp,
-
-                    vertical = 7.dp
-                ),
-
-            verticalAlignment = Alignment.CenterVertically,
-
-            horizontalArrangement =
-                Arrangement.spacedBy(8.dp)
-        ) {
-
-            Box(
-
-                modifier = Modifier
-
-                    .size(8.dp)
-
-                    .background(
-
-                        Color(0xFF4ADE80),
-
-                        CircleShape
-                    )
-            )
-
-            Text(
-
-                text = "Conectado a internet",
-
-                color = Color.White,
-
-                fontSize = 12.sp
-            )
         }
     }
 }

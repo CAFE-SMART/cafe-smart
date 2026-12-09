@@ -77,6 +77,8 @@ data class PurchaseUiState(
     val productores: List<Productor> = emptyList(),
     val productorElegido: Productor? = null,
     val nuevoProductor: NuevoProductor = NuevoProductor(),
+    // true cuando se pulso "Guardar productor" con datos incompletos o malos: desde ahi se marca todo lo que falta.
+    val intentoGuardarNuevo: Boolean = false,
     // Hoja "Productores": busqueda propia y el productor que se esta modificando
     val busquedaLista: String = "",
     val productorEnEdicion: Productor? = null,
@@ -153,10 +155,10 @@ data class PurchaseUiState(
 
     // El error solo se muestra cuando el campo ya tiene algo escrito
     val documentoError: String?
-        get() = if (nuevoProductor.documento.isEmpty()) null else validarDocumento(nuevoProductor.documento, nuevoProductor.tipo, productores.map { it.documento })
+        get() = if (nuevoProductor.documento.isEmpty() && !intentoGuardarNuevo) null else validarDocumento(nuevoProductor.documento, nuevoProductor.tipo, productores.map { it.documento })
 
     val nombreError: String?
-        get() = if (nuevoProductor.nombre.isEmpty()) null else validarNombre(nuevoProductor.nombre, nuevoProductor.tipo)
+        get() = if (nuevoProductor.nombre.isEmpty() && !intentoGuardarNuevo) null else validarNombre(nuevoProductor.nombre, nuevoProductor.tipo)
 
     val telefonoError: String?
         get() = validarTelefono(nuevoProductor.telefono)
@@ -413,7 +415,11 @@ class PurchaseViewModel(
     // "Guardar productor": lo guarda en Room, lo agrega a la lista, lo deja elegido y activa Continuar
     fun guardarNuevoProductor() {
         val estado = _uiState.value
-        if (!estado.guardarNuevoHabilitado) return
+        if (!estado.guardarNuevoHabilitado) {
+            // El boton siempre esta activo: con datos incompletos o malos solo marca en rojo lo que falta.
+            _uiState.update { it.copy(intentoGuardarNuevo = true) }
+            return
+        }
         val nuevo = crearProductor(estado.nuevoProductor)
         _uiState.update { it.copy(errorProductor = null) }
         viewModelScope.launch {
@@ -425,6 +431,7 @@ class PurchaseViewModel(
                             productores = it.productores + resultado.productor,
                             productorElegido = resultado.productor,
                             nuevoProductor = NuevoProductor(),
+                            intentoGuardarNuevo = false,
                             modo = ModoProductor.REGISTRADO,
                             busqueda = ""
                         )
@@ -443,7 +450,7 @@ class PurchaseViewModel(
 
     // "Cancelar": borra lo escrito; la opcion que estaba elegida no cambia
     fun cancelarNuevoProductor() {
-        _uiState.value = _uiState.value.copy(nuevoProductor = NuevoProductor(), errorProductor = null)
+        _uiState.value = _uiState.value.copy(nuevoProductor = NuevoProductor(), intentoGuardarNuevo = false, errorProductor = null)
     }
 
     // ---------------- Hoja "Productores" ----------------

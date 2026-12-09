@@ -96,86 +96,95 @@ internal fun CapacidadBodega(
                 modifier = Modifier.padding(20.dp)
             ) {
 
-                Row(
-
-                    modifier = Modifier.fillMaxWidth(),
-
-                    horizontalArrangement =
-                        Arrangement.SpaceBetween,
-
-                    verticalAlignment =
-                        Alignment.CenterVertically
-                ) {
-
+                if (sinCapacidad) {
                     Text(
+                        text = "Falta configurar la capacidad de tu bodega",
+                        color = Texto, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.testTag("inicio_sin_capacidad")
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                } else {
+                    Row(
 
-                        text = "Ocupación actual",
+                        modifier = Modifier.fillMaxWidth(),
 
-                        color = Texto,
+                        horizontalArrangement =
+                            Arrangement.SpaceBetween,
 
-                        fontSize = 15.sp,
+                        verticalAlignment =
+                            Alignment.CenterVertically
+                    ) {
 
-                        fontWeight = FontWeight.SemiBold
+                        Text(
+
+                            text = "Ocupación actual",
+
+                            color = Texto,
+
+                            fontSize = 15.sp,
+
+                            fontWeight = FontWeight.SemiBold
+                        )
+
+                        Text(
+
+                            text = formatoPorcentaje(porcentajeMostrado),
+
+                            color = colorEstado,
+
+                            modifier = Modifier.testTag("inicio_ocupacion"),
+
+                            fontSize = 22.sp,
+
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    Spacer(
+                        modifier = Modifier.height(8.dp)
                     )
 
-                    Text(
+                    /**
+                     * LinearProgressIndicator representa
+                     * visualmente el espacio ocupado.
+                     *
+                     * progress recibe un valor
+                     * entre 0 y 1.
+                     *
+                     * Utiliza la misma variable ocupacion
+                     * que se empleó para calcular
+                     * el porcentaje.
+                     *
+                     * drawStopIndicator = {} evita mostrar
+                     * el indicador decorativo del extremo.
+                     */
+                    LinearProgressIndicator(
 
-                        text = if (sinCapacidad) "—" else formatoPorcentaje(porcentajeMostrado),
+                        progress = {
+                            ocupacion
+                        },
+
+                        modifier = Modifier
+
+                            .fillMaxWidth()
+
+                            .height(10.dp)
+
+                            .clip(CircleShape),
 
                         color = colorEstado,
 
-                        modifier = Modifier.testTag("inicio_ocupacion"),
+                        trackColor = Color(0xFFEAF0F7),
 
-                        fontSize = 22.sp,
+                        gapSize = 0.dp,
 
-                        fontWeight = FontWeight.Bold
+                        drawStopIndicator = {}
+                    )
+
+                    Spacer(
+                        modifier = Modifier.height(12.dp)
                     )
                 }
-
-                Spacer(
-                    modifier = Modifier.height(8.dp)
-                )
-
-                /**
-                 * LinearProgressIndicator representa
-                 * visualmente el espacio ocupado.
-                 *
-                 * progress recibe un valor
-                 * entre 0 y 1.
-                 *
-                 * Utiliza la misma variable ocupacion
-                 * que se empleó para calcular
-                 * el porcentaje.
-                 *
-                 * drawStopIndicator = {} evita mostrar
-                 * el indicador decorativo del extremo.
-                 */
-                LinearProgressIndicator(
-
-                    progress = {
-                        ocupacion
-                    },
-
-                    modifier = Modifier
-
-                        .fillMaxWidth()
-
-                        .height(10.dp)
-
-                        .clip(CircleShape),
-
-                    color = colorEstado,
-
-                    trackColor = Color(0xFFEAF0F7),
-
-                    gapSize = 0.dp,
-
-                    drawStopIndicator = {}
-                )
-
-                Spacer(
-                    modifier = Modifier.height(12.dp)
-                )
 
                 Row(
 
@@ -208,7 +217,7 @@ internal fun CapacidadBodega(
                         )
                     }
 
-                    Column(
+                    if (!sinCapacidad) Column(
 
                         horizontalAlignment = Alignment.End
                     ) {
@@ -225,7 +234,7 @@ internal fun CapacidadBodega(
                         Text(
 
                             // Capacidad de ejemplo
-                            text = if (sinCapacidad) "—" else formatoKg(inventario.capacidadKg),
+                            text = formatoKg(inventario.capacidadKg),
 
                             modifier = Modifier.testTag("inicio_capacidad"),
 

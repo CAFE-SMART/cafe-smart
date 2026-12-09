@@ -1,8 +1,6 @@
 package com.cafesmart.app.ui.settings
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,12 +12,10 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,18 +26,16 @@ import androidx.compose.ui.unit.dp
 import com.cafesmart.app.ui.auth.AuthField
 import com.cafesmart.app.ui.auth.BusinessChoice
 import com.cafesmart.app.viewmodel.auth.BusinessType
+import com.cafesmart.app.ui.components.EncabezadoPantalla
 import com.cafesmart.app.ui.components.AvisoSuperior
-import com.cafesmart.app.ui.components.BackArrow
 import com.cafesmart.app.ui.theme.AppShapes
 import com.cafesmart.app.ui.theme.AppTypography
-import com.cafesmart.app.ui.theme.BorderDefault
 import com.cafesmart.app.ui.theme.ButtonDisabled
 import com.cafesmart.app.ui.theme.CafesmartTheme
 import com.cafesmart.app.ui.theme.ErrorText
 import com.cafesmart.app.ui.theme.OnPrimary
 import com.cafesmart.app.ui.theme.Primary
 import com.cafesmart.app.ui.theme.Spacing
-import com.cafesmart.app.ui.theme.SurfaceCard
 import com.cafesmart.app.ui.theme.SurfaceScreen
 import com.cafesmart.app.viewmodel.settings.NegocioFormulario
 import com.cafesmart.app.viewmodel.settings.NegocioInfoUiState
@@ -60,7 +54,7 @@ fun NegocioInfoScreen(
 ) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(SurfaceScreen).imePadding()) {
-            EncabezadoNegocio(onBack)
+            EncabezadoPantalla("Información de empresa", onBack)
 
             when {
                 estado.sinSesion -> Mensaje("Inicia sesión para guardar los datos de tu negocio.")
@@ -157,29 +151,6 @@ private fun Formulario(
 private fun Mensaje(texto: String) {
     Box(Modifier.fillMaxSize().padding(Spacing.s20), contentAlignment = Alignment.Center) {
         Text(text = texto, style = AppTypography.bodyLg)
-    }
-}
-
-// Barra blanca con la flecha atrás (en círculo con borde) y el título centrado, igual que Ajustes.
-@Composable
-private fun EncabezadoNegocio(onBack: () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(SurfaceCard)) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.s16, vertical = Spacing.s8),
-            contentAlignment = Alignment.Center
-        ) {
-            BackArrow(
-                onClick = onBack,
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .background(SurfaceCard, CircleShape)
-                    .border(BorderStroke(1.dp, BorderDefault), CircleShape)
-            )
-            Text(text = "Información de empresa", style = AppTypography.titleScreen)
-        }
-        HorizontalDivider(color = BorderDefault)
     }
 }
 

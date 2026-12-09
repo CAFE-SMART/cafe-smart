@@ -26,79 +26,6 @@ import com.cafesmart.app.viewmodel.purchase.validarDocumento
 import com.cafesmart.app.viewmodel.purchase.validarNombre
 import com.cafesmart.app.viewmodel.purchase.validarTelefono
 
-// Un cliente tal como lo muestra la vista en la lista (textos ya listos)
-data class ClienteEnPantalla(
-    val cliente: Cliente,
-    val nombre: String,
-    // Por ejemplo "Cédula 16780012" o "NIT 9003421215"
-    val documento: String,
-    val elegido: Boolean
-)
-
-// Un sublote tal como lo muestra la vista en el paso 2 (textos ya listos)
-data class SubloteEnPantalla(
-    val sublote: SubloteConLote,
-    // "Sublote 5"
-    val titulo: String,
-    // "200 kg disponibles · Comprado hace 6 días"
-    val detalle: String,
-    val elegido: Boolean,
-    // Cantidad que se vende, como se ve en la tarjeta elegida: "150 kg"
-    val cantidadTexto: String,
-    // Lo que muestra el campo "Cantidad a vender" cuando se pulsa "Cambiar": "150" o lo que se escribio
-    val cantidadCampo: String,
-    // "Debe ser menor o igual a 200 kg." (ayuda siempre visible; si la cantidad pasa, sale como error)
-    val ayudaCantidad: String,
-    val errorCantidad: String?,
-    // true si lo escrito en el campo sirve (mayor a 0 y sin pasar de lo disponible)
-    val cantidadValida: Boolean
-)
-
-// Venta desde el detalle de un sublote (Figma "Ventas · Desde inventario · Paso 2"): lo que muestra la pantalla, ya listo.
-enum class CargaSubloteVenta(val aviso: String?) {
-    GENERAL(null),
-    CARGANDO("Cargando el sublote…"),
-    DISPONIBLE(null),
-    INEXISTENTE("El sublote ya no existe. Vuelve al inventario para elegir otro."),
-    AGOTADO("El sublote no tiene café disponible."),
-    ERROR("No se pudo consultar el sublote. Intenta nuevamente."),
-}
-
-data class VentaDesdeSubloteEnPantalla(
-    // "Sublote 1"
-    val titulo: String,
-    // "Verde · Regular"
-    val detalle: String,
-    // "120 kg"
-    val disponibleTexto: String,
-    // Lo que se ve en el campo "Cantidad a vender" y su error (el de la cantidad o el del mínimo de la venta)
-    val cantidadCampo: String,
-    val errorCantidad: String?,
-    // Lo que se ve en el campo "Precio de venta por kg" ("15.000") y su error (null mientras no se escribe nada malo)
-    val precioCampo: String,
-    val errorPrecio: String?
-)
-
-// Campo "Precio por kg · calidad buena" que aparece cuando hay un sublote elegido de esa calidad
-data class PrecioEnPantalla(
-    val titulo: String,
-    // Con punto de miles: "20.000"
-    val texto: String,
-    val error: String?,
-    val ayuda: String
-)
-
-// Un grupo del paso 2: la etiqueta de una calidad, sus sublotes y (si hay alguno elegido) su precio
-data class GrupoCalidad(
-    val calidad: Calidad,
-    // "Calidad buena"
-    val etiqueta: String,
-    // "2 sublotes · 280 kg"
-    val resumen: String,
-    val sublotes: List<SubloteEnPantalla>,
-    val precio: PrecioEnPantalla?
-)
-
 // Estado del registro de venta.
 // Los datos se guardan arriba; los valores con get() son lo que la vista muestra,
 // ya calculados aqui, para que la vista no tenga logica.
@@ -112,6 +39,8 @@ data class SaleUiState(
     val busquedaLista: String = "",
     // Lo que se va escribiendo en la tarjeta "Cliente nuevo"
     val nuevoCliente: NuevoCliente = NuevoCliente(),
+    // Campos de "Cliente nuevo" de los que la persona ya salio: solo esos pueden marcarse en rojo.
+    val camposVisitados: Set<CampoCliente> = emptySet(),
     // Cliente que se modifica en la hoja "Clientes" (null mientras se ve la lista) y lo que se va escribiendo
     val clienteEnEdicion: Cliente? = null,
     val datosEdicion: NuevoCliente = NuevoCliente(),
@@ -192,15 +121,15 @@ data class SaleUiState(
     val esEmpresa: Boolean
         get() = nuevoCliente.tipo == TipoDocumento.NIT
 
-    // Se marca el primer campo que falta (documento, luego nombre) y los que tienen algo escrito mal.
+    // Cada campo se marca en rojo solo despues de visitarlo (entrar y salir) con un valor que no sirve.
     val documentoError: String?
-        get() = errorDocumentoNuevo(nuevoCliente, clientes, nuevoSeleccionado)
+        get() = errorDocumentoNuevo(nuevoCliente, clientes, nuevoSeleccionado && CampoCliente.DOCUMENTO in camposVisitados)
 
     val nombreError: String?
-        get() = errorNombreNuevo(nuevoCliente, clientes, nuevoSeleccionado)
+        get() = errorNombreNuevo(nuevoCliente, nuevoSeleccionado && CampoCliente.NOMBRE in camposVisitados)
 
     val telefonoError: String?
-        get() = validarTelefono(nuevoCliente.telefono)
+        get() = errorTelefonoNuevo(nuevoCliente, nuevoSeleccionado && CampoCliente.TELEFONO in camposVisitados)
 
     // Modificar cliente: el documento del propio cliente no cuenta como repetido.
     private val clientesSinElEditado: List<Cliente>
@@ -225,9 +154,15 @@ data class SaleUiState(
         get() = !guardando && (subloteDeInventarioId == null || cargaSublote == CargaSubloteVenta.DISPONIBLE) &&
             puedeContinuarPaso1(modo, cliente, nuevoCliente, clientes)
 
+    // El boton "Continuar" se ve activo siempre en "Cliente nuevo": si falta algo, al pulsarlo se marcan los campos.
+    // En las demas opciones sigue apagado hasta elegir (el mensaje de encima dice que falta).
+    val botonContinuarPaso1Activo: Boolean
+        get() = !guardando && (subloteDeInventarioId == null || cargaSublote == CargaSubloteVenta.DISPONIBLE) &&
+            (modo == ModoCliente.NUEVO || puedeContinuarPaso1(modo, cliente, nuevoCliente, clientes))
+
     // Texto sobre "Continuar" que dice que falta (null cuando ya se puede continuar).
     val mensajePendientePaso1: String?
-        get() = cargaSublote.aviso ?: mensajePendientePaso1(modo, cliente, nuevoCliente, clientes)
+        get() = cargaSublote.aviso ?: mensajePendientePaso1(modo, cliente, nuevoCliente, clientes, camposVisitados)
 
     // A quien se le vende: el cliente elegido, o null cuando es "Sin registrar" (Venta.clienteId = null).
     val clienteDeLaVenta: Cliente?

@@ -223,7 +223,18 @@ class SaleViewModel(
 
     fun elegirModo(modo: ModoCliente) {
         if (_uiState.value.guardando) return
-        _uiState.value = _uiState.value.copy(modo = modo)
+        val actual = _uiState.value
+        if (actual.modo == modo) return
+        // Al cambiar de opcion se reinicia lo visitado: "Cliente nuevo" abre neutro y solo marca lo que ya tenia texto.
+        _uiState.value = actual.copy(modo = modo, camposVisitados = camposConTexto(actual.nuevoCliente))
+    }
+
+    // La vista avisa cuando la persona sale de un campo de "Cliente nuevo": desde ahi su error se puede ver.
+    fun salirDeCampoCliente(campo: CampoCliente) {
+        val actual = _uiState.value
+        // Al cambiar de opcion la tarjeta se cierra y el campo pierde el foco: eso no cuenta como visita.
+        if (actual.modo != ModoCliente.NUEVO || campo in actual.camposVisitados) return
+        _uiState.value = actual.copy(camposVisitados = actual.camposVisitados + campo)
     }
 
     fun cambiarBusqueda(texto: String) {
@@ -333,7 +344,13 @@ class SaleViewModel(
     // paso 2); si el documento ya existia o no se pudo guardar, no se llama y la persona se queda en el paso 1.
     fun continuarPaso1(alTerminar: () -> Unit = {}) {
         val estado = _uiState.value
-        if (!estado.continuarPaso1Habilitado) return
+        if (!estado.continuarPaso1Habilitado) {
+            // Con el formulario incompleto, pulsar "Continuar" marca en rojo todo lo que falta o esta mal.
+            if (estado.botonContinuarPaso1Activo) {
+                _uiState.update { it.copy(camposVisitados = CampoCliente.entries.toSet()) }
+            }
+            return
+        }
         if (estado.modo != ModoCliente.NUEVO) {
             alTerminar()
             return
@@ -341,7 +358,9 @@ class SaleViewModel(
         // Un segundo toque mientras se guarda el primero no hace nada: no se guarda dos veces ni se navega dos veces.
         if (estado.guardandoCliente) return
         val nuevo = crearCliente(estado.nuevoCliente)
-        _uiState.update { it.copy(errorCliente = null, guardandoCliente = true) }
+        // Intento de envio: todos los campos cuentan como visitados. Si Room avisa que el documento ya existia,
+        // el rojo se ve aunque la persona no haya salido del campo.
+        _uiState.update { it.copy(errorCliente = null, guardandoCliente = true, camposVisitados = CampoCliente.entries.toSet()) }
         viewModelScope.launch {
             try {
                 when (val resultado = repositorio.guardarCliente(nuevo)) {
@@ -353,6 +372,7 @@ class SaleViewModel(
                                 cliente = resultado.cliente,
                                 modo = ModoCliente.REGISTRADO,
                                 nuevoCliente = NuevoCliente(),
+                                camposVisitados = emptySet(),
                                 busqueda = ""
                             )
                         }

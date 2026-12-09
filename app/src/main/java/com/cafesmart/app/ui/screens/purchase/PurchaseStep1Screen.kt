@@ -183,10 +183,11 @@ fun PurchaseStep1Screen(
                 onNombreChange = onNombreChange,
                 onTelefonoChange = onTelefonoChange,
                 textoGuardar = "Guardar productor",
-                guardarHabilitado = estado.guardarNuevoHabilitado,
+                guardarHabilitado = true,
                 onGuardar = {
                     onGuardarNuevo()
-                    mostrarNuevo = false
+                    // Con datos malos la hoja sigue abierta para ver los campos en rojo.
+                    if (estado.guardarNuevoHabilitado) mostrarNuevo = false
                 },
                 onCancelar = {
                     onCancelarNuevo()

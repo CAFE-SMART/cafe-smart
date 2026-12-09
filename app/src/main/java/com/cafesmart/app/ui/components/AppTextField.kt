@@ -99,14 +99,6 @@ fun AppTextField(
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
             // Si hay error, el borde se pone rojo.
             isError = error != null,
-            // Debajo del campo: el error si existe; si no, la ayuda.
-            supportingText = if (compact) null else if (error != null) {
-                { Text(text = error, style = AppTypography.helper.copy(color = ErrorText)) }
-            } else if (helper != null) {
-                { Text(text = helper, style = AppTypography.helper) }
-            } else {
-                null
-            },
             shape = AppShapes.medium,
             // Colores del tema del equipo.
             colors = OutlinedTextFieldDefaults.colors(
@@ -121,7 +113,8 @@ fun AppTextField(
             // de 48 dp el texto de 16 sp y su relleno no cabían y se recortaban el valor y el ejemplo.
             modifier = Modifier.fillMaxWidth().then(if (compact && singleLine) Modifier.heightIn(min = 48.dp) else Modifier)
         )
-        if (compact && (error != null || helper != null)) {
+        // Ayuda o error alineados con el borde del campo (supportingText los metía 16 dp).
+        if (error != null || helper != null) {
             Text(error ?: helper.orEmpty(), style = AppTypography.helper,
                 color = if (error != null) ErrorText else TextMuted)
         }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -91,40 +92,21 @@ internal fun TituloSeccion(
          */
         Box(
 
-            modifier = Modifier
-
-                .clip(
-                    RoundedCornerShape(12.dp)
-                )
-
-                .background(
-                    Color(0xFFDCEAFF)
-                )
-
-                .then(
-
-                    onAccion?.let { accionReal ->
-
-                        Modifier.clickable(
-                            onClick = accionReal
-                        )
-
-                    } ?: Modifier
-                )
-
-                .padding(
-
-                    horizontal = 12.dp,
-
-                    vertical = 8.dp
-                )
+            // Solo lo que se puede pulsar tiene fondo de botón.
+            modifier = onAccion?.let { accionReal ->
+                Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFFDCEAFF))
+                    .clickable(onClick = accionReal)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            } ?: Modifier
         ) {
 
             Text(
 
                 text = accion,
 
-                color = Azul,
+                color = if (onAccion != null) Azul else Gris,
 
                 fontSize = 12.sp,
 
@@ -157,7 +139,7 @@ internal fun MovimientosRecientesInicio(
     onReintentar: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp).testTag("inicio_movimientos")) {
-        Text("Movimientos recientes", fontWeight = FontWeight.SemiBold, color = Texto, fontSize = 18.sp)
+        Text("Movimientos recientes", fontWeight = FontWeight.Bold, color = Texto, fontSize = 17.sp)
         Spacer(Modifier.height(12.dp))
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White)) {
@@ -187,11 +169,9 @@ internal fun MovimientosRecientesInicio(
                             com.cafesmart.app.viewmodel.home.AVISO_SIN_MOVIMIENTOS_HOY,
                             color = Gris, fontSize = 13.sp, modifier = Modifier.testTag("movimientos_ninguno_hoy"),
                         )
-                        estado.movimientos.forEach { movimiento ->
-                            Column(Modifier.testTag("movimiento_inicio")) {
-                                Text(movimiento.titulo, color = Texto, fontWeight = FontWeight.SemiBold)
-                                Text("${movimiento.detalle} · ${movimiento.fecha.dia}/${movimiento.fecha.mes}/${movimiento.fecha.anio}", color = Gris)
-                            }
+                        estado.movimientos.forEachIndexed { indice, movimiento ->
+                            if (indice > 0) HorizontalDivider(color = Borde)
+                            FilaMovimiento(movimiento)
                         }
                     }
                 }
@@ -199,6 +179,28 @@ internal fun MovimientosRecientesInicio(
                     Text("Las ventas aparecerán cuando estén conectadas.", color = Gris, fontSize = 12.sp)
                 }
             }
+        }
+    }
+}
+
+// Misma forma que FilaSublote: ícono en círculo a la izquierda y dos líneas de texto.
+@Composable
+private fun FilaMovimiento(movimiento: com.cafesmart.app.data.finanzas.MovimientoFinanciero) {
+    val esVenta = movimiento.tipo == com.cafesmart.app.data.finanzas.TipoMovimiento.VENTA
+    Row(Modifier.fillMaxWidth().testTag("movimiento_inicio"), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).background(if (esVenta) Color(0xFFE7FAF1) else Color(0xFFEAF2FF)),
+            contentAlignment = Alignment.Center,
+        ) {
+            CafeIcon(name = if (esVenta) "ventas" else "compras", color = if (esVenta) Verde else Azul, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(movimiento.titulo, color = Texto, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(
+                "${movimiento.detalle} · ${movimiento.fecha.dia}/${movimiento.fecha.mes}/${movimiento.fecha.anio}",
+                color = Gris, fontSize = 12.sp,
+            )
         }
     }
 }
@@ -253,7 +255,7 @@ internal fun ResumenDelDia(
 
             Column(
 
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
 
                 verticalArrangement =
                     Arrangement.spacedBy(12.dp)

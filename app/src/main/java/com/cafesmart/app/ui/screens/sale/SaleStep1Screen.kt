@@ -33,6 +33,7 @@ import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.CafesmartTheme
 import com.cafesmart.app.ui.theme.ErrorText
 import com.cafesmart.app.ui.theme.Spacing
+import com.cafesmart.app.viewmodel.sale.CampoCliente
 import com.cafesmart.app.viewmodel.sale.SaleUiState
 
 // Buscador de los clientes: el Figma de Ventas dice "documento" en lugar de "cédula o NIT".
@@ -61,6 +62,7 @@ fun SaleStep1Screen(
     onNombreChange: (String) -> Unit,
     onTelefonoChange: (String) -> Unit,
     onContinuar: () -> Unit,
+    onSalirDeCampo: (CampoCliente) -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onHistorial: (() -> Unit)? = null,
@@ -148,7 +150,11 @@ fun SaleStep1Screen(
                         onTipoDocumentoChange = onTipoDocumentoChange,
                         onDocumentoChange = onDocumentoChange,
                         onNombreChange = onNombreChange,
-                        onTelefonoChange = onTelefonoChange
+                        onTelefonoChange = onTelefonoChange,
+                        // Al salir de un campo, el ViewModel ya puede marcarlo en rojo si quedo mal.
+                        onDocumentoSalir = { onSalirDeCampo(CampoCliente.DOCUMENTO) },
+                        onNombreSalir = { onSalirDeCampo(CampoCliente.NOMBRE) },
+                        onTelefonoSalir = { onSalirDeCampo(CampoCliente.TELEFONO) }
                     )
                 }
             }
@@ -172,7 +178,8 @@ fun SaleStep1Screen(
                 ContinueButton(
                     text = "Continuar",
                     // El boton solo se activa cuando el ViewModel lo permite, y no mientras se guarda el cliente.
-                    enabled = estado.continuarPaso1Habilitado && !estado.guardandoCliente,
+                    // En "Cliente nuevo" siempre esta activo: al pulsarlo con datos malos se marcan los campos.
+                    enabled = estado.botonContinuarPaso1Activo && !estado.guardandoCliente,
                     onClick = onContinuar
                 )
             }

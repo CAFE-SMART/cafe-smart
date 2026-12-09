@@ -85,14 +85,33 @@ fun puedeContinuarPaso1(modo: ModoCliente?, elegido: Cliente?, nuevo: NuevoClien
 // asi lo que falta no se repite en dos lugares.
 const val MENSAJE_REVISA_CAMPOS = "Por favor, revisa los campos que faltan por llenar."
 
-// Mensaje sobre "Continuar" del paso 1; es null justo cuando puedeContinuarPaso1 es true.
-// Solo dice algo especifico cuando no hay un campo que marcar (no se eligio opcion o cliente).
-fun mensajePendientePaso1(modo: ModoCliente?, elegido: Cliente?, nuevo: NuevoCliente, clientes: List<Cliente>): String? =
+// Campos del formulario "Cliente nuevo" que pueden marcarse en rojo.
+enum class CampoCliente { DOCUMENTO, NOMBRE, TELEFONO }
+
+// Un campo esta "visitado" cuando la persona entro en el y salio. Antes de eso queda neutro: solo se ve su ayuda.
+// Despues, su error se recalcula con cada letra, asi al corregirlo el rojo se quita enseguida.
+// Lo que ya trae texto (al volver a "Cliente nuevo" o al recuperar un borrador) cuenta como visitado.
+fun camposConTexto(nuevo: NuevoCliente): Set<CampoCliente> = buildSet {
+    if (nuevo.documento.isNotEmpty()) add(CampoCliente.DOCUMENTO)
+    if (nuevo.nombre.isNotEmpty()) add(CampoCliente.NOMBRE)
+    if (nuevo.telefono.isNotEmpty()) add(CampoCliente.TELEFONO)
+}
+
+// Mensaje sobre "Continuar" del paso 1. Solo dice algo especifico cuando no hay un campo que marcar
+// (no se eligio opcion o cliente). En "Cliente nuevo" el aviso general sale solo si ya hay un campo en rojo:
+// con el formulario sin tocar, "Continuar" sigue deshabilitado pero sin mensaje (igual que "Productor nuevo").
+fun mensajePendientePaso1(
+    modo: ModoCliente?,
+    elegido: Cliente?,
+    nuevo: NuevoCliente,
+    clientes: List<Cliente>,
+    visitados: Set<CampoCliente>
+): String? =
     when (modo) {
         null -> "Por favor, selecciona una opción para continuar el proceso."
         ModoCliente.REGISTRADO -> if (elegido == null) "Elige un cliente de la lista." else null
         ModoCliente.SIN_REGISTRAR -> null
-        ModoCliente.NUEVO -> if (loQueFaltaEnClienteNuevo(nuevo, clientes) != null) MENSAJE_REVISA_CAMPOS else null
+        ModoCliente.NUEVO -> if (hayCampoEnRojo(nuevo, clientes, visitados)) MENSAJE_REVISA_CAMPOS else null
     }
 
 // Mensajes de un campo del formulario "Cliente nuevo" que todavia esta vacio.
@@ -102,28 +121,32 @@ const val MENSAJE_DOCUMENTO_VACIO = "Escribe el documento del cliente."
 fun mensajeNombreVacio(tipo: TipoDocumento): String =
     if (tipo == TipoDocumento.NIT) "Escribe el nombre de la empresa." else "Escribe el nombre del cliente."
 
-// Error del campo documento: vacio pide escribirlo (solo si el formulario esta abierto); escrito mal usa su error.
-fun errorDocumentoNuevo(nuevo: NuevoCliente, clientes: List<Cliente>, formularioAbierto: Boolean): String? =
+// Error del campo documento (null mientras no se ha visitado): vacio pide escribirlo; escrito mal usa la regla
+// de Compras (validarDocumento: longitud segun el tipo y que no este repetido).
+fun errorDocumentoNuevo(nuevo: NuevoCliente, clientes: List<Cliente>, visitado: Boolean): String? =
     when {
-        nuevo.documento.isEmpty() -> if (formularioAbierto) MENSAJE_DOCUMENTO_VACIO else null
+        !visitado -> null
+        nuevo.documento.isEmpty() -> MENSAJE_DOCUMENTO_VACIO
         else -> validarDocumento(nuevo.documento, nuevo.tipo, documentosDe(clientes))
     }
 
-// Error del campo nombre. Vacio solo se marca cuando el documento ya esta bien: asi se marca un solo campo a la vez,
-// el primero que falta.
-fun errorNombreNuevo(nuevo: NuevoCliente, clientes: List<Cliente>, formularioAbierto: Boolean): String? =
+// Error del campo nombre (null mientras no se ha visitado): vacio pide escribirlo; escrito mal usa validarNombre.
+fun errorNombreNuevo(nuevo: NuevoCliente, visitado: Boolean): String? =
     when {
-        nuevo.nombre.isEmpty() ->
-            if (formularioAbierto && errorDocumentoNuevo(nuevo, clientes, true) == null) mensajeNombreVacio(nuevo.tipo) else null
+        !visitado -> null
+        nuevo.nombre.isEmpty() -> mensajeNombreVacio(nuevo.tipo)
         else -> validarNombre(nuevo.nombre, nuevo.tipo)
     }
 
-// Lo primero que falta en el formulario "Cliente nuevo", en el orden en que se llena: documento, nombre y celular.
-// Es el mismo error que se ve en rojo en su campo.
-fun loQueFaltaEnClienteNuevo(nuevo: NuevoCliente, clientes: List<Cliente>): String? =
-    errorDocumentoNuevo(nuevo, clientes, true)
-        ?: errorNombreNuevo(nuevo, clientes, true)
-        ?: validarTelefono(nuevo.telefono)
+// Error del celular, que es opcional (null mientras no se ha visitado); despues, la regla de Compras.
+fun errorTelefonoNuevo(nuevo: NuevoCliente, visitado: Boolean): String? =
+    if (visitado) validarTelefono(nuevo.telefono) else null
+
+// true si algun campo visitado esta en rojo.
+fun hayCampoEnRojo(nuevo: NuevoCliente, clientes: List<Cliente>, visitados: Set<CampoCliente>): Boolean =
+    errorDocumentoNuevo(nuevo, clientes, CampoCliente.DOCUMENTO in visitados) != null ||
+        errorNombreNuevo(nuevo, CampoCliente.NOMBRE in visitados) != null ||
+        errorTelefonoNuevo(nuevo, CampoCliente.TELEFONO in visitados) != null
 
 // ---------------- Cantidad a vender ----------------
 
