@@ -118,7 +118,7 @@ class CafeViewModelTest {
         val viewModel = viewModelDeVentasDePrueba()
         viewModel.elegirTipoCafe(TipoCafe.PASILLA)
         val estado = viewModel.uiState.value
-        assertEquals("No tienes café pasilla disponible para vender.", estado.mensajeSinCafe)
+        assertEquals("No hay café pasilla para vender. Elige otro tipo.", estado.mensajeSinCafe)
         assertTrue(estado.grupos.isEmpty())
         assertEquals("0 de 0 seleccionados", estado.textoSeleccionarTodo)
     }
@@ -135,6 +135,24 @@ class CafeViewModelTest {
     @Test
     fun pestanaConCafe_noMuestraMensajeDeVacio() {
         assertNull(viewModelDeVentasDePrueba().uiState.value.mensajeSinCafe)
+    }
+
+    @Test
+    fun bodegaVacia_muestraQueNoHayCafeEnNingunTipo() {
+        val viewModel = viewModelDeVentasDePrueba(inventario = InventarioDeVentasFalso(emptyList()))
+        TipoCafe.entries.forEach { tipo ->
+            viewModel.elegirTipoCafe(tipo)
+            assertEquals("No tienes café disponible para vender.", viewModel.uiState.value.mensajeSinCafe)
+        }
+    }
+
+    @Test
+    fun todosLosSublotesAgotados_cuentaComoBodegaVacia() {
+        val agotados = lotesParaVenderEjemplo().map { g ->
+            g.copy(sublotes = g.sublotes.map { it.copy(pesoDisponibleKg = 0.0) })
+        }
+        val viewModel = viewModelDeVentasDePrueba(inventario = InventarioDeVentasFalso(agotados))
+        assertEquals("No tienes café disponible para vender.", viewModel.uiState.value.mensajeSinCafe)
     }
 
     // ---------- Seleccionar todo ----------

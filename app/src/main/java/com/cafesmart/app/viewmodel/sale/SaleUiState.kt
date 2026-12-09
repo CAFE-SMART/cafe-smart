@@ -191,9 +191,15 @@ data class SaleUiState(
     val tipos: List<TipoCafe>
         get() = tiposParaVender
 
-    // Mensaje cuando no hay cafe de este tipo para vender (null si si hay)
+    // Mensaje cuando no hay cafe de este tipo para vender (null si si hay). Si hay en otro tipo, lo dice suave;
+    // si no hay en ninguno, la bodega esta vacia.
     val mensajeSinCafe: String?
-        get() = if (sublotesDelTipo.isEmpty()) "No tienes café ${tipoCafe.etiqueta.lowercase()} disponible para vender." else null
+        get() = when {
+            sublotesDelTipo.isNotEmpty() -> null
+            tiposParaVender.any { sublotesDelTipo(inventario, it).isNotEmpty() } ->
+                "No hay café ${tipoCafe.etiqueta.lowercase()} para vender. Elige otro tipo."
+            else -> "No tienes café disponible para vender."
+        }
 
     // "Seleccionar todo": cuantos hay elegidos de los que se pueden vender
     val textoSeleccionarTodo: String
