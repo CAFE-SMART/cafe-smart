@@ -1,28 +1,26 @@
 package com.cafesmart.app.ui.screens.sale
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import com.cafesmart.app.data.model.Calidad
 import com.cafesmart.app.data.model.Cliente
 import com.cafesmart.app.data.sale.ModoCliente
 import com.cafesmart.app.data.sale.SubloteElegido
+import com.cafesmart.app.ui.components.MarcoPasoConPie
 import com.cafesmart.app.ui.components.AppErrorDialog
 import com.cafesmart.app.ui.components.CancelarSheet
 import com.cafesmart.app.ui.components.ContinueButton
@@ -36,7 +34,6 @@ import com.cafesmart.app.ui.screens.purchase.TarjetaPersonaYFecha
 import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.CafesmartTheme
 import com.cafesmart.app.ui.theme.Spacing
-import com.cafesmart.app.ui.theme.SurfaceScreen
 import com.cafesmart.app.viewmodel.sale.SaleUiState
 
 // Paso 3 de Ventas: Confirma tu venta.
@@ -61,16 +58,10 @@ fun SaleStep3Screen(
     // Mientras se guarda la venta, el "atras" del sistema no sale de la pantalla.
     BackHandler(enabled = estado.guardando) {}
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(SurfaceScreen)
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-        ) {
+    MarcoPasoConPie(
+        modifier = modifier,
+        conTeclado = false,
+        contenido = {
             // La flecha no responde mientras se guarda la venta.
             PurchaseHeader(
                 paso = 3,
@@ -112,28 +103,17 @@ fun SaleStep3Screen(
                     etiquetaTotal = "Total a recibir"
                 )
             }
-        }
-
-        PurchaseBottomBar {
-            // Solo se activa cuando el ViewModel dice que la venta esta completa y la fecha sirve.
-            // Mientras se guarda queda bloqueado (con la ruedita) para no guardar dos veces.
-            ContinueButton(
-                text = "Confirmar venta",
-                enabled = estado.puedeConfirmar && !estado.guardando,
-                cargando = estado.guardando,
-                onClick = onConfirmar
+        },
+        pie = {
+            PieConfirmarVenta(
+                puedeConfirmar = estado.puedeConfirmar,
+                guardando = estado.guardando,
+                onConfirmar = onConfirmar,
+                // "Cancelar" no borra nada todavía: primero pregunta con la hoja.
+                onCancelar = { mostrarCancelar = true }
             )
-            TextButton(
-                // "Cancelar" no borra nada todavia: primero pregunta con la hoja.
-                onClick = { mostrarCancelar = true },
-                // No se puede cancelar mientras se guarda la venta.
-                enabled = !estado.guardando,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            ) {
-                Text(text = "Cancelar", style = AppTypography.labelSection)
-            }
         }
-    }
+    )
 
     if (mostrarCalendario) {
         CalendarioCafeSmart(
@@ -146,14 +126,7 @@ fun SaleStep3Screen(
     }
 
     // Si no se pudo guardar: "Reintentar" vuelve a confirmar y "Regresar" (o la x) cierra el aviso.
-    estado.errorAlGuardar?.let {
-        AppErrorDialog(
-            title = "No se pudo registrar",
-            message = it,
-            onRetry = onConfirmar,
-            onBack = onDescartarError
-        )
-    }
+    estado.errorAlGuardar?.let { ErrorAlRegistrarVenta(it, onReintentar = onConfirmar, onRegresar = onDescartarError) }
 
     if (mostrarCancelar) {
         CancelarSheet(
@@ -162,6 +135,54 @@ fun SaleStep3Screen(
             // "Seguir editando" solo cierra la hoja.
             onSeguir = { mostrarCancelar = false }
         )
+    }
+}
+
+@Composable
+internal fun ErrorAlRegistrarVenta(mensaje: String, onReintentar: () -> Unit, onRegresar: () -> Unit) {
+    AppErrorDialog(
+        title = "No se pudo registrar",
+        message = mensaje,
+        onRetry = onReintentar,
+        onBack = onRegresar
+    )
+}
+
+/** Pie de las dos pantallas que registran una venta: "Confirmar venta" y "Cancelar". */
+@Composable
+internal fun PieConfirmarVenta(
+    puedeConfirmar: Boolean,
+    guardando: Boolean,
+    onConfirmar: () -> Unit,
+    onCancelar: () -> Unit,
+    // Aviso sobre el boton cuando falta algo (solo lo usa la venta desde un sublote).
+    mensajePendiente: String? = null
+) {
+    PurchaseBottomBar {
+        if (mensajePendiente != null) {
+            Text(
+                text = mensajePendiente,
+                style = AppTypography.helper,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        // Solo se activa cuando el ViewModel dice que la venta está completa.
+        // Mientras se guarda queda bloqueado (con la ruedita) para no guardar dos veces.
+        ContinueButton(
+            text = "Confirmar venta",
+            enabled = puedeConfirmar && !guardando,
+            cargando = guardando,
+            onClick = onConfirmar
+        )
+        TextButton(
+            onClick = onCancelar,
+            // No se puede cancelar mientras se guarda la venta.
+            enabled = !guardando,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        ) {
+            Text(text = "Cancelar", style = AppTypography.labelSection)
+        }
     }
 }
 

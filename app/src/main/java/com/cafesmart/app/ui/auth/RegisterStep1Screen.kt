@@ -1,67 +1,28 @@
 
 package com.cafesmart.app.ui.auth
 
-// ============================================================
-// IMPORTACIONES NECESARIAS
-// ============================================================
-
-// Permite establecer fondos y bordes
+import com.cafesmart.app.viewmodel.auth.AuthPage
+import com.cafesmart.app.viewmodel.auth.AuthUiState
+import com.cafesmart.app.viewmodel.auth.BusinessType
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-
-// Componentes para organizar elementos en pantalla
 import androidx.compose.foundation.layout.*
-
-// Permite crear listas verticales desplazables
 import androidx.compose.foundation.lazy.LazyColumn
-
-// Permite agregar elementos de una colección a LazyColumn
 import androidx.compose.foundation.lazy.items
-
-// Permite seleccionar opciones de manera accesible
 import androidx.compose.foundation.selection.selectable
-
-// Permite crear esquinas redondeadas
 import androidx.compose.foundation.shape.RoundedCornerShape
-
-// Componentes visuales de Material Design 3
 import androidx.compose.material3.*
-
-// Permite crear funciones de interfaz con Jetpack Compose
 import androidx.compose.runtime.Composable
-
-// Permite alinear los componentes
 import androidx.compose.ui.Alignment
-
-// Permite modificar tamaño, posición y apariencia
 import androidx.compose.ui.Modifier
-
-// Permite definir colores personalizados
 import androidx.compose.ui.graphics.Color
-
-// Identifica elementos seleccionables para accesibilidad
 import androidx.compose.ui.semantics.Role
-
-// Permite modificar el grosor de la tipografía
 import androidx.compose.ui.text.font.FontWeight
-
-// Permite visualizar las pantallas en Android Studio
 import androidx.compose.ui.tooling.preview.Preview
-
-// Unidades utilizadas en Compose
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-// Botón reutilizable de Café Smart
 import com.cafesmart.app.ui.components.ContinueButton
-
-// Colores y estilos definidos para la aplicación
 import com.cafesmart.app.ui.theme.*
-
-
-// ============================================================
-// 1. PANTALLA DEL PRIMER PASO DEL REGISTRO
-// ============================================================
 
 /**
  * RegisterStep1Screen muestra el primer paso
@@ -104,10 +65,6 @@ fun RegisterStep1Screen(
     onSupport: () -> Unit
 ) {
 
-    // ========================================================
-    // 2. ESTRUCTURA PRINCIPAL DE LA PANTALLA
-    // ========================================================
-
     /**
      * Scaffold organiza las áreas principales
      * de la interfaz.
@@ -120,13 +77,7 @@ fun RegisterStep1Screen(
      */
     Scaffold(
 
-        // Color de fondo de la pantalla
         containerColor = SurfaceCard,
-
-
-        // ====================================================
-        // 3. ENCABEZADO SUPERIOR
-        // ====================================================
 
         topBar = {
 
@@ -140,11 +91,6 @@ fun RegisterStep1Screen(
         },
 
     ) { paddingValues ->
-
-
-        // ====================================================
-        // 7. CONTENIDO DEL FORMULARIO CON LAZYCOLUMN
-        // ====================================================
 
         /**
          * LazyColumn organiza verticalmente
@@ -167,7 +113,6 @@ fun RegisterStep1Screen(
 
             modifier = Modifier
 
-                // Ocupa el espacio disponible
                 .fillMaxSize()
 
                 // Respeta los espacios del Scaffold
@@ -180,11 +125,6 @@ fun RegisterStep1Screen(
             )
 
         ) {
-
-
-            // =================================================
-            // 8. INDICADOR DE PROGRESO
-            // =================================================
 
             item(key = "registration_progress") {
 
@@ -202,11 +142,6 @@ fun RegisterStep1Screen(
                     modifier = Modifier.height(30.dp)
                 )
 
-
-                // =============================================
-                // 9. TÍTULO DEL FORMULARIO
-                // =============================================
-
                 Text(
 
                     text = "Comencemos configurando tu negocio",
@@ -219,11 +154,6 @@ fun RegisterStep1Screen(
                 )
             }
 
-
-            // =================================================
-            // 10. CAMPO DEL NOMBRE DEL NEGOCIO
-            // =================================================
-
             item(key = "business_name") {
 
                 /**
@@ -234,16 +164,10 @@ fun RegisterStep1Screen(
                  */
                 AuthField(
 
-                    // Título del campo
                     title = "Nombre del negocio",
 
                     // Obtiene el valor actual
                     value = state.businessName,
-
-
-                    // =========================================
-                    // ACTUALIZACIÓN DEL NOMBRE
-                    // =========================================
 
                     onValueChange = { value ->
 
@@ -264,12 +188,10 @@ fun RegisterStep1Screen(
                     // Ejemplo para orientar al usuario
                     hint = "Ej: Café Los Alpes",
 
-                    // Muestra el contador de caracteres
                     help =
                         "Aparecerá en tus reportes. " +
                                 "${state.businessName.length}/30",
 
-                    // Muestra el error de validación
                     error = state.errors["businessName"],
 
                     // Límite máximo de caracteres
@@ -280,11 +202,6 @@ fun RegisterStep1Screen(
                     modifier = Modifier.height(23.dp)
                 )
             }
-
-
-            // =================================================
-            // 11. TÍTULO DEL TIPO DE NEGOCIO
-            // =================================================
 
             item(key = "business_type_title") {
 
@@ -303,11 +220,6 @@ fun RegisterStep1Screen(
                     modifier = Modifier.height(12.dp)
                 )
             }
-
-
-            // =================================================
-            // 12. LISTA DE TIPOS DE NEGOCIO
-            // =================================================
 
             /**
              * items() recorre los valores del enum
@@ -335,11 +247,6 @@ fun RegisterStep1Screen(
 
             ) { type ->
 
-
-                // =============================================
-                // 13. OPCIÓN INDIVIDUAL DEL NEGOCIO
-                // =============================================
-
                 BusinessChoice(
 
                     // Tipo de negocio correspondiente
@@ -360,16 +267,10 @@ fun RegisterStep1Screen(
                     }
                 )
 
-                // Separación entre las opciones
                 Spacer(
                     modifier = Modifier.height(9.dp)
                 )
             }
-
-
-            // =================================================
-            // 14. MENSAJE DE ERROR DEL TIPO DE NEGOCIO
-            // =================================================
 
             /**
              * Si no se seleccionó un tipo de negocio
@@ -390,7 +291,6 @@ fun RegisterStep1Screen(
                     )
                 }
             }
-
 
             // =================================================
             // 15. AYUDA Y SOPORTE (al final del contenido)
@@ -432,11 +332,6 @@ fun RegisterStep1Screen(
     }
 }
 
-
-// ============================================================
-// 15. COMPONENTE PARA SELECCIONAR EL TIPO DE NEGOCIO
-// ============================================================
-
 /**
  * BusinessChoice representa una tarjeta seleccionable
  * para cada modelo de negocio.
@@ -464,11 +359,6 @@ internal fun BusinessChoice(
     onClick: () -> Unit
 ) {
 
-
-    // ========================================================
-    // 16. COLOR IDENTIFICADOR DEL TIPO DE NEGOCIO
-    // ========================================================
-
     /**
      * Cada modelo de negocio utiliza
      * un color visual diferente.
@@ -491,11 +381,6 @@ internal fun BusinessChoice(
             Color(0xFFDB2777)
     }
 
-
-    // ========================================================
-    // 17. CONTENEDOR DE LA OPCIÓN
-    // ========================================================
-
     /**
      * Row organiza horizontalmente:
      *
@@ -509,13 +394,7 @@ internal fun BusinessChoice(
 
         modifier = Modifier
 
-            // Ocupa el ancho disponible
             .fillMaxWidth()
-
-
-            // ================================================
-            // BORDE SEGÚN EL ESTADO DE SELECCIÓN
-            // ================================================
 
             .border(
 
@@ -523,7 +402,6 @@ internal fun BusinessChoice(
                 width =
                     if (selected) 2.dp else 1.dp,
 
-                // Color del borde según el estado
                 color =
                     if (selected) {
                         Primary
@@ -534,11 +412,6 @@ internal fun BusinessChoice(
                 // Esquinas redondeadas
                 shape = RoundedCornerShape(12.dp)
             )
-
-
-            // ================================================
-            // SELECCIÓN ACCESIBLE
-            // ================================================
 
             /**
              * selectable permite seleccionar
@@ -558,16 +431,10 @@ internal fun BusinessChoice(
                 role = Role.RadioButton
             )
 
-            // Espacio interno de la tarjeta
             .padding(12.dp),
 
         verticalAlignment = Alignment.CenterVertically
     ) {
-
-
-        // ====================================================
-        // 18. SÍMBOLO DEL TIPO DE NEGOCIO
-        // ====================================================
 
         /**
          * Muestra un símbolo diferente
@@ -577,10 +444,8 @@ internal fun BusinessChoice(
 
             modifier = Modifier
 
-                // Tamaño del contenedor
                 .size(36.dp)
 
-                // Fondo con baja opacidad
                 .background(
 
                     accent.copy(alpha = 0.10f),
@@ -609,16 +474,9 @@ internal fun BusinessChoice(
             )
         }
 
-
-        // Separación entre el símbolo y el texto
         Spacer(
             modifier = Modifier.width(12.dp)
         )
-
-
-        // ====================================================
-        // 19. INFORMACIÓN DEL TIPO DE NEGOCIO
-        // ====================================================
 
         /**
          * Muestra el nombre y la descripción
@@ -626,14 +484,8 @@ internal fun BusinessChoice(
          */
         Column(
 
-            // Ocupa el espacio restante
             modifier = Modifier.weight(1f)
         ) {
-
-
-            // ================================================
-            // NOMBRE DEL NEGOCIO
-            // ================================================
 
             Text(
 
@@ -647,11 +499,6 @@ internal fun BusinessChoice(
                 )
             )
 
-
-            // ================================================
-            // DESCRIPCIÓN DEL NEGOCIO
-            // ================================================
-
             Text(
 
                 text = type.subtitle,
@@ -659,11 +506,6 @@ internal fun BusinessChoice(
                 style = AppTypography.helper
             )
         }
-
-
-        // ====================================================
-        // 20. INDICADOR DE SELECCIÓN
-        // ====================================================
 
         /**
          * RadioButton indica visualmente
@@ -688,11 +530,6 @@ internal fun BusinessChoice(
         )
     }
 }
-
-
-// ============================================================
-// 21. VISTA PREVIA DEL REGISTRO COMPRAVENTA
-// ============================================================
 
 /**
  * Permite visualizar el formulario
@@ -736,11 +573,6 @@ private fun CompraventaPreview() {
         )
     }
 }
-
-
-// ============================================================
-// 22. VISTA PREVIA DEL REGISTRO COOPERATIVA
-// ============================================================
 
 /**
  * Permite visualizar el formulario

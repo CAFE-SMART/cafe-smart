@@ -1,22 +1,14 @@
 package com.cafesmart.app.ui.gastos
 
-// ============================================================
-// 1. IMPORTACIONES POR RESPONSABILIDAD
-// ============================================================
 // Fondos, formas, selección y acciones visuales de Compose.
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-// Layouts, distribución del espacio y listas desplazables.
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-// Fondos, formas, selección y acciones visuales de Compose.
 import androidx.compose.foundation.shape.CircleShape
-// Controles de Material 3: tarjetas, textos, botones o superficies.
 import androidx.compose.material3.*
-// Composable, estados observables y efectos del ciclo de composición.
 import androidx.compose.runtime.Composable
-// Modificadores, alineación, dibujo, tipografía, unidades y accesibilidad.
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -24,22 +16,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-// Identificadores de los recursos locales de la aplicación.
 import com.cafesmart.app.R
 import com.cafesmart.app.data.sample.gastosEjemplo
-// Componentes reutilizables del proyecto.
 import com.cafesmart.app.ui.components.ContinueButton
 import com.cafesmart.app.ui.components.AppIcons
-// Componentes visuales específicos de Gastos.
 import com.cafesmart.app.ui.gastos.components.*
-// Colores, formas, tipografía y espaciados del tema compartido.
 import com.cafesmart.app.ui.theme.*
-// Estado, eventos y lógica de presentación del ViewModel.
 import com.cafesmart.app.viewmodel.gastos.*
 
-// ============================================================
-// 2. PRESENTACIÓN DEL LISTADO DE GASTOS
-// ============================================================
 /**
  * Lista de gastos: presenta resumen, filtros y filas; no contiene formulario ni persistencia.
  * [estado] procede del ViewModel y [onRegistrar] navega a la pantalla de registro.
@@ -119,9 +103,6 @@ fun ListaGastosScreen(estado: GastosUiState, onBack: () -> Unit, onRegistrar: ()
     }
 }
 
-// ============================================================
-// 3. ESTADO VACÍO DEL LISTADO
-// ============================================================
 /**
  * Distingue una lista sin registros de un filtro que no contiene resultados.
  *
@@ -146,9 +127,6 @@ private fun GastoVacio(sinRegistros: Boolean) {
     }
 }
 
-// ============================================================
-// 4. VISTA PREVIA DEL LISTADO
-// ============================================================
 /**
  * GastosUiState vacío permite revisar la composición en el IDE. No ejecuta las pruebas
  * del listado ni demuestra persistencia: sus callbacks de muestra no realizan acciones.

@@ -71,16 +71,27 @@ class FirebaseAuthRepository : AuthRepository {
             AuthResult.Success
         } catch (e: CancellationException) {
             throw e
-        } catch (e: FirebaseAuthException) {
-            AuthResult.Failure(traducir(e.errorCode))
-        } catch (e: FirebaseNetworkException) {
-            registrarFallo(e)
-            AuthResult.Failure(AuthError.SIN_CONEXION)
         } catch (e: Exception) {
-            registrarFallo(e)
-            AuthResult.Failure(authErrorDeExcepcion(e))
+            AuthResult.Failure(authErrorDeFallo(e, traducir))
         }
 }
+
+/**
+ * Error para el usuario de un fallo de Firebase: el código de FirebaseAuthException, sin conexión, o el que se deduce
+ * del mensaje. Quien llama debe dejar pasar antes la CancellationException.
+ */
+internal fun authErrorDeFallo(e: Exception, traducir: (String?) -> AuthError = ::authErrorDesdeCodigo): AuthError =
+    when (e) {
+        is FirebaseAuthException -> traducir(e.errorCode)
+        is FirebaseNetworkException -> {
+            registrarFallo(e)
+            AuthError.SIN_CONEXION
+        }
+        else -> {
+            registrarFallo(e)
+            authErrorDeExcepcion(e)
+        }
+    }
 
 /** Error para el usuario de una excepción que no es FirebaseAuthException ni FirebaseNetworkException. */
 internal fun authErrorDeExcepcion(e: Exception): AuthError =

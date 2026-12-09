@@ -58,12 +58,7 @@ fun ProducerListSheet(
         if (estado.productorEnEdicion != null) {
             // Si no se pudo guardar el cambio en Room, se avisa arriba de la hoja (la hoja sigue abierta con lo escrito)
             estado.errorProductor?.let {
-                Text(
-                    text = it,
-                    style = AppTypography.caption.copy(color = ErrorText),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s20)
-                )
+                ErrorEnHoja(it)
             }
             // El mismo formulario de "Productor nuevo"
             NewProducerForm(
@@ -213,4 +208,15 @@ private fun ProducerRowPreview() {
             onEditar = {}
         )
     }
+}
+
+// Si no se pudo guardar el cambio, se avisa arriba de la hoja (clientes y productores).
+@Composable
+internal fun ErrorEnHoja(mensaje: String) {
+    Text(
+        text = mensaje,
+        style = AppTypography.caption.copy(color = ErrorText),
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s20)
+    )
 }

@@ -2,7 +2,7 @@ package com.cafesmart.app.viewmodel.settings
 
 import com.cafesmart.app.data.local.NegocioEntity
 import com.cafesmart.app.data.session.UsuarioSesion
-import com.cafesmart.app.ui.auth.BusinessType
+import com.cafesmart.app.viewmodel.auth.BusinessType
 
 // Reglas para armar el perfil que muestra Ajustes. Funciones puras, probadas con JUnit.
 

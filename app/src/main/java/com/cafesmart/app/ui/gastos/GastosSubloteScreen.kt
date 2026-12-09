@@ -24,9 +24,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import com.cafesmart.app.navigation.Routes
-import com.cafesmart.app.data.inventario.InventoryRepository
-import androidx.compose.ui.platform.LocalContext
-import com.cafesmart.app.ui.components.BackArrow
 import com.cafesmart.app.ui.theme.*
 import com.cafesmart.app.viewmodel.gastos.*
 
@@ -39,8 +36,7 @@ fun GastosSubloteRoute(navController: NavHostController, entry: NavBackStackEntr
     val fuente = remember(modelo, batchId, intento) { modelo.observarGastosSublote(batchId) }
     val estado by fuente.collectAsState(initial = GastosSubloteUiState(cargando = true))
     // Tipo y calidad del lote para el encabezado del Figma, de la misma base Room que Inventario.
-    val contexto = LocalContext.current
-    val lotes by remember { InventoryRepository.de(contexto).observarLotes() }.collectAsState(initial = emptyList())
+    val lotes by modelo.lotes.collectAsState(initial = emptyList())
     GastosSubloteScreen(estado, { navController.popBackStack() }, { intento++ },
         Modifier.consumeWindowInsets(WindowInsets.systemBars), mostrarAvisoDemostracion = modelo.permiteEjemplos,
         encabezado = estado.sublote?.let { encabezadoGastosSublote(it, lotes) },

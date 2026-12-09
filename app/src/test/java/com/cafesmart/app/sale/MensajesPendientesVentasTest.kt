@@ -11,6 +11,7 @@ import com.cafesmart.app.viewmodel.sale.SaleViewModel
 import com.cafesmart.app.viewmodel.sale.mensajePrecioPendiente
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -191,6 +192,7 @@ class MensajesPendientesVentasTest {
     @Test
     fun paso2_conSubloteSinPrecioPideElPrecioDeEsaCalidad() {
         val vm = viewModelDeVentasDePrueba().apply { elegir(5) }
+        assertFalse(vm.intentarContinuarPaso2())
         assertEquals(MENSAJE_REVISA_CAMPOS, vm.paso2())
         assertEquals("Escribe el precio por kg de la calidad buena.", vm.uiState.value.grupos.first { it.precio != null }.precio!!.error)
     }
@@ -201,6 +203,7 @@ class MensajesPendientesVentasTest {
             elegir(5)
             cambiarPrecio(Calidad.BUENA, "500000")
         }
+        assertFalse(vm.intentarContinuarPaso2())
         assertEquals(MENSAJE_REVISA_CAMPOS, vm.paso2())
         assertEquals(MENSAJE_PRECIO, vm.uiState.value.grupos.first { it.precio != null }.precio!!.error)
     }
@@ -245,6 +248,7 @@ class MensajesPendientesVentasTest {
             elegir(5, 8)
             cambiarPrecio(Calidad.BUENA, "20000")
         }
+        assertFalse(vm.intentarContinuarPaso2())
         assertEquals(MENSAJE_REVISA_CAMPOS, vm.paso2())
         vm.cambiarPrecio(Calidad.REGULAR, "15000")
         assertNull(vm.paso2())
@@ -273,6 +277,7 @@ class MensajesPendientesVentasTest {
     @Test
     fun paso2_conSubloteSinPrecio_elCampoDelPrecioMuestraQueFalta() {
         val vm = viewModelDeVentasDePrueba().apply { elegir(5) }
+        vm.intentarContinuarPaso2()
         val precio = vm.uiState.value.grupos.first { it.precio != null }.precio!!
         assertEquals("Escribe el precio por kg de la calidad buena.", precio.error)
     }

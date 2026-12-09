@@ -11,11 +11,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -25,7 +22,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,17 +29,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.cafesmart.app.ui.components.alSalirDelCampo
 import com.cafesmart.app.data.model.Cliente
 import com.cafesmart.app.data.sale.ModoCliente
 import com.cafesmart.app.data.sale.SubloteElegido
-import com.cafesmart.app.ui.components.AppErrorDialog
+import com.cafesmart.app.ui.components.MarcoPasoConPie
 import com.cafesmart.app.ui.components.AppIcons
 import com.cafesmart.app.ui.components.AppTextField
 import com.cafesmart.app.ui.components.BackArrow
 import com.cafesmart.app.ui.components.CancelarSheet
-import com.cafesmart.app.ui.components.ContinueButton
 import com.cafesmart.app.ui.components.SegmentedProgressBar
-import com.cafesmart.app.ui.screens.purchase.PurchaseBottomBar
 import com.cafesmart.app.ui.components.CalendarioCafeSmart
 import com.cafesmart.app.viewmodel.sale.FECHA_MINIMA_VENTA
 import com.cafesmart.app.ui.screens.purchase.ResumenPago
@@ -118,8 +113,9 @@ fun SaleBatchStep2Flow(
         onFechaChange = { viewModel.cambiarFecha(it) },
         onCantidadChange = { texto -> estado.elegidos.firstOrNull()?.let { viewModel.escribirCantidad(it.id, texto) } },
         onPrecioChange = { texto -> estado.elegidos.firstOrNull()?.let { viewModel.cambiarPrecio(it.calidad, texto) } },
+        onSalirDePrecio = { estado.elegidos.firstOrNull()?.let { viewModel.salirDePrecio(it.calidad) } },
         // Un segundo toque mientras se guarda no hace nada (lo ignora el ViewModel).
-        onConfirmar = { viewModel.confirmarVenta() },
+        onConfirmar = { viewModel.confirmarDesdeSublote() },
         onDescartarError = { viewModel.descartarErrorAlGuardar() },
         onCancelarVenta = {
             if (!viewModel.uiState.value.guardando) {
@@ -145,7 +141,8 @@ fun SaleStep2DesdeSubloteScreen(
     onDescartarError: () -> Unit,
     onCancelarVenta: () -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSalirDePrecio: () -> Unit = {}
 ) {
     var mostrarCalendario by rememberSaveable { mutableStateOf(false) }
     var mostrarCancelar by rememberSaveable { mutableStateOf(false) }
@@ -153,17 +150,9 @@ fun SaleStep2DesdeSubloteScreen(
     // Mientras se guarda la venta, el "atrás" del sistema no sale de la pantalla.
     BackHandler(enabled = estado.guardando) {}
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(SurfaceScreen)
-            .imePadding()
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-        ) {
+    MarcoPasoConPie(
+        modifier = modifier,
+        contenido = {
             EncabezadoResumenDeVenta(onBack = { if (!estado.guardando) onBack() })
 
             Column(
@@ -212,7 +201,8 @@ fun SaleStep2DesdeSubloteScreen(
                     suffixText = "$/kg",
                     helper = AYUDA_PRECIO_DESDE_SUBLOTE,
                     error = venta.errorPrecio,
-                    enabled = !estado.guardando
+                    enabled = !estado.guardando,
+                    modifier = Modifier.alSalirDelCampo(onSalirDePrecio)
                 )
 
                 ResumenPago(
@@ -221,26 +211,18 @@ fun SaleStep2DesdeSubloteScreen(
                     etiquetaTotal = "Total a recibir"
                 )
             }
-        }
-
-        PurchaseBottomBar {
-            // Solo se activa cuando el ViewModel dice que la venta está completa (cliente, cantidad, mínimo, precio y fecha).
-            ContinueButton(
-                text = "Confirmar venta",
-                enabled = estado.puedeConfirmar && !estado.guardando,
-                cargando = estado.guardando,
-                onClick = onConfirmar
-            )
-            TextButton(
+        },
+        pie = {
+            PieConfirmarVenta(
+                puedeConfirmar = estado.botonConfirmarDesdeSubloteActivo,
+                mensajePendiente = estado.mensajePendienteDesdeSublote,
+                guardando = estado.guardando,
+                onConfirmar = onConfirmar,
                 // "Cancelar" no borra nada todavía: primero pregunta con la hoja.
-                onClick = { mostrarCancelar = true },
-                enabled = !estado.guardando,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            ) {
-                Text(text = "Cancelar", style = AppTypography.labelSection)
-            }
+                onCancelar = { mostrarCancelar = true }
+            )
         }
-    }
+    )
 
     if (mostrarCalendario && !estado.guardando) {
         CalendarioCafeSmart(
@@ -253,14 +235,7 @@ fun SaleStep2DesdeSubloteScreen(
     }
 
     // Si no se pudo guardar: "Reintentar" vuelve a confirmar y "Regresar" (o la x) cierra el aviso.
-    estado.errorAlGuardar?.let {
-        AppErrorDialog(
-            title = "No se pudo registrar",
-            message = it,
-            onRetry = onConfirmar,
-            onBack = onDescartarError
-        )
-    }
+    estado.errorAlGuardar?.let { ErrorAlRegistrarVenta(it, onReintentar = onConfirmar, onRegresar = onDescartarError) }
 
     if (mostrarCancelar && !estado.guardando) {
         CancelarSheet(

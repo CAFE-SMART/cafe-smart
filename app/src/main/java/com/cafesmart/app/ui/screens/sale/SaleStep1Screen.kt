@@ -1,20 +1,15 @@
 package com.cafesmart.app.ui.screens.sale
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -23,6 +18,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.cafesmart.app.data.model.Cliente
 import com.cafesmart.app.data.model.TipoDocumento
 import com.cafesmart.app.data.sale.ModoCliente
+import com.cafesmart.app.ui.components.MarcoPasoConPie
 import com.cafesmart.app.ui.components.AppIcons
 import com.cafesmart.app.ui.components.ContinueButton
 import com.cafesmart.app.ui.screens.purchase.PendingMessage
@@ -37,7 +33,6 @@ import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.CafesmartTheme
 import com.cafesmart.app.ui.theme.ErrorText
 import com.cafesmart.app.ui.theme.Spacing
-import com.cafesmart.app.ui.theme.SurfaceScreen
 import com.cafesmart.app.viewmodel.sale.CampoCliente
 import com.cafesmart.app.viewmodel.sale.SaleUiState
 
@@ -78,19 +73,9 @@ fun SaleStep1Screen(
 
     // imePadding(): cuando sale el teclado, la pantalla se encoge para que no tape
     // los campos ni el boton Continuar
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(SurfaceScreen)
-            .imePadding()
-    ) {
-        // weight(1f): esta parte ocupa todo el alto que sobra y hace scroll;
-        // asi la barra de abajo siempre queda pegada al final, en cualquier celular
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-        ) {
+    MarcoPasoConPie(
+        modifier = modifier,
+        contenido = {
             PurchaseHeader(
                 paso = 1,
                 pregunta = "¿A quién le vendes?",
@@ -173,32 +158,33 @@ fun SaleStep1Screen(
                     )
                 }
             }
-        }
-
-        // Pie fijo abajo con el boton Continuar.
-        PurchaseBottomBar {
-            // Si no se pudo leer o guardar un cliente en Room (texto propuesto, falta confirmarlo con el equipo)
-            estado.errorCliente?.let {
-                Text(
-                    text = it,
-                    style = AppTypography.caption.copy(color = ErrorText),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
+        },
+        pie = {
+            // Pie fijo abajo con el boton Continuar.
+            PurchaseBottomBar {
+                // Si no se pudo leer o guardar un cliente en Room (texto propuesto, falta confirmarlo con el equipo)
+                estado.errorCliente?.let {
+                    Text(
+                        text = it,
+                        style = AppTypography.caption.copy(color = ErrorText),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                PendingMessage(mensaje = estado.mensajePendientePaso1)
+                if (estado.cargaSublote == com.cafesmart.app.viewmodel.sale.CargaSubloteVenta.ERROR) {
+                    TextButton(onClick = onReintentarSublote) { Text("Reintentar consulta") }
+                }
+                ContinueButton(
+                    text = "Continuar",
+                    // El boton solo se activa cuando el ViewModel lo permite, y no mientras se guarda el cliente.
+                    // En "Cliente nuevo" siempre esta activo: al pulsarlo con datos malos se marcan los campos.
+                    enabled = estado.botonContinuarPaso1Activo && !estado.guardandoCliente,
+                    onClick = onContinuar
                 )
             }
-            PendingMessage(mensaje = estado.mensajePendientePaso1)
-            if (estado.cargaSublote == com.cafesmart.app.viewmodel.sale.CargaSubloteVenta.ERROR) {
-                TextButton(onClick = onReintentarSublote) { Text("Reintentar consulta") }
-            }
-            ContinueButton(
-                text = "Continuar",
-                // El boton solo se activa cuando el ViewModel lo permite, y no mientras se guarda el cliente.
-                // En "Cliente nuevo" siempre esta activo: al pulsarlo con datos malos se marcan los campos.
-                enabled = estado.botonContinuarPaso1Activo && !estado.guardandoCliente,
-                onClick = onContinuar
-            )
         }
-    }
+    )
 
     if (mostrarLista) {
         ClientListSheet(

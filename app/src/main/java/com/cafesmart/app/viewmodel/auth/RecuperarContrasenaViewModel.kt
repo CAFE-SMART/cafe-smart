@@ -1,4 +1,4 @@
-package com.cafesmart.app.ui.auth
+package com.cafesmart.app.viewmodel.auth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope

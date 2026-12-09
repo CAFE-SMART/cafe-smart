@@ -1,5 +1,8 @@
 package com.cafesmart.app.ui.auth
 
+import com.cafesmart.app.viewmodel.auth.AuthValidation
+import com.cafesmart.app.viewmodel.auth.AuthViewModel
+import com.cafesmart.app.viewmodel.auth.LoginCredentials
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

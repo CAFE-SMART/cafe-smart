@@ -1,12 +1,10 @@
 package com.cafesmart.app.data.finanzas
 
 import com.cafesmart.app.data.auth.AuthError
-import com.cafesmart.app.data.auth.authErrorDesdeCodigo
+import com.cafesmart.app.data.auth.authErrorDeFallo
 import com.cafesmart.app.data.auth.await
-import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.FirebaseAuthException
 import kotlin.coroutines.cancellation.CancellationException
 
 // "Olvidé mi clave de métricas": se confirma la identidad con la cuenta, sin correo ni pregunta de seguridad.
@@ -41,14 +39,8 @@ object FirebaseConfirmacionCuenta : ConfirmacionCuenta {
             null
         } catch (e: CancellationException) {
             throw e
-        } catch (e: FirebaseAuthException) {
-            authErrorDesdeCodigo(e.errorCode)
-        } catch (e: FirebaseNetworkException) {
-            com.cafesmart.app.data.auth.registrarFallo(e)
-            AuthError.SIN_CONEXION
         } catch (e: Exception) {
-            com.cafesmart.app.data.auth.registrarFallo(e)
-            com.cafesmart.app.data.auth.authErrorDeExcepcion(e)
+            authErrorDeFallo(e)
         }
     }
 

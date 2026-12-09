@@ -1,14 +1,11 @@
 package com.cafesmart.app.ui.screens.drying
 
+import com.cafesmart.app.ui.components.MarcoPasoConPie
 import com.cafesmart.app.ui.components.TarjetaFecha
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,7 +25,6 @@ import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.CafesmartTheme
 import com.cafesmart.app.ui.theme.ErrorText
 import com.cafesmart.app.ui.theme.Spacing
-import com.cafesmart.app.ui.theme.SurfaceScreen
 import com.cafesmart.app.viewmodel.drying.SecadoUiState
 import kotlinx.coroutines.runBlocking
 
@@ -46,16 +42,10 @@ fun SecadoStep2Screen(
     // rememberSaveable: el calendario abierto sobrevive a girar la pantalla.
     var mostrarCalendario by rememberSaveable { mutableStateOf(false) }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(SurfaceScreen)
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-        ) {
+    MarcoPasoConPie(
+        modifier = modifier,
+        conTeclado = false,
+        contenido = {
             EncabezadoSecado(paso = 2, pregunta = "Confirma el inicio", onBack = onBack)
 
             Column(
@@ -77,28 +67,29 @@ fun SecadoStep2Screen(
                     kg = estado.totalKgTexto
                 )
             }
-        }
-
-        PieSecado(
-            secundario = {
-                TextButton(onClick = onCancelar, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                    Text(text = "Cancelar", style = AppTypography.labelSection)
+        },
+        pie = {
+            PieSecado(
+                secundario = {
+                    TextButton(onClick = onCancelar, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                        Text(text = "Cancelar", style = AppTypography.labelSection)
+                    }
+                }
+            ) {
+                // Solo se activa cuando el ViewModel dice que el secado se puede iniciar.
+                ContinueButton(text = "Iniciar secado", enabled = estado.puedeIniciar, onClick = onIniciar)
+                // Mismo estilo de error que el paso 5 ("Confirmar resultado"): texto pequeno en rojo y centrado.
+                estado.errorAlIniciar?.let {
+                    Text(
+                        text = it,
+                        style = AppTypography.helper.copy(color = ErrorText),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
-        ) {
-            // Solo se activa cuando el ViewModel dice que el secado se puede iniciar.
-            ContinueButton(text = "Iniciar secado", enabled = estado.puedeIniciar, onClick = onIniciar)
-            // Mismo estilo de error que el paso 5 ("Confirmar resultado"): texto pequeno en rojo y centrado.
-            estado.errorAlIniciar?.let {
-                Text(
-                    text = it,
-                    style = AppTypography.helper.copy(color = ErrorText),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
         }
-    }
+    )
 
     if (mostrarCalendario) {
         CalendarioCafeSmart(

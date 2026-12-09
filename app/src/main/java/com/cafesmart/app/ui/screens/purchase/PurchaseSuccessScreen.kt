@@ -2,20 +2,13 @@ package com.cafesmart.app.ui.screens.purchase
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -29,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import com.cafesmart.app.data.purchase.CafeFormulario
 import com.cafesmart.app.data.model.Calidad
 import com.cafesmart.app.data.purchase.productorSinRegistrar
+import com.cafesmart.app.ui.components.BotonSuave
+import com.cafesmart.app.ui.components.MarcoPantallaExito
 import com.cafesmart.app.ui.components.AppIcons
 import com.cafesmart.app.ui.components.ContinueButton
 import com.cafesmart.app.ui.components.ajustadoAlLargo
@@ -37,14 +32,12 @@ import com.cafesmart.app.ui.components.EstiloAviso
 import com.cafesmart.app.ui.theme.AppShapes
 import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.BorderDefault
-import com.cafesmart.app.ui.theme.ButtonSoft
 import com.cafesmart.app.ui.theme.CafesmartTheme
 import com.cafesmart.app.ui.theme.OnPrimary
 import com.cafesmart.app.ui.theme.PrimaryDark
 import com.cafesmart.app.ui.theme.Spacing
 import com.cafesmart.app.ui.theme.SuccessSolid
 import com.cafesmart.app.ui.theme.SurfaceCard
-import com.cafesmart.app.ui.theme.SurfaceScreen
 import com.cafesmart.app.ui.theme.SurfaceSelected
 import com.cafesmart.app.viewmodel.purchase.PurchaseUiState
 
@@ -102,20 +95,9 @@ fun PantallaRegistroExitoso(
     // Aviso opcional entre el subtitulo y el resumen
     aviso: (@Composable () -> Unit)? = null
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(SurfaceScreen)
-            .padding(start = Spacing.s20, end = Spacing.s20, bottom = Spacing.s28)
-    ) {
-        Column(
-            modifier = Modifier
-                // weight(1f) y scroll: si el resumen no cabe se desplaza y los botones quedan abajo
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(top = Spacing.s48),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+    MarcoPantallaExito(
+        modifier = modifier,
+        contenido = {
             // Circulo verde con el chulito blanco centrado.
             Box(
                 modifier = Modifier
@@ -152,27 +134,13 @@ fun PantallaRegistroExitoso(
                     .padding(bottom = Spacing.s8)
             )
             ResumenRegistro(filas = filas, etiquetaTotal = etiquetaTotal, total = total)
-        }
-
-        Column(
-            modifier = Modifier.padding(top = Spacing.s16),
-            verticalArrangement = Arrangement.spacedBy(Spacing.s12)
-        ) {
+        },
+        botones = {
             // Boton principal: empieza otro registro.
             ContinueButton(text = textoNueva, onClick = onRegistrarNueva)
-            Button(
-                onClick = onIrAInventario,
-                shape = AppShapes.medium,
-                // Boton secundario con fondo azul suave.
-                colors = ButtonDefaults.buttonColors(containerColor = ButtonSoft, contentColor = PrimaryDark),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-            ) {
-                Text(text = "Ir a inventario", style = AppTypography.buttonPrimary.copy(color = PrimaryDark))
-            }
+            BotonSuave(texto = "Ir a inventario", onClick = onIrAInventario)
         }
-    }
+    )
 }
 
 // Surface recorta el fondo azul de la ultima fila con las esquinas redondeadas de la tarjeta

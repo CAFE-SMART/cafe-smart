@@ -22,7 +22,7 @@ import com.cafesmart.app.data.auth.AuthResult
 import com.cafesmart.app.navigation.AppNavHost
 import com.cafesmart.app.navigation.Routes
 import com.cafesmart.app.ui.theme.CafesmartTheme
-import com.cafesmart.app.ui.auth.AuthViewModel
+import com.cafesmart.app.viewmodel.auth.AuthViewModel
 import com.cafesmart.app.viewmodel.gastos.GastosViewModel
 import kotlinx.coroutines.flow.first
 import androidx.test.platform.app.InstrumentationRegistry

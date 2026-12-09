@@ -1,22 +1,13 @@
 package com.cafesmart.app.ui.gastos.components
 
-// ============================================================
-// 1. IMPORTACIONES POR RESPONSABILIDAD
-// ============================================================
 // Anotaciones para identificar recursos gráficos.
 import androidx.annotation.DrawableRes
-// Fondos, formas, selección y acciones visuales de Compose.
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-// Layouts, distribución del espacio y listas desplazables.
 import androidx.compose.foundation.layout.*
-// Fondos, formas, selección y acciones visuales de Compose.
 import androidx.compose.foundation.selection.selectableGroup
-// Controles de Material 3: tarjetas, textos, botones o superficies.
 import androidx.compose.material3.*
-// Composable, estados observables y efectos del ciclo de composición.
 import androidx.compose.runtime.Composable
-// Modificadores, alineación, dibujo, tipografía, unidades y accesibilidad.
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -25,18 +16,11 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-// Identificadores de los recursos locales de la aplicación.
 import com.cafesmart.app.R
-// Modelos oficiales que transportan los datos del módulo.
 import com.cafesmart.app.data.model.TipoGasto
-// Componentes reutilizables del proyecto.
 import com.cafesmart.app.ui.components.BackArrow
-// Colores, formas, tipografía y espaciados del tema compartido.
 import com.cafesmart.app.ui.theme.*
 
-// ============================================================
-// 2. ENCABEZADO COMÚN DE GASTOS
-// ============================================================
 /**
  * Encabezado de las dos pantallas; [accion] reserva el espacio derecho sin descentrar el título.
  *
@@ -56,9 +40,6 @@ fun GastosHeader(titulo: String, onBack: () -> Unit, accion: @Composable () -> U
     }
 }
 
-// ============================================================
-// 3. RECURSO GRÁFICO DE CADA CATEGORÍA
-// ============================================================
 /**
  * Iconos originales exportados de Figma. No se usan emojis ni URLs temporales en ejecución.
  *
@@ -77,9 +58,6 @@ fun iconoTipoGasto(tipo: TipoGasto): Int = when (tipo) {
     TipoGasto.OTROS -> R.drawable.gasto_otros
 }
 
-// ============================================================
-// 4. TARJETA DE SELECCIÓN
-// ============================================================
 /**
  * Tarjeta vertical de categoría o aplicación; [alto] respeta sus dos variantes de Figma.
  *
@@ -115,9 +93,6 @@ fun GastoOpcionCard(
     }
 }
 
-// ============================================================
-// 5. CONTROL SEGMENTADO GENÉRICO DEL MÓDULO
-// ============================================================
 /**
  * Control segmentado propio de Gastos, compartido entre filtros y estado de pago.
  *

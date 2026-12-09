@@ -23,7 +23,6 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.cafesmart.app.data.limites.*
-import com.cafesmart.app.ui.components.AppTextField
 import com.cafesmart.app.ui.components.AvisoSuperior
 import com.cafesmart.app.ui.components.AvisoUi
 import com.cafesmart.app.ui.components.TipoAviso

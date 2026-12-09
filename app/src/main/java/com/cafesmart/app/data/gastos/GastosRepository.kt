@@ -1,14 +1,10 @@
 package com.cafesmart.app.data.gastos
 
-// ============================================================
-// 1. IMPORTACIONES POR RESPONSABILIDAD
-// ============================================================
 // Modelos oficiales que transportan los datos del módulo.
 import com.cafesmart.app.data.model.Gasto
 import com.cafesmart.app.data.model.GastoSublote
 import com.cafesmart.app.data.model.Sublote
 import com.cafesmart.app.data.sample.gastosEjemplo
-// Flujos observables para publicar y leer el estado.
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.Flow
@@ -18,9 +14,6 @@ import kotlinx.coroutines.flow.map
 /** Resultado de lectura: conserva la identidad del gasto y solo el importe de la relación. */
 data class GastoDelSublote(val gasto: Gasto, val subloteId: Long, val montoAsignado: Long)
 
-// ============================================================
-// 2. CONTRATO DE LA FUENTE DE GASTOS
-// ============================================================
 /**
  * Puerto de persistencia de Gastos. El guardado debe completar o lanzar un error real.
  *
@@ -32,9 +25,6 @@ interface GastosRepository {
     fun observarGastosSublote(subloteId: Long): Flow<List<GastoDelSublote>>
     // StateFlow expone el listado más reciente para que el ViewModel lo observe.
     val gastos: StateFlow<List<Gasto>>
-    // ============================================================
-    // 3. OPERACIÓN DEL CONTRATO
-    // ============================================================
     /**
      * La implementación debe terminar correctamente o lanzar una excepción. El ViewModel
      * utiliza ese resultado real para publicar EXITO o ERROR.
@@ -54,9 +44,6 @@ interface GastosRepository {
     suspend fun buscarSublote(id: Long): Sublote? = null
 }
 
-// ============================================================
-// 4. IMPLEMENTACIÓN DE DEMOSTRACIÓN EN MEMORIA
-// ============================================================
 /**
  * Demostración en memoria, aislada de Firebase y de los datos de los demás módulos.
  * Vive con el ViewModel y se pierde al destruir su propietario o terminar el proceso.
@@ -83,9 +70,6 @@ class DemoGastosRepository : GastosRepository {
     }
 
     // La operación es atómica en memoria. Un reintento del mismo ID y contenido no duplica.
-    // ============================================================
-    // 5. VALIDACIÓN E IDEMPOTENCIA DEL REGISTRO
-    // ============================================================
     /**
      * @Synchronized serializa llamadas sobre esta instancia. require comprueba el ID, el reparto
      * y los sublotes repetidos. Si ya existe el mismo ID con el mismo contenido se devuelve
@@ -111,9 +95,6 @@ class DemoGastosRepository : GastosRepository {
         registros.value = listOf(gasto) + registros.value
     }
 
-    // ============================================================
-    // 6. ADAPTACIÓN DEL CONTRATO AL ALMACENAMIENTO DEMO
-    // ============================================================
     /**
      * Esta implementación delega en registrar. No hay una segunda escritura ni una consulta
      * a una base de datos oculta; la suspensión permite mantener el contrato del repositorio.

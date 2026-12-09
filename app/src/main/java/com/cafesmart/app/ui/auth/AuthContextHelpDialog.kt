@@ -1,44 +1,18 @@
 
 package com.cafesmart.app.ui.auth
 
-// ============================================================
-// IMPORTACIONES NECESARIAS
-// ============================================================
-
 // Permite definir el grosor y color de los bordes
-import androidx.compose.foundation.BorderStroke
 
 // Elementos para organizar los componentes en pantalla
 import androidx.compose.foundation.layout.*
-
-// Permite recordar la posición del desplazamiento
 import androidx.compose.foundation.rememberScrollState
-
-// Permite crear esquinas redondeadas
 import androidx.compose.foundation.shape.RoundedCornerShape
-
-// Habilita el desplazamiento vertical del contenido
 import androidx.compose.foundation.verticalScroll
-
-// Componentes visuales de Material Design 3
 import androidx.compose.material3.*
-
-// Permite declarar funciones de interfaz en Jetpack Compose
 import androidx.compose.runtime.Composable
-
-// Permite modificar tamaño, posición y apariencia
 import androidx.compose.ui.Modifier
-
-// Unidad de medida utilizada en Jetpack Compose
 import androidx.compose.ui.unit.dp
-
-// Importa los colores y estilos definidos en Café Smart
 import com.cafesmart.app.ui.theme.*
-
-
-// ============================================================
-// 1. CONTEXTOS DE AYUDA PARA LA AUTENTICACIÓN
-// ============================================================
 
 /**
  * Define las pantallas desde las cuales se puede
@@ -63,11 +37,6 @@ enum class AuthHelpContext {
     REGISTER_STEP_2
 }
 
-
-// ============================================================
-// 2. MODELO DE DATOS PARA EL CONTENIDO DE AYUDA
-// ============================================================
-
 /**
  * Almacena la información que aparecerá
  * dentro de la ventana de ayuda.
@@ -81,7 +50,6 @@ enum class AuthHelpContext {
  */
 private data class HelpContent(
 
-    // Título que identifica el tipo de ayuda
     val title: String,
 
     // Descripción breve del proceso
@@ -90,11 +58,6 @@ private data class HelpContent(
     // Lista de pasos que debe seguir el usuario
     val instructions: List<String>
 )
-
-
-// ============================================================
-// 3. VENTANA DE AYUDA CONTEXTUAL
-// ============================================================
 
 /**
  * Componente que muestra una ventana emergente
@@ -125,10 +88,6 @@ fun AuthContextHelpDialog(
     onSupport: () -> Unit
 ) {
 
-    // ========================================================
-    // 4. SELECCIÓN DEL CONTENIDO SEGÚN LA PANTALLA
-    // ========================================================
-
     /**
      * La expresión when permite seleccionar
      * qué información mostrar según el contexto.
@@ -144,7 +103,6 @@ fun AuthContextHelpDialog(
 
         AuthHelpContext.LOGIN -> HelpContent(
 
-            // Título de la ventana
             title = "Ayuda para iniciar sesión",
 
             // Explicación sobre el inicio de sesión
@@ -178,7 +136,6 @@ fun AuthContextHelpDialog(
 
         AuthHelpContext.REGISTER_STEP_1 -> HelpContent(
 
-            // Título correspondiente al primer paso
             title = "Ayuda: Paso 1",
 
             // Explica qué información debe registrarse
@@ -218,7 +175,6 @@ fun AuthContextHelpDialog(
 
         AuthHelpContext.REGISTER_STEP_2 -> HelpContent(
 
-            // Título correspondiente al segundo paso
             title = "Ayuda: Paso 2",
 
             // Explica qué información debe completar el usuario
@@ -256,11 +212,6 @@ fun AuthContextHelpDialog(
         )
     }
 
-
-    // ========================================================
-    // 5. CREACIÓN DE LA VENTANA EMERGENTE
-    // ========================================================
-
     /**
      * AlertDialog muestra una ventana sobre
      * la pantalla actual.
@@ -274,22 +225,14 @@ fun AuthContextHelpDialog(
         // al pulsar fuera de ella o solicitar salir
         onDismissRequest = onDismiss,
 
-        // Color de fondo de la ventana
         containerColor = SurfaceCard,
 
-        // Color predeterminado de los títulos
         titleContentColor = TextPrimary,
 
-        // Color predeterminado del contenido
         textContentColor = TextSecondary,
 
         // Esquinas redondeadas de 20 dp
         shape = RoundedCornerShape(20.dp),
-
-
-        // ====================================================
-        // 6. TÍTULO DE LA VENTANA
-        // ====================================================
 
         title = {
 
@@ -301,15 +244,9 @@ fun AuthContextHelpDialog(
                 // Estilo definido para títulos de modales
                 style = AppTypography.titleModal,
 
-                // Color principal del texto
                 color = TextPrimary
             )
         },
-
-
-        // ====================================================
-        // 7. CONTENIDO PRINCIPAL DE LA VENTANA
-        // ====================================================
 
         text = {
 
@@ -330,23 +267,16 @@ fun AuthContextHelpDialog(
                     // Habilita el desplazamiento vertical
                     .verticalScroll(rememberScrollState()),
 
-                // Separación entre los elementos
                 verticalArrangement =
                     Arrangement.spacedBy(12.dp)
             ) {
 
-                // ============================================
-                // 8. DESCRIPCIÓN DEL PROCESO
-                // ============================================
-
-                // Muestra la explicación del contexto actual
                 Text(
                     text = content.description,
 
                     // Estilo de texto mediano
                     style = AppTypography.bodyMd,
 
-                    // Color secundario para la descripción
                     color = TextSecondary
                 )
 
@@ -354,11 +284,6 @@ fun AuthContextHelpDialog(
                 HorizontalDivider(
                     color = BorderDefault
                 )
-
-
-                // ============================================
-                // 9. INSTRUCCIONES NUMERADAS
-                // ============================================
 
                 /**
                  * Recorre todas las instrucciones.
@@ -372,7 +297,6 @@ fun AuthContextHelpDialog(
                 content.instructions.forEachIndexed {
                         index, instruction ->
 
-                    // Muestra cada instrucción numerada
                     Text(
 
                         // Ejemplo: "1. Ingresa tu correo..."
@@ -381,7 +305,6 @@ fun AuthContextHelpDialog(
                         // Estilo del contenido
                         style = AppTypography.bodyMd,
 
-                        // Color principal para facilitar la lectura
                         color = TextPrimary
                     )
                 }
@@ -392,11 +315,6 @@ fun AuthContextHelpDialog(
                     color = BorderDefault
                 )
 
-
-                // ============================================
-                // 10. BOTÓN PARA RECUPERAR CONTRASEÑA
-                // ============================================
-
                 /**
                  * Este botón solamente aparece
                  * cuando el usuario está en LOGIN.
@@ -406,44 +324,8 @@ fun AuthContextHelpDialog(
                  */
                 if (context == AuthHelpContext.LOGIN) {
 
-                    OutlinedButton(
-
-                        // Ejecuta la acción de recuperación
-                        onClick = onRecovery,
-
-                        // El botón ocupa todo el ancho
-                        modifier = Modifier.fillMaxWidth(),
-
-                        // Define el grosor y color del borde
-                        border = BorderStroke(
-                            1.dp,
-                            Primary
-                        ),
-
-                        // Colores del botón
-                        colors =
-                            ButtonDefaults.outlinedButtonColors(
-
-                                // Color de fondo
-                                containerColor = SurfaceCard,
-
-                                // Color del contenido
-                                contentColor = Primary
-                            )
-                    ) {
-
-                        // Texto del botón de recuperación
-                        Text(
-                            text = "Recuperar contraseña",
-                            color = Primary
-                        )
-                    }
+                    BotonAyuda(texto = "Recuperar contraseña", onClick = onRecovery)
                 }
-
-
-                // ============================================
-                // 11. BOTÓN PARA CONTACTAR SOPORTE
-                // ============================================
 
                 /**
                  * Este botón se muestra en todos los contextos.
@@ -451,45 +333,9 @@ fun AuthContextHelpDialog(
                  * Permite solicitar ayuda adicional
                  * cuando las instrucciones no son suficientes.
                  */
-                OutlinedButton(
-
-                    // Ejecuta la acción de soporte
-                    onClick = onSupport,
-
-                    // Ocupa todo el ancho disponible
-                    modifier = Modifier.fillMaxWidth(),
-
-                    // Borde del botón
-                    border = BorderStroke(
-                        1.dp,
-                        Primary
-                    ),
-
-                    // Configuración de los colores
-                    colors =
-                        ButtonDefaults.outlinedButtonColors(
-
-                            // Fondo del botón
-                            containerColor = SurfaceCard,
-
-                            // Color del contenido
-                            contentColor = Primary
-                        )
-                ) {
-
-                    // Texto que identifica el botón
-                    Text(
-                        text = "Contactar soporte",
-                        color = Primary
-                    )
-                }
+                BotonAyuda(texto = "Contactar soporte", onClick = onSupport)
             }
         },
-
-
-        // ====================================================
-        // 12. BOTÓN PARA CERRAR LA VENTANA
-        // ====================================================
 
         /**
          * confirmButton define el botón principal
@@ -505,14 +351,12 @@ fun AuthContextHelpDialog(
                 // Cierra la ventana de ayuda
                 onClick = onDismiss,
 
-                // Define el color del botón
                 colors =
                     ButtonDefaults.textButtonColors(
                         contentColor = Primary
                     )
             ) {
 
-                // Texto que permite confirmar la lectura
                 Text(
                     text = "Entendido",
                     color = Primary

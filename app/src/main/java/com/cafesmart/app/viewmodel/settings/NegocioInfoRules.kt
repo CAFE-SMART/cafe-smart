@@ -2,8 +2,8 @@ package com.cafesmart.app.viewmodel.settings
 
 import com.cafesmart.app.data.local.NegocioEntity
 import com.cafesmart.app.data.negocio.negocioDesdeRegistro
-import com.cafesmart.app.ui.auth.AuthValidation
-import com.cafesmart.app.ui.auth.BusinessType
+import com.cafesmart.app.viewmodel.auth.AuthValidation
+import com.cafesmart.app.viewmodel.auth.BusinessType
 
 // Reglas de "Información de empresa" (Ajustes). Usa las mismas validaciones del registro
 // (AuthValidation) para que un negocio editado cumpla lo mismo que uno recién creado.

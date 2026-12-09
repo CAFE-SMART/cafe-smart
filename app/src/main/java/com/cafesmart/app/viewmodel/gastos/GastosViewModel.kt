@@ -1,23 +1,17 @@
 package com.cafesmart.app.viewmodel.gastos
 
-// ============================================================
-// 1. IMPORTACIONES POR RESPONSABILIDAD
-// ============================================================
 // ViewModel y corrutinas ligadas a su ciclo de vida.
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-// Contrato del repositorio y fuente de demostración de Gastos.
 import com.cafesmart.app.data.gastos.DemoGastosRepository
 import com.cafesmart.app.data.gastos.GastosRepository
-// Modelos oficiales que transportan los datos del módulo.
+import com.cafesmart.app.data.model.LoteConSublotes
 import com.cafesmart.app.data.model.Sublote
 import com.cafesmart.app.data.model.AplicaGasto
 import com.cafesmart.app.data.model.TipoGasto
 import com.cafesmart.app.data.sample.lotesEjemplo
-// Corrutinas, cambios de hilo y manejo de cancelación.
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-// Flujos observables para publicar y leer el estado.
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -27,13 +21,9 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
-// Corrutinas, cambios de hilo y manejo de cancelación.
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-// ============================================================
-// 2. VIEWMODEL Y PROPIEDAD DEL ESTADO
-// ============================================================
 /**
  * Único propietario del borrador, filtros y resultados. Las dos pantallas reciben estado
  * y emiten acciones; no escriben datos. Sobrevive a recomposiciones y rotaciones, no al proceso.
@@ -50,7 +40,9 @@ import kotlinx.coroutines.withContext
  */
 class GastosViewModel(
     private val repository: GastosRepository = DemoGastosRepository(),
-    sublotes: List<Sublote>? = lotesEjemplo().flatMap { it.sublotesConExistencia }
+    sublotes: List<Sublote>? = lotesEjemplo().flatMap { it.sublotesConExistencia },
+    /** Lotes del inventario (tipo y calidad) para el encabezado de "Gastos del sublote". */
+    val lotes: Flow<List<LoteConSublotes>> = flowOf(emptyList())
 ) : ViewModel() {
     // MutableStateFlow permite publicar cambios. uiState se expone como StateFlow de lectura
     // para que las pantallas observen el estado sin escribir directamente en este contenedor.
@@ -100,9 +92,6 @@ class GastosViewModel(
         }
     }
 
-    // ============================================================
-    // 3. EVENTOS DE LOS CAMPOS
-    // ============================================================
     /**
      * Aplica los topes de escritura de ExpenseRules: concepto de 60 caracteres, descripción de 200
      * y valores solo con dígitos (hasta 8). Lo que no cabe no entra al borrador.
@@ -164,9 +153,6 @@ class GastosViewModel(
         idBorrador = siguienteId
     }
 
-    // ============================================================
-    // 4. CAMBIO DEL FILTRO DEL LISTADO
-    // ============================================================
     /**
      * Solo actualiza la selección visual. GastosUiState.visibles aplica el filtro y
      * totalPendiente sigue calculándose sobre todos los registros pendientes.
@@ -175,9 +161,6 @@ class GastosViewModel(
      */
     fun filtrar(filtro: FiltroGasto) { mutableState.update { it.copy(filtro = filtro) } }
 
-    // ============================================================
-    // 5. ACTUALIZACIÓN DE LA FUENTE DEMO
-    // ============================================================
     /**
      * Relee la fuente demo observable; no simula una sincronización remota inexistente.
      *
@@ -186,9 +169,6 @@ class GastosViewModel(
      */
     fun actualizar() { mutableState.update { it.copy(gastos = repository.gastos.value) } }
 
-    // ============================================================
-    // 6. VALIDACIÓN ANTES DE CONFIRMAR
-    // ============================================================
     /**
      * Confirma disponibilidad y reparto antes de mostrar la hoja, sin guardar todavía.
      *
@@ -204,9 +184,6 @@ class GastosViewModel(
             if (errores.hayErrores) ResultadoGasto.EDICION else ResultadoGasto.CONFIRMACION) }
     }
 
-    // ============================================================
-    // 7. REGRESO AL FORMULARIO
-    // ============================================================
     /**
      * Cambia únicamente la etapa del flujo y conserva los campos. Durante GUARDANDO
      * no permite salir de la operación, para no iniciar otro envío al mismo tiempo.
@@ -217,9 +194,6 @@ class GastosViewModel(
         }
     }
 
-    // ============================================================
-    // 8. GUARDADO, CORRUTINAS Y ERRORES
-    // ============================================================
     /**
      * Bloquea el doble toque antes de lanzar la corrutina. El ID se mantiene al reintentar;
      * un error nunca pasa por EXITO. La cancelación de la sesión se propaga correctamente.
@@ -249,9 +223,6 @@ class GastosViewModel(
         }
     }
 
-    // ============================================================
-    // 9. NUEVO BORRADOR E IDENTIFICADOR LOCAL
-    // ============================================================
     /**
      * Nuevo ID solo al descartar o terminar el borrador anterior. El listado permanece.
      *

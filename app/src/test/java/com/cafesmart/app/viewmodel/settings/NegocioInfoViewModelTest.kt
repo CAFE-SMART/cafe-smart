@@ -6,7 +6,7 @@ import com.cafesmart.app.data.session.SessionGateway
 import com.cafesmart.app.ui.components.AvisoUi
 import com.cafesmart.app.ui.components.TipoAviso
 import com.cafesmart.app.data.session.UsuarioSesion
-import com.cafesmart.app.ui.auth.BusinessType
+import com.cafesmart.app.viewmodel.auth.BusinessType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow

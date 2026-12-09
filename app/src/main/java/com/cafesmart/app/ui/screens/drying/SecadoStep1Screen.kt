@@ -1,8 +1,9 @@
 package com.cafesmart.app.ui.screens.drying
 
+import com.cafesmart.app.ui.components.EncabezadoCalidad
+import com.cafesmart.app.ui.components.MensajeSinCafe
 import com.cafesmart.app.ui.components.TarjetaSeleccionarTodo
-import com.cafesmart.app.ui.components.Casilla
-import com.cafesmart.app.ui.components.EtiquetaCalidad
+import com.cafesmart.app.ui.components.TarjetaSubloteElegible
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.cafesmart.app.data.model.SubloteConLote
@@ -42,17 +41,13 @@ import com.cafesmart.app.ui.theme.AppShapes
 import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.BorderDefault
 import com.cafesmart.app.ui.theme.CafesmartTheme
-import com.cafesmart.app.ui.theme.DividerOnBlue
-import com.cafesmart.app.ui.theme.Primary
 import com.cafesmart.app.ui.theme.PrimaryDark
 import com.cafesmart.app.ui.theme.Spacing
 import com.cafesmart.app.ui.theme.SuccessIcon
-import com.cafesmart.app.ui.theme.SurfaceCard
 import com.cafesmart.app.ui.theme.SurfaceScreen
 import com.cafesmart.app.ui.theme.SurfaceSelected
 import com.cafesmart.app.ui.theme.SurfaceSoft
 import com.cafesmart.app.viewmodel.drying.AjusteEnPantalla
-import com.cafesmart.app.viewmodel.drying.GrupoSecado
 import com.cafesmart.app.viewmodel.drying.SecadoUiState
 import com.cafesmart.app.viewmodel.drying.SubloteSecadoEnPantalla
 import kotlinx.coroutines.runBlocking
@@ -101,14 +96,7 @@ fun SecadoStep1Screen(
             val mensajeSinCafe = estado.mensajeSinCafe
             if (mensajeSinCafe != null) {
                 item(key = "sin_cafe") {
-                    Text(
-                        text = mensajeSinCafe,
-                        style = AppTypography.bodyMd,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = Spacing.s20, vertical = Spacing.s20)
-                    )
+                    MensajeSinCafe(mensajeSinCafe)
                 }
             } else {
                 item(key = "seleccionar_todo") {
@@ -123,7 +111,7 @@ fun SecadoStep1Screen(
                 }
                 estado.grupos.forEach { grupo ->
                     item(key = "calidad-${grupo.calidad.name}", contentType = "calidad") {
-                        EncabezadoGrupo(grupo, Modifier.padding(start = Spacing.s20, end = Spacing.s20, top = Spacing.s4))
+                        EncabezadoCalidad(grupo.calidad, grupo.etiqueta, grupo.resumen, Modifier.padding(start = Spacing.s20, end = Spacing.s20, top = Spacing.s4))
                     }
                     items(grupo.sublotes, key = { "sublote-${it.sublote.sublote.id}" }, contentType = { "sublote" }) { fila ->
                         Box(Modifier.padding(horizontal = Spacing.s20)) {
@@ -188,19 +176,6 @@ private fun AvisoSoloVerde() {
     }
 }
 
-// Etiqueta de una calidad con su resumen ("Calidad buena · 2 sublotes · 200 kg"); sus sublotes van debajo.
-@Composable
-private fun EncabezadoGrupo(grupo: GrupoSecado, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s8)
-    ) {
-        EtiquetaCalidad(calidad = grupo.calidad, texto = grupo.etiqueta)
-        Text(text = grupo.resumen, style = AppTypography.bodyMd)
-    }
-}
-
 // Un sublote: al tocarlo se elige (y se manda todo lo disponible). Ya elegido muestra la cantidad con "Cambiar".
 @Composable
 private fun TarjetaSublote(
@@ -208,35 +183,14 @@ private fun TarjetaSublote(
     onClick: () -> Unit,
     onCambiar: () -> Unit
 ) {
-    Surface(
-        onClick = onClick,
-        shape = AppShapes.medium,
-        color = if (fila.elegido) SurfaceSelected else SurfaceCard,
-        border = BorderStroke(
-            width = if (fila.elegido) 2.dp else 1.dp,
-            color = if (fila.elegido) Primary else BorderDefault
-        ),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(Spacing.s16), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(text = fila.titulo, style = AppTypography.titleCard)
-                    Text(text = fila.detalle, style = AppTypography.bodyMd)
-                }
-                Casilla(marcada = fila.elegido)
+    TarjetaSubloteElegible(titulo = fila.titulo, detalle = fila.detalle, elegido = fila.elegido, onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = "Cantidad a secar", style = AppTypography.caption)
+                Text(text = fila.cantidadTexto, style = AppTypography.valueStrongBold)
             }
-            if (fila.elegido) {
-                HorizontalDivider(color = DividerOnBlue)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(text = "Cantidad a secar", style = AppTypography.caption)
-                        Text(text = fila.cantidadTexto, style = AppTypography.valueStrongBold)
-                    }
-                    TextButton(onClick = onCambiar) {
-                        Text(text = "Cambiar", style = AppTypography.buttonLink)
-                    }
-                }
+            TextButton(onClick = onCambiar) {
+                Text(text = "Cambiar", style = AppTypography.buttonLink)
             }
         }
     }

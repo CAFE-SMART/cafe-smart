@@ -14,14 +14,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -157,8 +155,7 @@ fun SettingsScreen(
                         onInformacionEmpresa = onInformacionEmpresa,
                         onGastosOperativos = onGastosOperativos,
                         onLimitesEntrada = onLimitesEntrada,
-                        onProcesoSecado = onProcesoSecado,
-                        proximamente = proximamente
+                        onProcesoSecado = onProcesoSecado
                     )
                     PestanaAjustes.BODEGA -> OpcionesBodega(onCapacidadBodega, proximamente)
                     PestanaAjustes.CALIDADES -> OpcionesCalidades(proximamente)
@@ -267,7 +264,6 @@ private fun OpcionesNegocio(
     onGastosOperativos: () -> Unit,
     onLimitesEntrada: () -> Unit,
     onProcesoSecado: () -> Unit,
-    proximamente: () -> Unit,
 ) {
     TituloSeccion("Configuración del negocio")
     // Si ya hay negocio guardado, se muestra su nombre; si no, se invita a completarlo.

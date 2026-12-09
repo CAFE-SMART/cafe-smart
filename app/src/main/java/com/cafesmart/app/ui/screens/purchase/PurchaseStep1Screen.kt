@@ -1,17 +1,13 @@
 package com.cafesmart.app.ui.screens.purchase
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.cafesmart.app.data.purchase.ModoProductor
 import com.cafesmart.app.data.model.Productor
 import com.cafesmart.app.data.model.TipoDocumento
+import com.cafesmart.app.ui.components.MarcoPasoConPie
 import com.cafesmart.app.ui.components.BarraBusqueda
 import com.cafesmart.app.ui.components.AppBottomSheet
 import com.cafesmart.app.ui.components.AppIcons
@@ -39,7 +36,6 @@ import com.cafesmart.app.ui.theme.BorderField
 import com.cafesmart.app.ui.theme.CafesmartTheme
 import com.cafesmart.app.ui.theme.ErrorText
 import com.cafesmart.app.ui.theme.Spacing
-import com.cafesmart.app.ui.theme.SurfaceScreen
 import com.cafesmart.app.viewmodel.purchase.ProductorEnPantalla
 import com.cafesmart.app.viewmodel.purchase.PurchaseUiState
 
@@ -81,19 +77,9 @@ fun PurchaseStep1Screen(
 
     // imePadding(): cuando sale el teclado, la pantalla se encoge para que no tape
     // los campos ni el boton Continuar
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(SurfaceScreen)
-            .imePadding()
-    ) {
-        // weight(1f): esta parte ocupa todo el alto que sobra y hace scroll;
-        // asi la barra de abajo siempre queda pegada al final, en cualquier celular
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-        ) {
+    MarcoPasoConPie(
+        modifier = modifier,
+        contenido = {
             // Encabezado comun: flecha, titulo, paso y pregunta.
             PurchaseHeader(
                 paso = 1,
@@ -156,28 +142,29 @@ fun PurchaseStep1Screen(
                     )
                 }
             }
-        }
-
-        // Pie fijo abajo: mensaje de lo que falta y boton Continuar.
-        PurchaseBottomBar {
-            // Si no se pudo leer o guardar un productor en Room (la hoja de "Productor nuevo" ya se cerro)
-            estado.errorProductor?.let {
-                Text(
-                    text = it,
-                    style = AppTypography.caption.copy(color = ErrorText),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
+        },
+        pie = {
+            // Pie fijo abajo: mensaje de lo que falta y boton Continuar.
+            PurchaseBottomBar {
+                // Si no se pudo leer o guardar un productor en Room (la hoja de "Productor nuevo" ya se cerro)
+                estado.errorProductor?.let {
+                    Text(
+                        text = it,
+                        style = AppTypography.caption.copy(color = ErrorText),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                PendingMessage(mensaje = estado.mensajePendientePaso1)
+                ContinueButton(
+                    text = "Continuar",
+                    // El boton solo se activa cuando el ViewModel lo permite.
+                    enabled = estado.continuarPaso1Habilitado,
+                    onClick = onContinuar
                 )
             }
-            PendingMessage(mensaje = estado.mensajePendientePaso1)
-            ContinueButton(
-                text = "Continuar",
-                // El boton solo se activa cuando el ViewModel lo permite.
-                enabled = estado.continuarPaso1Habilitado,
-                onClick = onContinuar
-            )
         }
-    }
+    )
 
     if (mostrarNuevo) {
         // Deslizar para cerrar conserva lo escrito; "Cancelar" lo borra

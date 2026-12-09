@@ -1,21 +1,13 @@
 package com.cafesmart.app.viewmodel.gastos
 
-// ============================================================
-// 1. IMPORTACIONES POR RESPONSABILIDAD
-// ============================================================
 // Modelos oficiales que transportan los datos del módulo.
 import com.cafesmart.app.data.model.*
-// Aritmética entera de gran tamaño para sumas sin desbordamiento de Long.
 import java.math.BigInteger
-// Formato numérico, fechas, idioma y zona horaria compatibles con este proyecto.
 import java.text.NumberFormat
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
 
-// ============================================================
-// 2. BORRADOR DEL FORMULARIO
-// ============================================================
 /**
  * Borrador de presentación: conserva el texto inválido para explicar el error sin transformarlo.
  *
@@ -47,9 +39,6 @@ data class GastoFormulario(
     val secadoId: Long? = null
 )
 
-// ============================================================
-// 3. MENSAJES DE VALIDACIÓN
-// ============================================================
 /**
  * Errores por sección del formulario; una validación correcta no contiene mensajes.
  *
@@ -80,9 +69,6 @@ fun etiquetaSeleccionSublotes(cantidad: Int): String = when (cantidad) {
     else -> "$cantidad sublotes seleccionados"
 }
 
-// ============================================================
-// 4. OPCIONES DEL FILTRO
-// ============================================================
 /**
  * Filtros exclusivos de la lista; no cambian el total pendiente global.
  *
@@ -93,9 +79,6 @@ fun etiquetaSeleccionSublotes(cantidad: Int): String = when (cantidad) {
  */
 enum class FiltroGasto(val etiqueta: String) { PENDIENTES("Pendientes"), PAGADOS("Pagados"), TODOS("Todos") }
 
-// ============================================================
-// 5. ETAPAS DEL FLUJO DE REGISTRO
-// ============================================================
 /**
  * Etapas del registro; el guardado bloquea edición, cierre y doble envío.
  *
@@ -104,9 +87,6 @@ enum class FiltroGasto(val etiqueta: String) { PENDIENTES("Pendientes"), PAGADOS
  */
 enum class ResultadoGasto { EDICION, CONFIRMACION, GUARDANDO, EXITO, ERROR }
 
-// ============================================================
-// 6. ESTADO COMPLETO DE LA INTERFAZ
-// ============================================================
 /**
  * Estado observable compartido por las rutas de Gastos durante la sesión de navegación.
  *
@@ -143,9 +123,6 @@ data class GastosUiState(
         .fold(BigInteger.ZERO) { total, gasto -> total + BigInteger.valueOf(gasto.monto) }
 }
 
-// ============================================================
-// 7. FECHA ACTUAL SIN JAVA.TIME
-// ============================================================
 /**
  * API 24: Calendar sustituye a java.time sin depender de desugaring.
  *
@@ -156,9 +133,6 @@ fun hoyEnColombia(): Fecha = Calendar.getInstance(TimeZone.getTimeZone("America/
     Fecha(it.get(Calendar.DAY_OF_MONTH), it.get(Calendar.MONTH) + 1, it.get(Calendar.YEAR))
 }
 
-// ============================================================
-// 8. FORMATO MONETARIO PARA LA PANTALLA
-// ============================================================
 /**
  * Representación COP sin centavos: el modelo oficial almacena pesos enteros.
  *
@@ -169,9 +143,6 @@ fun hoyEnColombia(): Fecha = Calendar.getInstance(TimeZone.getTimeZone("America/
  */
 fun dineroGasto(valor: Number): String = "$ ${NumberFormat.getIntegerInstance(Locale.forLanguageTag("es-CO")).format(valor)}"
 
-// ============================================================
-// 9. FORMATO DE FECHA PARA LA PANTALLA
-// ============================================================
 /**
  * Fecha del modelo oficial, sin convertirla a UTC ni desplazar el día.
  *

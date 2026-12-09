@@ -1,9 +1,9 @@
 package com.cafesmart.app.ui.screens.drying
 
+import androidx.compose.ui.text.style.TextAlign
 import com.cafesmart.app.ui.components.EtiquetaCalidad
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,15 +18,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,24 +36,12 @@ import com.cafesmart.app.ui.screens.purchase.PurchaseBottomBar
 import com.cafesmart.app.ui.theme.AppShapes
 import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.BorderDefault
-import com.cafesmart.app.ui.theme.BorderField
-import com.cafesmart.app.ui.theme.ButtonSoft
-import com.cafesmart.app.ui.theme.ErrorBg
-import com.cafesmart.app.ui.theme.ErrorDot
-import com.cafesmart.app.ui.theme.ErrorText
 import com.cafesmart.app.ui.theme.OnPrimary
-import com.cafesmart.app.ui.theme.Primary
 import com.cafesmart.app.ui.theme.PrimaryDark
 import com.cafesmart.app.ui.theme.Spacing
-import com.cafesmart.app.ui.theme.SuccessBg
-import com.cafesmart.app.ui.theme.SuccessDot
 import com.cafesmart.app.ui.theme.SuccessSolid
-import com.cafesmart.app.ui.theme.SuccessText
 import com.cafesmart.app.ui.theme.SurfaceCard
 import com.cafesmart.app.ui.theme.SurfaceSelected
-import com.cafesmart.app.ui.theme.WarningBg
-import com.cafesmart.app.ui.theme.WarningDot
-import com.cafesmart.app.ui.theme.WarningText
 
 // Piezas que comparten las pantallas de Secado. Son solo apariencia: no tienen logica.
 
@@ -168,21 +152,6 @@ fun CirculoCheck() {
     }
 }
 
-// Boton secundario con fondo azul suave ("Ir a inventario")
-@Composable
-fun BotonSuave(texto: String, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        shape = AppShapes.medium,
-        colors = ButtonDefaults.buttonColors(containerColor = ButtonSoft, contentColor = PrimaryDark),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(54.dp)
-    ) {
-        Text(text = texto, style = AppTypography.buttonPrimary.copy(color = PrimaryDark))
-    }
-}
-
 // Una fila "etiqueta ........ valor" del resumen
 @Composable
 fun FilaDeResumen(etiqueta: String, valor: @Composable () -> Unit) {
@@ -235,4 +204,29 @@ fun PieSecado(
             }
         }
     }
+}
+
+// Parte de arriba de los pasos 3 y 6: check, título, mensaje y el rótulo "Resumen del secado".
+@Composable
+fun ColumnScope.EncabezadoExitoSecado(titulo: String, mensaje: String) {
+    CirculoCheck()
+    Text(
+        text = titulo,
+        style = AppTypography.titleExito,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(top = Spacing.s20)
+    )
+    Text(
+        text = mensaje,
+        style = AppTypography.bodyMd,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(top = Spacing.s4, bottom = Spacing.s20)
+    )
+    Text(
+        text = "Resumen del secado",
+        style = AppTypography.labelSection,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = Spacing.s8)
+    )
 }
