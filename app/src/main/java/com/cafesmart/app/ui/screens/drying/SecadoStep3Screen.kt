@@ -4,20 +4,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import com.cafesmart.app.data.sale.SubloteElegido
 import com.cafesmart.app.data.secado.SecadoRepositoryEjemplo
 import com.cafesmart.app.ui.components.ContinueButton
-import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.CafesmartTheme
 import com.cafesmart.app.ui.theme.Spacing
 import com.cafesmart.app.ui.theme.SurfaceScreen
@@ -49,26 +45,7 @@ fun SecadoStep3Screen(
                 .padding(top = Spacing.s48),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            CirculoCheck()
-            Text(
-                text = "Secado iniciado",
-                style = AppTypography.titleExito,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = Spacing.s20)
-            )
-            Text(
-                text = "Cuando termine, registra el resultado.",
-                style = AppTypography.bodyMd,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = Spacing.s4, bottom = Spacing.s20)
-            )
-            Text(
-                text = "Resumen del secado",
-                style = AppTypography.labelSection,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = Spacing.s8)
-            )
+            EncabezadoExitoSecado(titulo = "Secado iniciado", mensaje = "Cuando termine, registra el resultado.")
             ResumenDeSecado(
                 calidades = estado.calidadesElegidas,
                 sublotes = estado.sublotesElegidosTexto,

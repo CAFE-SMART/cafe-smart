@@ -133,14 +133,7 @@ fun SaleStep3Screen(
     }
 
     // Si no se pudo guardar: "Reintentar" vuelve a confirmar y "Regresar" (o la x) cierra el aviso.
-    estado.errorAlGuardar?.let {
-        AppErrorDialog(
-            title = "No se pudo registrar",
-            message = it,
-            onRetry = onConfirmar,
-            onBack = onDescartarError
-        )
-    }
+    estado.errorAlGuardar?.let { ErrorAlRegistrarVenta(it, onReintentar = onConfirmar, onRegresar = onDescartarError) }
 
     if (mostrarCancelar) {
         CancelarSheet(
@@ -150,6 +143,16 @@ fun SaleStep3Screen(
             onSeguir = { mostrarCancelar = false }
         )
     }
+}
+
+@Composable
+internal fun ErrorAlRegistrarVenta(mensaje: String, onReintentar: () -> Unit, onRegresar: () -> Unit) {
+    AppErrorDialog(
+        title = "No se pudo registrar",
+        message = mensaje,
+        onRetry = onReintentar,
+        onBack = onRegresar
+    )
 }
 
 /** Pie de las dos pantallas que registran una venta: "Confirmar venta" y "Cancelar". */

@@ -16,7 +16,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.cafesmart.app.data.model.Calidad
@@ -67,26 +66,7 @@ fun SecadoStep6Screen(
                 .padding(top = Spacing.s48),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            CirculoCheck()
-            Text(
-                text = "Secado registrado",
-                style = AppTypography.titleExito,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = Spacing.s20)
-            )
-            Text(
-                text = "El café seco ya está en tu inventario.",
-                style = AppTypography.bodyMd,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = Spacing.s4, bottom = Spacing.s20)
-            )
-            Text(
-                text = "Resumen del secado",
-                style = AppTypography.labelSection,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = Spacing.s8)
-            )
+            EncabezadoExitoSecado(titulo = "Secado registrado", mensaje = "El café seco ya está en tu inventario.")
             val resumen = estado.resumenFinal
             if (resumen != null) {
                 Surface(

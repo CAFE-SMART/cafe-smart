@@ -1,5 +1,6 @@
 package com.cafesmart.app.ui.screens.drying
 
+import androidx.compose.ui.text.style.TextAlign
 import com.cafesmart.app.ui.components.EtiquetaCalidad
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -222,4 +223,29 @@ fun PieSecado(
             }
         }
     }
+}
+
+// Parte de arriba de los pasos 3 y 6: check, título, mensaje y el rótulo "Resumen del secado".
+@Composable
+fun ColumnScope.EncabezadoExitoSecado(titulo: String, mensaje: String) {
+    CirculoCheck()
+    Text(
+        text = titulo,
+        style = AppTypography.titleExito,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(top = Spacing.s20)
+    )
+    Text(
+        text = mensaje,
+        style = AppTypography.bodyMd,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(top = Spacing.s4, bottom = Spacing.s20)
+    )
+    Text(
+        text = "Resumen del secado",
+        style = AppTypography.labelSection,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = Spacing.s8)
+    )
 }

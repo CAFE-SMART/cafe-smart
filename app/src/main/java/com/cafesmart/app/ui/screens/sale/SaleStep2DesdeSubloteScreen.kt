@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import com.cafesmart.app.data.model.Cliente
 import com.cafesmart.app.data.sale.ModoCliente
 import com.cafesmart.app.data.sale.SubloteElegido
-import com.cafesmart.app.ui.components.AppErrorDialog
 import com.cafesmart.app.ui.components.AppIcons
 import com.cafesmart.app.ui.components.AppTextField
 import com.cafesmart.app.ui.components.BackArrow
@@ -240,14 +239,7 @@ fun SaleStep2DesdeSubloteScreen(
     }
 
     // Si no se pudo guardar: "Reintentar" vuelve a confirmar y "Regresar" (o la x) cierra el aviso.
-    estado.errorAlGuardar?.let {
-        AppErrorDialog(
-            title = "No se pudo registrar",
-            message = it,
-            onRetry = onConfirmar,
-            onBack = onDescartarError
-        )
-    }
+    estado.errorAlGuardar?.let { ErrorAlRegistrarVenta(it, onReintentar = onConfirmar, onRegresar = onDescartarError) }
 
     if (mostrarCancelar && !estado.guardando) {
         CancelarSheet(
