@@ -65,9 +65,9 @@ internal fun EncabezadoInicio(
                 Brush.linearGradient(
 
                     listOf(
-                        AzulOscuro,
-                        AzulClaro,
-                        Azul
+                        InicioAzulOscuro,
+                        InicioAzulClaro,
+                        InicioAzul
                     )
                 )
             )

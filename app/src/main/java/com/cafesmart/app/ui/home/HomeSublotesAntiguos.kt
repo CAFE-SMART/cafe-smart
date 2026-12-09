@@ -119,16 +119,16 @@ internal fun SublotesAntiguos(
                 // Estados en el mismo orden que Inventario: error, cargando, vacío y lista.
                 when {
                     estado.error != null -> {
-                        Text(estado.error, color = Texto, fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp))
-                        TextButton(onClick = onReintentar) { Text("Reintentar", color = AzulOscuro) }
+                        Text(estado.error, color = InicioTexto, fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp))
+                        TextButton(onClick = onReintentar) { Text("Reintentar", color = InicioAzulOscuro) }
                     }
                     estado.cargando -> CircularProgressIndicator(
-                        Modifier.padding(vertical = 16.dp).size(28.dp).testTag("inicio_cargando"), color = Azul
+                        Modifier.padding(vertical = 16.dp).size(28.dp).testTag("inicio_cargando"), color = InicioAzul
                     )
                     // Mismo texto que el estado vacío de Inventario.
                     estado.sublotesAntiguos.isEmpty() -> Text(
                         "Aún no tienes café en inventario",
-                        color = Gris,
+                        color = InicioGris,
                         fontSize = 14.sp,
                         modifier = Modifier.padding(vertical = 16.dp).testTag("inicio_sin_sublotes"),
                     )
@@ -138,7 +138,7 @@ internal fun SublotesAntiguos(
                             pesoBultoKg = estado.inventario.pesoBultoKg,
                             onClick = { onAbrirSublote(sublote.id) }
                         )
-                        if (index != estado.sublotesAntiguos.lastIndex) HorizontalDivider(color = Borde)
+                        if (index != estado.sublotesAntiguos.lastIndex) HorizontalDivider(color = InicioBorde)
                     }
                 }
             }
@@ -242,7 +242,7 @@ private fun FilaSublote(
                 color =
                     if (esVerde) {
 
-                        Verde
+                        InicioVerde
 
                     } else {
 
@@ -268,7 +268,7 @@ private fun FilaSublote(
 
                 fontWeight = FontWeight.SemiBold,
 
-                color = Texto,
+                color = InicioTexto,
 
                 fontSize = 14.sp
             )
@@ -286,7 +286,7 @@ private fun FilaSublote(
 
                     name = "calendario",
 
-                    color = Gris,
+                    color = InicioGris,
 
                     modifier = Modifier.size(13.dp)
                 )
@@ -308,7 +308,7 @@ private fun FilaSublote(
 
                     text = when (sublote.diasEnBodega) { 0 -> "Hoy"; 1 -> "1 día"; else -> "${sublote.diasEnBodega} días" },
 
-                    color = Gris,
+                    color = InicioGris,
 
                     fontSize = 12.sp
                 )
@@ -324,7 +324,7 @@ private fun FilaSublote(
 
                 text = detallePeso(sublote.pesoKg, pesoBultoKg),
 
-                color = AzulOscuro,
+                color = InicioAzulOscuro,
 
                 fontSize = 14.sp,
 
@@ -405,7 +405,7 @@ private fun FilaSublote(
 
             text = "›",
 
-            color = Gris,
+            color = InicioGris,
 
             fontSize = 25.sp
         )

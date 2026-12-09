@@ -55,9 +55,6 @@ El resto (Ventas desde un sublote y Secado) son *placeholders* (`NavPlaceholder`
 | Cuenta | `forgot_password` | Recuperar contraseña (correo y enlace enviado) |
 | Inicio | `home` | Panel principal |
 | Compras | `purchase_step1` | Paso 1 · Productor |
-| Compras | `purchase_step2` | Paso 2 · Café |
-| Compras | `purchase_step3` | Paso 3 · Confirmar |
-| Compras | `purchase_done` | Compra registrada |
 | Inventario | `inventory` | Resumen (Todos) por tipo |
 | Inventario | `inventory_type/{tipo}` | Lista · Verde (calidades de un tipo de café; el tipo viaja en la ruta) |
 | Inventario | `inventory_list/{loteId}` | Lista de sublotes de un grupo (el lote viaja en la ruta) |

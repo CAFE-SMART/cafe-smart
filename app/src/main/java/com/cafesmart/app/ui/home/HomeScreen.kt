@@ -27,23 +27,23 @@ import com.cafesmart.app.viewmodel.inventory.resumirInventario
  */
 
 // Azul principal de la aplicación
-internal val Azul = Color(0xFF2458D3)
+internal val InicioAzul = Color(0xFF2458D3)
 
 // Azul utilizado para textos y botones destacados
-internal val AzulOscuro = Color(0xFF203D91)
+internal val InicioAzulOscuro = Color(0xFF203D91)
 
 // Azul claro para el degradado del encabezado
-internal val AzulClaro = Color(0xFF3889F8)
+internal val InicioAzulClaro = Color(0xFF3889F8)
 
 private val Fondo = Color(0xFFF3F5FB)
 
-internal val Texto = Color(0xFF1D293F)
+internal val InicioTexto = Color(0xFF1D293F)
 
-internal val Gris = Color(0xFF62738D)
+internal val InicioGris = Color(0xFF62738D)
 
-internal val Verde = Color(0xFF008767)
+internal val InicioVerde = Color(0xFF008767)
 
-internal val Borde = Color(0xFFE5EBF3)
+internal val InicioBorde = Color(0xFFE5EBF3)
 
 // Ya no hay sublotes inventados: Inicio recibe HomeUiState (viewmodel/home/HomeViewModel.kt), armado con los
 // datos Room de la cuenta activa y con las mismas reglas que Inventario (resumirInventario).

@@ -68,7 +68,7 @@ internal fun TituloSeccion(
 
             modifier = Modifier.weight(1f),
 
-            color = Texto,
+            color = InicioTexto,
 
             fontWeight = FontWeight.Bold,
 
@@ -106,7 +106,7 @@ internal fun TituloSeccion(
 
                 text = accion,
 
-                color = if (onAccion != null) Azul else Gris,
+                color = if (onAccion != null) InicioAzul else InicioGris,
 
                 fontSize = 12.sp,
 
@@ -139,7 +139,7 @@ internal fun MovimientosRecientesInicio(
     onReintentar: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp).testTag("inicio_movimientos")) {
-        Text("Movimientos recientes", fontWeight = FontWeight.Bold, color = Texto, fontSize = 17.sp)
+        Text("Movimientos recientes", fontWeight = FontWeight.Bold, color = InicioTexto, fontSize = 17.sp)
         Spacer(Modifier.height(12.dp))
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White)) {
@@ -147,36 +147,36 @@ internal fun MovimientosRecientesInicio(
                 // Cuatro estados distintos: cargando, error, vacío y lista. Nunca se rellena con datos de ejemplo.
                 when (estado) {
                     com.cafesmart.app.viewmodel.home.EstadoMovimientosInicio.Cargando -> CircularProgressIndicator(
-                        Modifier.size(28.dp).testTag("movimientos_cargando"), color = Azul
+                        Modifier.size(28.dp).testTag("movimientos_cargando"), color = InicioAzul
                     )
                     is com.cafesmart.app.viewmodel.home.EstadoMovimientosInicio.Error -> {
-                        Text(estado.mensaje, color = Texto)
+                        Text(estado.mensaje, color = InicioTexto)
                         TextButton(onClick = onReintentar, modifier = Modifier.testTag("movimientos_reintentar")) {
-                            Text("Reintentar", color = Azul)
+                            Text("Reintentar", color = InicioAzul)
                         }
                     }
                     com.cafesmart.app.viewmodel.home.EstadoMovimientosInicio.Vacio -> {
                         Text(
                             com.cafesmart.app.viewmodel.home.TITULO_SIN_MOVIMIENTOS,
-                            color = Texto, fontWeight = FontWeight.SemiBold,
+                            color = InicioTexto, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.testTag("movimientos_vacio"),
                         )
-                        Text(com.cafesmart.app.viewmodel.home.TEXTO_SIN_MOVIMIENTOS, color = Gris)
+                        Text(com.cafesmart.app.viewmodel.home.TEXTO_SIN_MOVIMIENTOS, color = InicioGris)
                     }
                     is com.cafesmart.app.viewmodel.home.EstadoMovimientosInicio.Lista -> {
                         // Sin movimientos de hoy se avisa, pero se siguen mostrando los anteriores.
                         if (estado.ningunoHoy) Text(
                             com.cafesmart.app.viewmodel.home.AVISO_SIN_MOVIMIENTOS_HOY,
-                            color = Gris, fontSize = 13.sp, modifier = Modifier.testTag("movimientos_ninguno_hoy"),
+                            color = InicioGris, fontSize = 13.sp, modifier = Modifier.testTag("movimientos_ninguno_hoy"),
                         )
                         estado.movimientos.forEachIndexed { indice, movimiento ->
-                            if (indice > 0) HorizontalDivider(color = Borde)
+                            if (indice > 0) HorizontalDivider(color = InicioBorde)
                             FilaMovimiento(movimiento)
                         }
                     }
                 }
                 if (!ventasConectadas && estado !is com.cafesmart.app.viewmodel.home.EstadoMovimientosInicio.Cargando) {
-                    Text("Las ventas aparecerán cuando estén conectadas.", color = Gris, fontSize = 12.sp)
+                    Text("Las ventas aparecerán cuando estén conectadas.", color = InicioGris, fontSize = 12.sp)
                 }
             }
         }
@@ -192,14 +192,14 @@ private fun FilaMovimiento(movimiento: com.cafesmart.app.data.finanzas.Movimient
             Modifier.size(40.dp).clip(CircleShape).background(if (esVenta) Color(0xFFE7FAF1) else Color(0xFFEAF2FF)),
             contentAlignment = Alignment.Center,
         ) {
-            CafeIcon(name = if (esVenta) "ventas" else "compras", color = if (esVenta) Verde else Azul, modifier = Modifier.size(22.dp))
+            CafeIcon(name = if (esVenta) "ventas" else "compras", color = if (esVenta) InicioVerde else InicioAzul, modifier = Modifier.size(22.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(movimiento.titulo, color = Texto, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(movimiento.titulo, color = InicioTexto, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Text(
                 "${movimiento.detalle} · ${movimiento.fecha.dia}/${movimiento.fecha.mes}/${movimiento.fecha.anio}",
-                color = Gris, fontSize = 12.sp,
+                color = InicioGris, fontSize = 12.sp,
             )
         }
     }
@@ -394,7 +394,7 @@ internal fun ResumenDelDia(
 
                         name = "recibo",
 
-                        color = AzulOscuro,
+                        color = InicioAzulOscuro,
 
                         modifier = Modifier.size(19.dp)
                     )
@@ -407,13 +407,13 @@ internal fun ResumenDelDia(
 
                         text = "Registrar gasto",
 
-                        color = AzulOscuro,
+                        color = InicioAzulOscuro,
 
                         fontWeight = FontWeight.SemiBold
                     )
                 }
                 TextButton(onClick = onVerGastos, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text("Ver gastos", color = AzulOscuro, fontWeight = FontWeight.SemiBold)
+                    Text("Ver gastos", color = InicioAzulOscuro, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -448,7 +448,7 @@ private fun TarjetaResumen(
         .heightIn(min = 68.dp)
         .border(
             width = 1.dp,
-            color = Borde,
+            color = InicioBorde,
             shape = RoundedCornerShape(12.dp)
         )
         .padding(10.dp)
@@ -474,7 +474,7 @@ private fun TarjetaResumen(
             // Nombre del indicador: máximo dos líneas; si aun así no cabe, puntos suspensivos.
             Text(
                 text = titulo,
-                color = Gris,
+                color = InicioGris,
                 fontSize = 11.sp,
                 lineHeight = 13.sp,
                 maxLines = 2,
@@ -483,7 +483,7 @@ private fun TarjetaResumen(
             // Valor del indicador
             Text(
                 text = valor,
-                color = Texto,
+                color = InicioTexto,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
             )

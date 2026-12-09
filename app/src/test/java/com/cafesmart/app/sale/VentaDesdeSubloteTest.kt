@@ -197,4 +197,28 @@ class VentaDesdeSubloteTest {
         viewModel.confirmarVenta()
         assertEquals(disponible, repositorio.ventas.single().items.single().pesoKg, 0.0)
     }
+
+    // ---------- "Confirmar venta" siempre activo: si falta algo, marca; si no, guarda ----------
+
+    @Test
+    fun confirmarConElPrecioVacio_noGuardaYMarcaElCampoYElAviso() {
+        val viewModel = ventaDesdeSublote().apply { conCliente() }
+        assertTrue(viewModel.uiState.value.botonConfirmarDesdeSubloteActivo)
+        assertNull(viewModel.uiState.value.mensajePendienteDesdeSublote)
+        viewModel.confirmarDesdeSublote()
+        val estado = viewModel.uiState.value
+        assertFalse(estado.ventaRegistrada)
+        assertNotNull(estado.ventaDesdeSublote?.errorPrecio)
+        assertNotNull(estado.mensajePendienteDesdeSublote)
+    }
+
+    @Test
+    fun confirmarConTodoBien_guardaLaVenta() {
+        val viewModel = ventaDesdeSublote().apply {
+            conCliente()
+            cambiarPrecio(sublote(subloteId).calidad, "5000")
+        }
+        viewModel.confirmarDesdeSublote()
+        assertTrue(viewModel.uiState.value.ventaRegistrada)
+    }
 }

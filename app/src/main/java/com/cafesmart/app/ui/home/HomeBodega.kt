@@ -51,7 +51,7 @@ internal fun CapacidadBodega(
     val colorEstado = when (inventario.ocupacion.estado) {
         EstadoBodega.ADVERTENCIA -> Color(0xFFD99A00)
         EstadoBodega.CRITICA -> Color(0xFFDC2626)
-        else -> Verde
+        else -> InicioVerde
     }
 
     Column(
@@ -99,7 +99,7 @@ internal fun CapacidadBodega(
                 if (sinCapacidad) {
                     Text(
                         text = "Falta configurar la capacidad de tu bodega",
-                        color = Texto, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                        color = InicioTexto, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.testTag("inicio_sin_capacidad")
                     )
                     Spacer(modifier = Modifier.height(12.dp))
@@ -119,7 +119,7 @@ internal fun CapacidadBodega(
 
                             text = "Ocupación actual",
 
-                            color = Texto,
+                            color = InicioTexto,
 
                             fontSize = 15.sp,
 
@@ -202,7 +202,7 @@ internal fun CapacidadBodega(
 
                             fontSize = 12.sp,
 
-                            color = Gris
+                            color = InicioGris
                         )
 
                         Text(
@@ -228,7 +228,7 @@ internal fun CapacidadBodega(
 
                             fontSize = 12.sp,
 
-                            color = Gris
+                            color = InicioGris
                         )
 
                         Text(
