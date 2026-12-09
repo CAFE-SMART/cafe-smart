@@ -2,7 +2,6 @@ package com.cafesmart.app.ui.sale
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -17,6 +16,7 @@ import com.cafesmart.app.ui.theme.CafesmartTheme
 import com.cafesmart.app.viewmodel.purchase.conDocumento
 import com.cafesmart.app.viewmodel.purchase.conNombre
 import com.cafesmart.app.viewmodel.purchase.conTelefono
+import com.cafesmart.app.viewmodel.sale.CampoCliente
 import com.cafesmart.app.viewmodel.sale.MENSAJE_REVISA_CAMPOS
 import com.cafesmart.app.viewmodel.sale.SaleUiState
 import org.junit.Before
@@ -53,7 +53,7 @@ class ClienteNuevoValidacionUiTest {
                     onDocumentoChange = { estado.value = estado.value.copy(nuevoCliente = estado.value.nuevoCliente.conDocumento(it)) },
                     onNombreChange = { estado.value = estado.value.copy(nuevoCliente = estado.value.nuevoCliente.conNombre(it)) },
                     onTelefonoChange = { estado.value = estado.value.copy(nuevoCliente = estado.value.nuevoCliente.conTelefono(it)) },
-                    onContinuar = {},
+                    onContinuar = { estado.value = estado.value.copy(camposVisitados = CampoCliente.entries.toSet()) },
                     onBack = {},
                     onSalirDeCampo = { estado.value = estado.value.copy(camposVisitados = estado.value.camposVisitados + it) },
                 )
@@ -61,12 +61,12 @@ class ClienteNuevoValidacionUiTest {
         }
     }
 
-    @Test fun alAbrir_todoNeutroConAyudasYContinuarDeshabilitado() {
+    @Test fun alAbrir_todoNeutroConAyudasYContinuarActivo() {
         compose.onNodeWithText("Solo números: de 6 a 10.").assertExists()
         compose.onNodeWithText("10 números, empieza por 3.").assertExists()
         compose.onAllNodesWithText("Escribe el documento del cliente.").assertCountEquals(0)
         compose.onAllNodesWithText(MENSAJE_REVISA_CAMPOS).assertCountEquals(0)
-        compose.onNodeWithText("Continuar").assertIsNotEnabled()
+        compose.onNodeWithText("Continuar").assertIsEnabled()
     }
 
     @Test fun mientrasSeEscribe_noHayError_yAlSalirSeMarca() {
@@ -102,5 +102,12 @@ class ClienteNuevoValidacionUiTest {
         campo(1).performTextInput("Juan Pérez")
         compose.onAllNodesWithText(MENSAJE_REVISA_CAMPOS).assertCountEquals(0)
         compose.onNodeWithText("Continuar").assertIsEnabled()
+    }
+
+    @Test fun alPulsarContinuarSinDatos_seMarcaLoQueFalta() {
+        compose.onNodeWithText("Continuar").performClick()
+        compose.onNodeWithText("Escribe el documento del cliente.").assertExists()
+        compose.onNodeWithText("Escribe el nombre del cliente.").assertExists()
+        compose.onNodeWithText(MENSAJE_REVISA_CAMPOS).assertExists()
     }
 }

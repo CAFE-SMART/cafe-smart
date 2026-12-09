@@ -193,7 +193,8 @@ fun SaleStep1Screen(
             ContinueButton(
                 text = "Continuar",
                 // El boton solo se activa cuando el ViewModel lo permite, y no mientras se guarda el cliente.
-                enabled = estado.continuarPaso1Habilitado && !estado.guardandoCliente,
+                // En "Cliente nuevo" siempre esta activo: al pulsarlo con datos malos se marcan los campos.
+                enabled = estado.botonContinuarPaso1Activo && !estado.guardandoCliente,
                 onClick = onContinuar
             )
         }

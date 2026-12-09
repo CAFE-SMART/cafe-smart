@@ -8,6 +8,7 @@ import com.cafesmart.app.data.sale.NuevoCliente
 import com.cafesmart.app.data.sale.clientesDeEjemplo
 import com.cafesmart.app.viewmodel.purchase.SIN_RESULTADOS
 import com.cafesmart.app.viewmodel.sale.CampoCliente
+import com.cafesmart.app.viewmodel.sale.MENSAJE_REVISA_CAMPOS
 import com.cafesmart.app.viewmodel.sale.SaleUiState
 import com.cafesmart.app.viewmodel.sale.SaleViewModel
 import org.junit.Assert.assertEquals
@@ -323,6 +324,39 @@ class ClienteViewModelTest {
         assertNull(estado.nombreError)
         assertNull(estado.telefonoError)
         assertNull(estado.mensajePendientePaso1)
+    }
+
+    @Test
+    fun nuevo_continuarSiempreSeVeActivo_yAlPulsarloIncompletoMarcaTodo() {
+        val viewModel = viewModelDeVentasDePrueba()
+        viewModel.elegirModo(ModoCliente.NUEVO)
+        assertTrue(viewModel.uiState.value.botonContinuarPaso1Activo)
+        var avanzo = false
+        viewModel.cambiarDocumento("1112223334")
+        viewModel.cambiarNombre("Juan")
+        viewModel.continuarPaso1 { avanzo = true }
+        val estado = viewModel.uiState.value
+        assertFalse(avanzo)
+        assertNull(estado.documentoError)
+        assertEquals("Escribe tu nombre y apellido.", estado.nombreError)
+        assertEquals(MENSAJE_REVISA_CAMPOS, estado.mensajePendientePaso1)
+    }
+
+    @Test
+    fun nuevo_alPulsarContinuarConTodoVacio_seMarcanLosCamposObligatorios() {
+        val viewModel = viewModelDeVentasDePrueba()
+        viewModel.elegirModo(ModoCliente.NUEVO)
+        viewModel.continuarPaso1()
+        assertEquals("Escribe el documento del cliente.", viewModel.uiState.value.documentoError)
+        assertEquals("Escribe el nombre del cliente.", viewModel.uiState.value.nombreError)
+        assertNull(viewModel.uiState.value.telefonoError)
+    }
+
+    @Test
+    fun otrasOpciones_continuarSigueApagadoHastaElegir() {
+        val viewModel = viewModelDeVentasDePrueba()
+        viewModel.elegirModo(ModoCliente.REGISTRADO)
+        assertFalse(viewModel.uiState.value.botonContinuarPaso1Activo)
     }
 
     @Test
@@ -762,13 +796,14 @@ class ClienteViewModelTest {
     // ---------- Continuar no cambia nada cuando no debe ----------
 
     @Test
-    fun continuar_conElFormularioIncompletoNoCambiaElEstado() {
+    fun continuar_conElFormularioIncompletoNoGuardaNiAvanza_soloMarcaLosCampos() {
         val viewModel = viewModelDeVentasDePrueba()
         viewModel.elegirModo(ModoCliente.NUEVO)
         viewModel.cambiarDocumento("1114059684")
         val antes = viewModel.uiState.value
         viewModel.continuarPaso1()
-        assertEquals(antes, viewModel.uiState.value)
+        // Lo unico que cambia es lo visitado: no se guarda el cliente ni se cambia de opcion.
+        assertEquals(antes.copy(camposVisitados = CampoCliente.entries.toSet()), viewModel.uiState.value)
     }
 
     @Test
