@@ -26,9 +26,6 @@ object Routes {
 
     // ── Compras ─────────────────────────────────────────────
     const val PURCHASE_STEP1 = "purchase_step1"    // Paso 1 · Productor
-    const val PURCHASE_STEP2 = "purchase_step2"    // Paso 2 · Café
-    const val PURCHASE_STEP3 = "purchase_step3"    // Paso 3 · Confirmar
-    const val PURCHASE_DONE = "purchase_done"      // Compra registrada
 
     // ── Inventario ──────────────────────────────────────────
     const val INVENTORY = "inventory"              // Inventario · Resumen (Todos)
