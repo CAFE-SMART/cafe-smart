@@ -16,6 +16,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.cafesmart.app.ui.theme.AppShapes
 import com.cafesmart.app.ui.theme.AppTypography
+import com.cafesmart.app.ui.theme.ButtonSoft
+import com.cafesmart.app.ui.theme.PrimaryDark
 import com.cafesmart.app.ui.theme.ButtonDisabled
 import com.cafesmart.app.ui.theme.ButtonShadow
 import com.cafesmart.app.ui.theme.CafesmartTheme
@@ -73,6 +75,21 @@ fun ContinueButton(
             style = AppTypography.buttonPrimary,
             color = if (enabled) OnPrimary else TextMuted
         )
+    }
+}
+
+// Boton secundario con fondo azul suave ("Ir a inventario")
+@Composable
+fun BotonSuave(texto: String, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        shape = AppShapes.medium,
+        colors = ButtonDefaults.buttonColors(containerColor = ButtonSoft, contentColor = PrimaryDark),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(54.dp)
+    ) {
+        Text(text = texto, style = AppTypography.buttonPrimary.copy(color = PrimaryDark))
     }
 }
 

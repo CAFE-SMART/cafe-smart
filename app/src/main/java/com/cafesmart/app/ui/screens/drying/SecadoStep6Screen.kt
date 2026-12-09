@@ -20,6 +20,7 @@ import com.cafesmart.app.data.model.Fecha
 import com.cafesmart.app.data.model.TipoCafe
 import com.cafesmart.app.data.secado.EnvioASecar
 import com.cafesmart.app.data.secado.SecadoRepositoryEjemplo
+import com.cafesmart.app.ui.components.BotonSuave
 import com.cafesmart.app.ui.components.MarcoPantallaExito
 import com.cafesmart.app.ui.components.ContinueButton
 import com.cafesmart.app.ui.theme.AppShapes

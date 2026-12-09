@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -38,7 +36,6 @@ import com.cafesmart.app.ui.screens.purchase.PurchaseBottomBar
 import com.cafesmart.app.ui.theme.AppShapes
 import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.BorderDefault
-import com.cafesmart.app.ui.theme.ButtonSoft
 import com.cafesmart.app.ui.theme.OnPrimary
 import com.cafesmart.app.ui.theme.PrimaryDark
 import com.cafesmart.app.ui.theme.Spacing
@@ -152,21 +149,6 @@ fun CirculoCheck() {
         contentAlignment = Alignment.Center
     ) {
         Icon(imageVector = AppIcons.Check, contentDescription = null, tint = OnPrimary, modifier = Modifier.size(44.dp))
-    }
-}
-
-// Boton secundario con fondo azul suave ("Ir a inventario")
-@Composable
-fun BotonSuave(texto: String, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        shape = AppShapes.medium,
-        colors = ButtonDefaults.buttonColors(containerColor = ButtonSoft, contentColor = PrimaryDark),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(54.dp)
-    ) {
-        Text(text = texto, style = AppTypography.buttonPrimary.copy(color = PrimaryDark))
     }
 }
 

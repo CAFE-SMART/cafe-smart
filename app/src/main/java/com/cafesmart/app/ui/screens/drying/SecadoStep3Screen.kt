@@ -5,6 +5,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.cafesmart.app.data.sale.SubloteElegido
 import com.cafesmart.app.data.secado.SecadoRepositoryEjemplo
+import com.cafesmart.app.ui.components.BotonSuave
 import com.cafesmart.app.ui.components.MarcoPantallaExito
 import com.cafesmart.app.ui.components.ContinueButton
 import com.cafesmart.app.ui.theme.CafesmartTheme

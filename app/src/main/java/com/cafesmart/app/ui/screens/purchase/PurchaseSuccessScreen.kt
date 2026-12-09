@@ -6,12 +6,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -25,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.cafesmart.app.data.purchase.CafeFormulario
 import com.cafesmart.app.data.model.Calidad
 import com.cafesmart.app.data.purchase.productorSinRegistrar
+import com.cafesmart.app.ui.components.BotonSuave
 import com.cafesmart.app.ui.components.MarcoPantallaExito
 import com.cafesmart.app.ui.components.AppIcons
 import com.cafesmart.app.ui.components.ContinueButton
@@ -34,7 +32,6 @@ import com.cafesmart.app.ui.components.EstiloAviso
 import com.cafesmart.app.ui.theme.AppShapes
 import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.BorderDefault
-import com.cafesmart.app.ui.theme.ButtonSoft
 import com.cafesmart.app.ui.theme.CafesmartTheme
 import com.cafesmart.app.ui.theme.OnPrimary
 import com.cafesmart.app.ui.theme.PrimaryDark
@@ -141,17 +138,7 @@ fun PantallaRegistroExitoso(
         botones = {
             // Boton principal: empieza otro registro.
             ContinueButton(text = textoNueva, onClick = onRegistrarNueva)
-            Button(
-                onClick = onIrAInventario,
-                shape = AppShapes.medium,
-                // Boton secundario con fondo azul suave.
-                colors = ButtonDefaults.buttonColors(containerColor = ButtonSoft, contentColor = PrimaryDark),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-            ) {
-                Text(text = "Ir a inventario", style = AppTypography.buttonPrimary.copy(color = PrimaryDark))
-            }
+            BotonSuave(texto = "Ir a inventario", onClick = onIrAInventario)
         }
     )
 }
