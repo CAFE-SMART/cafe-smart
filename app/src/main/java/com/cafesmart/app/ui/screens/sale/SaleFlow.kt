@@ -70,7 +70,8 @@ fun SaleStep2Flow(
         onAlternarSublote = { viewModel.alternarSublote(it) },
         onCantidadChange = { subloteId, texto -> viewModel.escribirCantidad(subloteId, texto) },
         onPrecioChange = { calidad, texto -> viewModel.cambiarPrecio(calidad, texto) },
-        onContinuar = onContinuar,
+        onSalirDePrecio = { viewModel.salirDePrecio(it) },
+        onContinuar = { if (viewModel.intentarContinuarPaso2()) onContinuar() },
         onBack = onVolver,
         modifier = modifier
     )

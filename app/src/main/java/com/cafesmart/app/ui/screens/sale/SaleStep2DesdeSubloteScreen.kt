@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.cafesmart.app.ui.components.alSalirDelCampo
 import com.cafesmart.app.data.model.Cliente
 import com.cafesmart.app.data.sale.ModoCliente
 import com.cafesmart.app.data.sale.SubloteElegido
@@ -112,8 +113,9 @@ fun SaleBatchStep2Flow(
         onFechaChange = { viewModel.cambiarFecha(it) },
         onCantidadChange = { texto -> estado.elegidos.firstOrNull()?.let { viewModel.escribirCantidad(it.id, texto) } },
         onPrecioChange = { texto -> estado.elegidos.firstOrNull()?.let { viewModel.cambiarPrecio(it.calidad, texto) } },
+        onSalirDePrecio = { estado.elegidos.firstOrNull()?.let { viewModel.salirDePrecio(it.calidad) } },
         // Un segundo toque mientras se guarda no hace nada (lo ignora el ViewModel).
-        onConfirmar = { viewModel.confirmarVenta() },
+        onConfirmar = { viewModel.confirmarDesdeSublote() },
         onDescartarError = { viewModel.descartarErrorAlGuardar() },
         onCancelarVenta = {
             if (!viewModel.uiState.value.guardando) {
@@ -139,7 +141,8 @@ fun SaleStep2DesdeSubloteScreen(
     onDescartarError: () -> Unit,
     onCancelarVenta: () -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSalirDePrecio: () -> Unit = {}
 ) {
     var mostrarCalendario by rememberSaveable { mutableStateOf(false) }
     var mostrarCancelar by rememberSaveable { mutableStateOf(false) }
@@ -198,7 +201,8 @@ fun SaleStep2DesdeSubloteScreen(
                     suffixText = "$/kg",
                     helper = AYUDA_PRECIO_DESDE_SUBLOTE,
                     error = venta.errorPrecio,
-                    enabled = !estado.guardando
+                    enabled = !estado.guardando,
+                    modifier = Modifier.alSalirDelCampo(onSalirDePrecio)
                 )
 
                 ResumenPago(
@@ -210,7 +214,8 @@ fun SaleStep2DesdeSubloteScreen(
         },
         pie = {
             PieConfirmarVenta(
-                puedeConfirmar = estado.puedeConfirmar,
+                puedeConfirmar = estado.botonConfirmarDesdeSubloteActivo,
+                mensajePendiente = estado.mensajePendienteDesdeSublote,
                 guardando = estado.guardando,
                 onConfirmar = onConfirmar,
                 // "Cancelar" no borra nada todavía: primero pregunta con la hoja.

@@ -435,6 +435,8 @@ class SaleViewModel(
                 elegidos = emptyList(),
                 precios = emptyMap(),
                 textosCantidad = emptyMap(),
+                preciosVisitados = emptySet(),
+                intentoContinuarPaso2 = false,
             )
             inventarioLeido?.let { seleccion.conInventarioVigente(it) } ?: seleccion
         }
@@ -454,7 +456,7 @@ class SaleViewModel(
     fun elegirTipoCafe(tipo: TipoCafe) {
         val estado = _uiState.value
         if (tipo == estado.tipoCafe) return
-        _uiState.value = estado.copy(tipoCafe = tipo, elegidos = emptyList(), precios = emptyMap(), textosCantidad = emptyMap())
+        _uiState.value = estado.copy(tipoCafe = tipo, elegidos = emptyList(), precios = emptyMap(), textosCantidad = emptyMap()).sinPreciosSueltos()
     }
 
     // "Seleccionar todo": si ya estan todos elegidos los quita; si no, elige todos (a los ya elegidos
@@ -463,7 +465,7 @@ class SaleViewModel(
         val estado = _uiState.value
         val delTipo = sublotesDelTipo(estado.inventario, estado.tipoCafe)
         _uiState.value = if (estado.todosElegidos) {
-            estado.copy(elegidos = emptyList(), textosCantidad = emptyMap(), precios = emptyMap())
+            estado.copy(elegidos = emptyList(), textosCantidad = emptyMap()).sinPreciosSueltos()
         } else {
             estado.copy(elegidos = delTipo.map { item ->
                 estado.elegidos.firstOrNull { it.id == item.sublote.id } ?: SubloteElegido(item, item.sublote.pesoDisponibleKg)
@@ -487,7 +489,11 @@ class SaleViewModel(
 
     // El precio es por calidad: si ya no queda un sublote elegido de esa calidad, su precio se borra.
     private fun SaleUiState.sinPreciosSueltos(): SaleUiState =
-        copy(precios = precios.filterKeys { it in calidadesElegidas })
+        copy(
+            precios = precios.filterKeys { it in calidadesElegidas },
+            preciosVisitados = preciosVisitados.filter { it in calidadesElegidas }.toSet(),
+            intentoContinuarPaso2 = intentoContinuarPaso2 && elegidos.isNotEmpty(),
+        )
 
     // Lo que la persona escribe en "Cantidad a vender". Se guarda el texto tal cual (limpiado como el peso de
     // Compras) para mostrarlo con su error; la cantidad elegida solo cambia cuando el valor es valido.
@@ -529,6 +535,30 @@ class SaleViewModel(
         if (_uiState.value.guardando) return
         val precios = _uiState.value.precios + (calidad to limpiarPrecio(texto))
         _uiState.value = _uiState.value.copy(precios = precios)
+    }
+
+    // Se salio del campo de precio de una calidad: desde ahora, si quedo sin llenar, se marca.
+    fun salirDePrecio(calidad: Calidad) {
+        val estado = _uiState.value
+        if (calidad !in estado.calidadesElegidas) return
+        _uiState.value = estado.copy(preciosVisitados = estado.preciosVisitados + calidad)
+    }
+
+    // "Continuar" del paso 2. true si se puede avanzar; si no, marca los precios que faltan y muestra el aviso.
+    fun intentarContinuarPaso2(): Boolean {
+        val estado = _uiState.value
+        if (estado.guardando || estado.elegidos.isEmpty()) return false
+        if (estado.puedeContinuar) return true
+        _uiState.value = estado.copy(
+            preciosVisitados = estado.preciosVisitados + estado.calidadesElegidas,
+            intentoContinuarPaso2 = true,
+        )
+        return false
+    }
+
+    // "Confirmar venta" desde un sublote: si falta algo lo marca; si no, guarda la venta.
+    fun confirmarDesdeSublote() {
+        if (intentarContinuarPaso2()) confirmarVenta()
     }
 
     // ---------------- Paso 3: confirmar ----------------

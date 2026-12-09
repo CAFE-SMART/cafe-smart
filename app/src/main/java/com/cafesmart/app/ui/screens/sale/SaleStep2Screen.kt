@@ -1,6 +1,7 @@
 package com.cafesmart.app.ui.screens.sale
 
 import com.cafesmart.app.ui.components.EncabezadoCalidad
+import com.cafesmart.app.ui.components.alSalirDelCampo
 import com.cafesmart.app.ui.components.MensajeSinCafe
 import com.cafesmart.app.ui.components.TarjetaSeleccionarTodo
 import com.cafesmart.app.ui.components.TarjetaSubloteElegible
@@ -75,7 +76,8 @@ fun SaleStep2Screen(
     onPrecioChange: (Calidad, String) -> Unit,
     onContinuar: () -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSalirDePrecio: (Calidad) -> Unit = {}
 ) {
     // Estado visual: ids de los sublotes que tienen abierto el campo de cantidad.
     var editando by rememberSaveable { mutableStateOf(setOf<Long>()) }
@@ -151,7 +153,11 @@ fun SaleStep2Screen(
                     grupo.precio?.let { precio ->
                         item(key = "precio-${grupo.calidad.name}", contentType = "precio") {
                             Box(Modifier.padding(horizontal = Spacing.s20)) {
-                                TarjetaPrecio(precio = precio, onPrecioChange = { texto -> onPrecioChange(grupo.calidad, texto) })
+                                TarjetaPrecio(
+                                    precio = precio,
+                                    onPrecioChange = { texto -> onPrecioChange(grupo.calidad, texto) },
+                                    onSalir = { onSalirDePrecio(grupo.calidad) }
+                                )
                             }
                         }
                     }
@@ -164,7 +170,7 @@ fun SaleStep2Screen(
                         etiquetaIzquierda = "Total a vender", valorIzquierdo = estado.totalKgTexto,
                         etiquetaDerecha = "Total a recibir", valorDerecho = estado.totalARecibirTexto,
                         color = if (estado.totalARecibir > 0) PrimaryDark else TextMuted,
-                        habilitado = estado.puedeContinuar,
+                        habilitado = estado.botonContinuarPaso2Activo,
                         mensajePendiente = estado.mensajePendientePaso2,
                         onContinuar = onContinuar
                     ) {
@@ -247,7 +253,7 @@ private fun TarjetaSublote(
 
 // Precio por kg de una calidad, con su ayuda (rango y costo promedio) o su error
 @Composable
-private fun TarjetaPrecio(precio: PrecioEnPantalla, onPrecioChange: (String) -> Unit) {
+private fun TarjetaPrecio(precio: PrecioEnPantalla, onPrecioChange: (String) -> Unit, onSalir: () -> Unit) {
     Surface(
         shape = AppShapes.medium,
         color = SurfaceCard,
@@ -264,7 +270,7 @@ private fun TarjetaPrecio(precio: PrecioEnPantalla, onPrecioChange: (String) -> 
             leadingText = "$",
             helper = precio.ayuda,
             error = precio.error,
-            modifier = Modifier.padding(Spacing.s16)
+            modifier = Modifier.padding(Spacing.s16).alSalirDelCampo(onSalir)
         )
     }
 }

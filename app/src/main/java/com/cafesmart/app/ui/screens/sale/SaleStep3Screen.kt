@@ -1,6 +1,7 @@
 package com.cafesmart.app.ui.screens.sale
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -13,6 +14,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import com.cafesmart.app.data.model.Calidad
 import com.cafesmart.app.data.model.Cliente
@@ -152,9 +154,19 @@ internal fun PieConfirmarVenta(
     puedeConfirmar: Boolean,
     guardando: Boolean,
     onConfirmar: () -> Unit,
-    onCancelar: () -> Unit
+    onCancelar: () -> Unit,
+    // Aviso sobre el boton cuando falta algo (solo lo usa la venta desde un sublote).
+    mensajePendiente: String? = null
 ) {
     PurchaseBottomBar {
+        if (mensajePendiente != null) {
+            Text(
+                text = mensajePendiente,
+                style = AppTypography.helper,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
         // Solo se activa cuando el ViewModel dice que la venta está completa.
         // Mientras se guarda queda bloqueado (con la ruedita) para no guardar dos veces.
         ContinueButton(

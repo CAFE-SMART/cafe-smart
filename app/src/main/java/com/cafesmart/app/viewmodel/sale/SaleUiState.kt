@@ -49,6 +49,10 @@ data class SaleUiState(
     val elegidos: List<SubloteElegido> = emptyList(),
     // Precio por kg de cada calidad, solo con digitos ("20000"); la vista lo muestra como "20.000"
     val precios: Map<Calidad, String> = emptyMap(),
+    // Calidades cuyo campo de precio ya puede marcarse como pendiente: se salio de el o se pulso "Continuar".
+    val preciosVisitados: Set<Calidad> = emptySet(),
+    // true desde que se pulsa "Continuar" del paso 2 faltando algo: solo entonces se avisa sobre el boton.
+    val intentoContinuarPaso2: Boolean = false,
     // Lo que se escribio en el campo "Cantidad a vender" de cada sublote (por id). Se guarda aunque sea invalido,
     // para que la vista muestre lo escrito y su error; sin texto, el campo muestra la cantidad elegida.
     val textosCantidad: Map<Long, String> = emptyMap(),
@@ -213,8 +217,7 @@ data class SaleUiState(
                 precio = if (elegidosDeCalidad.isEmpty()) null else PrecioEnPantalla(
                     titulo = "Precio por kg · calidad ${calidad.etiqueta.lowercase()}",
                     texto = precioEnPantalla(textoPrecio(calidad)),
-                    // Con el precio sin escribir se marca el campo con lo que falta; escrito mal, con su propio error.
-                    error = errorDePrecio(calidad) ?: mensajePrecioPendiente(calidad, textoPrecio(calidad)).takeIf { textoPrecio(calidad).isEmpty() },
+                    error = errorEnCampoPrecio(calidad),
                     ayuda = ayudaPrecio(costoPromedio(elegidosDeCalidad))
                 )
             )
@@ -244,6 +247,12 @@ data class SaleUiState(
     private fun textoPrecio(calidad: Calidad): String = precios[calidad].orEmpty()
 
     fun errorDePrecio(calidad: Calidad): String? = errorPrecio(textoPrecio(calidad))
+
+    // Error del campo de precio: lo escrito mal se marca enseguida; lo que falta (o quedo corto), solo despues
+    // de salir del campo o de pulsar "Continuar".
+    private fun errorEnCampoPrecio(calidad: Calidad): String? =
+        errorDePrecio(calidad)
+            ?: if (calidad in preciosVisitados) mensajePrecioPendiente(calidad, textoPrecio(calidad)) else null
 
     // Texto del campo "Cantidad a vender" de un sublote: lo escrito, o la cantidad elegida si no se ha tocado.
     fun textoCantidad(subloteId: Long): String =
@@ -291,13 +300,13 @@ data class SaleUiState(
         get() = elegidos.isNotEmpty() && cantidadesValidas && errorDeTotal == null &&
             calidadesElegidas.all { precioValido(textoPrecio(it)) }
 
-    // Un precio de 1 a 3 digitos no sale en rojo mientras se escribe: el aviso dice de que calidad es.
-    private fun avisoPrecioSinMarcar(): String? =
-        calidadesElegidas.firstOrNull { errorDePrecio(it) == null && textoPrecio(it).isNotEmpty() && !precioValido(textoPrecio(it)) }
-            ?.let { "Revisa el precio por kg de la calidad ${it.etiqueta.lowercase()}." }
+    // "Continuar" del paso 2 se puede pulsar apenas hay un sublote; si falta algo, al pulsarlo se marca.
+    val botonContinuarPaso2Activo: Boolean
+        get() = !guardando && elegidos.isNotEmpty()
 
     // Texto sobre "Continuar" del paso 2. Si hay un campo en rojo (precio o cantidad) solo avisa que se revise;
     // el error exacto esta en el campo. El minimo de kg no se repite: ya se ve en rojo arriba.
+    // De los precios solo avisa despues de pulsar "Continuar".
     val mensajePendientePaso2: String?
         get() = when {
             elegidos.isEmpty() -> "Elige al menos un sublote para continuar."
@@ -307,7 +316,7 @@ data class SaleUiState(
                 "Escribe la cantidad a vender de cada sublote elegido."
             }
             errorDeTotal != null -> null
-            calidadesElegidas.any { mensajePrecioPendiente(it, textoPrecio(it)) != null } -> avisoPrecioSinMarcar() ?: MENSAJE_REVISA_CAMPOS
+            intentoContinuarPaso2 && calidadesElegidas.any { errorEnCampoPrecio(it) != null } -> MENSAJE_REVISA_CAMPOS
             else -> null
         }
 
@@ -328,7 +337,7 @@ data class SaleUiState(
                 cantidadCampo = campoCantidad(id),
                 errorCantidad = errorDeCantidad(id) ?: errorDeTotal,
                 precioCampo = precioEnPantalla(textoDelPrecio),
-                errorPrecio = errorDePrecio(elegido.calidad)
+                errorPrecio = errorEnCampoPrecio(elegido.calidad)
             )
         }
 
@@ -367,6 +376,15 @@ data class SaleUiState(
     // Linea "Café" de la pantalla final: el sublote, o cuantos sublotes si fueron varios.
     val cafeResumenTexto: String
         get() = if (elegidos.size == 1) cafesEnResumen.first().titulo else "${tipoCafe.etiqueta} · ${elegidos.size} sublotes"
+
+    // "Confirmar venta" desde un sublote: igual que "Continuar", se puede pulsar aunque falte el precio o la cantidad.
+    // La fecha mala o el sublote no disponible si lo apagan.
+    val botonConfirmarDesdeSubloteActivo: Boolean
+        get() = !ventaRegistrada && continuarPaso1Habilitado && elegidos.isNotEmpty() && errorDeFecha == null
+
+    // El aviso sobre ese boton aparece solo despues de pulsarlo.
+    val mensajePendienteDesdeSublote: String?
+        get() = if (intentoContinuarPaso2) mensajePendientePaso2 else null
 
     // "Confirmar venta": todo lo anterior esta bien y la venta no se ha registrado ya.
     val puedeConfirmar: Boolean
