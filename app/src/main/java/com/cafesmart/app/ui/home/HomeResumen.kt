@@ -25,10 +25,6 @@ import androidx.compose.ui.platform.testTag
 import com.cafesmart.app.viewmodel.home.ComprasDelDia
 import com.cafesmart.app.viewmodel.purchase.formatoKg
 
-// ============================================================
-// 19. TÍTULO REUTILIZABLE PARA LAS SECCIONES
-// ============================================================
-
 /**
  * TituloSeccion muestra el título
  * de una sección y una acción opcional.
@@ -65,16 +61,10 @@ internal fun TituloSeccion(
         verticalAlignment = Alignment.CenterVertically
     ) {
 
-
-        // ====================================================
-        // 20. NOMBRE DE LA SECCIÓN
-        // ====================================================
-
         Text(
 
             text = titulo,
 
-            // Ocupa el espacio disponible
             modifier = Modifier.weight(1f),
 
             color = Texto,
@@ -87,11 +77,6 @@ internal fun TituloSeccion(
         Spacer(
             modifier = Modifier.width(8.dp)
         )
-
-
-        // ====================================================
-        // 21. ETIQUETA O BOTÓN DE ACCIÓN
-        // ====================================================
 
         /**
          * Cuando onAccion tiene una función,
@@ -148,11 +133,6 @@ internal fun TituloSeccion(
         }
     }
 }
-
-
-// ============================================================
-// 22. RESUMEN DEL DÍA
-// ============================================================
 
 /**
  * ResumenDelDia muestra los indicadores
@@ -247,11 +227,6 @@ internal fun ResumenDelDia(
         )
     ) {
 
-
-        // ====================================================
-        // 23. TÍTULO DEL RESUMEN
-        // ====================================================
-
         TituloSeccion(
 
             titulo = "Resumen del día",
@@ -263,11 +238,6 @@ internal fun ResumenDelDia(
         Spacer(
             modifier = Modifier.height(12.dp)
         )
-
-
-        // ====================================================
-        // 24. TARJETA CONTENEDORA DEL RESUMEN
-        // ====================================================
 
         Card(
 
@@ -289,11 +259,6 @@ internal fun ResumenDelDia(
                     Arrangement.spacedBy(12.dp)
             ) {
 
-
-                // ============================================
-                // 25. PRIMERA FILA DE INDICADORES
-                // ============================================
-
                 /**
                  * Muestra las compras y ventas
                  * en dos tarjetas del mismo ancho.
@@ -305,11 +270,6 @@ internal fun ResumenDelDia(
                     horizontalArrangement =
                         Arrangement.spacedBy(12.dp)
                 ) {
-
-
-                    // ========================================
-                    // COMPRAS
-                    // ========================================
 
                     Box(
                         modifier = Modifier.weight(1f)
@@ -328,11 +288,6 @@ internal fun ResumenDelDia(
                             colorIcono = Color(0xFF2563EB)
                         )
                     }
-
-
-                    // ========================================
-                    // VENTAS
-                    // ========================================
 
                     Box(
                         modifier = Modifier.weight(1f)
@@ -354,11 +309,6 @@ internal fun ResumenDelDia(
                     }
                 }
 
-
-                // ============================================
-                // 26. SEGUNDA FILA DE INDICADORES
-                // ============================================
-
                 /**
                  * Muestra kilogramos comprados
                  * y cantidad de productores.
@@ -370,11 +320,6 @@ internal fun ResumenDelDia(
                     horizontalArrangement =
                         Arrangement.spacedBy(12.dp)
                 ) {
-
-
-                    // ========================================
-                    // KILOGRAMOS COMPRADOS
-                    // ========================================
 
                     Box(
                         modifier = Modifier.weight(1f)
@@ -393,7 +338,6 @@ internal fun ResumenDelDia(
                             colorIcono = Color(0xFFE99000)
                         )
                     }
-
 
                     // ========================================
                     // KILOGRAMOS VENDIDOS (decisión de Amelia: reemplaza "Productores" de RF-G-55)
@@ -417,11 +361,6 @@ internal fun ResumenDelDia(
                         )
                     }
                 }
-
-
-                // ============================================
-                // 27. BOTÓN REGISTRAR GASTO
-                // ============================================
 
                 /**
                  * Ejecuta onRegistrarGasto.
@@ -479,11 +418,6 @@ internal fun ResumenDelDia(
     }
 }
 
-
-// ============================================================
-// 28. TARJETA INDIVIDUAL DE RESUMEN
-// ============================================================
-
 /**
  * TarjetaResumen es un componente reutilizable.
  *
@@ -510,18 +444,13 @@ private fun TarjetaResumen(
         .fillMaxWidth()
         // Altura mínima
         .heightIn(min = 68.dp)
-        // Borde de la tarjeta
         .border(
             width = 1.dp,
             color = Borde,
             shape = RoundedCornerShape(12.dp)
         )
-        // Espacio interno
         .padding(10.dp)
 
-    // ====================================================
-    // 29. ÍCONO DEL INDICADOR
-    // ====================================================
     val iconoIndicador: @Composable () -> Unit = {
         Box(
             modifier = Modifier
@@ -538,9 +467,6 @@ private fun TarjetaResumen(
         }
     }
 
-    // ====================================================
-    // 30. INFORMACIÓN DEL INDICADOR
-    // ====================================================
     val informacion: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier = modifier) {
             // Nombre del indicador: máximo dos líneas; si aun así no cabe, puntos suspensivos.

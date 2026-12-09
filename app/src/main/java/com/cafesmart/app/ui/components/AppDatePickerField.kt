@@ -1,20 +1,13 @@
 package com.cafesmart.app.ui.components
 
-// ============================================================
-// 1. IMPORTACIONES POR RESPONSABILIDAD
-// ============================================================
 // Fondos, formas, selección y acciones visuales de Compose.
 import androidx.compose.foundation.BorderStroke
-// Layouts, distribución del espacio y listas desplazables.
 import androidx.compose.foundation.layout.*
-// Controles de Material 3: tarjetas, textos, botones o superficies.
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-// Composable, estados observables y efectos del ciclo de composición.
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-// Modificadores, alineación, dibujo, tipografía, unidades y accesibilidad.
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -24,14 +17,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-// Modelos oficiales que transportan los datos del módulo.
 import com.cafesmart.app.data.model.Fecha
-// Colores, formas, tipografía y espaciados del tema compartido.
 import com.cafesmart.app.ui.theme.*
 
-// ============================================================
-// 2. CAMPO REUTILIZABLE Y CALENDARIO NATIVO
-// ============================================================
 /**
  * Campo controlado de fecha. Al tocarlo abre CalendarioCafeSmart, el mismo calendario de Compras, Ventas y Secado.
  *

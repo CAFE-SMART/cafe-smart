@@ -1,10 +1,6 @@
 
 package com.cafesmart.app.viewmodel.auth
 
-// ============================================================
-// IMPORTACIONES NECESARIAS
-// ============================================================
-
 // Permite leer valores de estado usando "by"
 
 // Crea estados observables por Jetpack Compose
@@ -26,11 +22,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-
-
-// ============================================================
-// 6. VIEWMODEL DE AUTENTICACIÓN
-// ============================================================
 
 /**
  * Administra el estado y las acciones de autenticación.
@@ -62,10 +53,6 @@ class AuthViewModel(
     private val _events = Channel<AuthEvent>(Channel.BUFFERED)
     val events: Flow<AuthEvent> = _events.receiveAsFlow()
 
-    // ========================================================
-    // 8. ACTUALIZAR DATOS DEL FORMULARIO
-    // ========================================================
-
     /**
      * Permite modificar los campos de AuthUiState.
      *
@@ -88,11 +75,6 @@ class AuthViewModel(
         )
     }
 
-
-    // ========================================================
-    // 9. IR AL PRIMER PASO DEL REGISTRO
-    // ========================================================
-
     /**
      * Cambia la pantalla actual desde Login
      * hacia el primer paso del registro.
@@ -109,11 +91,6 @@ class AuthViewModel(
             requestError = null
         )
     }
-
-
-    // ========================================================
-    // 10. REGRESAR AL INICIO DE SESIÓN
-    // ========================================================
 
     /**
      * Cambia la pantalla actual a Login.
@@ -156,11 +133,6 @@ class AuthViewModel(
         )
     }
 
-
-    // ========================================================
-    // 11. NAVEGACIÓN HACIA ATRÁS
-    // ========================================================
-
     /**
      * Permite regresar a la pantalla anterior
      * dependiendo del paso actual.
@@ -192,11 +164,6 @@ class AuthViewModel(
         }
     }
 
-
-    // ========================================================
-    // 12. AVANZAR AL SEGUNDO PASO DEL REGISTRO
-    // ========================================================
-
     /**
      * Comprueba que el nombre y el tipo
      * de negocio sean válidos.
@@ -208,7 +175,6 @@ class AuthViewModel(
      */
     fun nextStep() {
 
-        // Ejecuta las validaciones del primer paso
         val errors = AuthValidation.stepOne(
             uiState.businessName,
             uiState.businessType
@@ -232,11 +198,6 @@ class AuthViewModel(
             )
         }
     }
-
-
-    // ========================================================
-    // 13. PROCESAR EL INICIO DE SESIÓN
-    // ========================================================
 
     /**
      * Valida los campos del inicio de sesión.
@@ -287,11 +248,6 @@ class AuthViewModel(
         )
     }
 
-
-    // ========================================================
-    // 14. PROCESAR EL REGISTRO DE UNA CUENTA
-    // ========================================================
-
     /**
      * Valida los datos del segundo paso.
      *
@@ -305,7 +261,6 @@ class AuthViewModel(
         onValid: (RegistrationData) -> Unit
     ) {
 
-        // Ejecuta las validaciones del segundo paso
         val errors = AuthValidation.stepTwo(
             uiState
         )
@@ -354,10 +309,6 @@ class AuthViewModel(
         )
     }
 
-
-    // ========================================================
-    // 16. LIMPIAR LOS DATOS DE AUTENTICACIÓN
-    // ========================================================
     // INICIO DE SESIÓN, REGISTRO Y CIERRE DE SESIÓN (Firebase)
     // ========================================================
 

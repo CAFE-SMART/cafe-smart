@@ -1,7 +1,6 @@
 
 package com.cafesmart.app.ui.auth
 
-// Importaciones para los elementos visuales y la distribución
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ButtonDefaults
@@ -14,12 +13,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-
-// Componentes de Material Design 3
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-
-// Herramientas para alineación, colores y modificadores
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
@@ -34,18 +29,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-// Componentes reutilizables de Café Smart
 import com.cafesmart.app.ui.components.BackArrow
 import com.cafesmart.app.ui.components.SegmentedProgressBar
-
-// Colores y tipografías definidos para la aplicación
 import com.cafesmart.app.ui.theme.*
-
-
-// ============================================================
-// 1. CAMPO DE TEXTO PARA AUTENTICACIÓN Y REGISTRO
-// ============================================================
 
 /**
  * Componente reutilizable para los campos de los formularios.
@@ -65,10 +51,8 @@ internal fun AuthField(
     error: String?,                 // Mensaje de error
     modifier: Modifier = Modifier,
 
-    // Define qué tipo de teclado se muestra
     keyboardType: KeyboardType = KeyboardType.Text,
 
-    // Permite ocultar caracteres, como en contraseñas
     visualTransformation: VisualTransformation =
         VisualTransformation.None,
 
@@ -83,7 +67,6 @@ internal fun AuthField(
     accionTitulo: (@Composable () -> Unit)? = null
 ) {
 
-    // Organiza la etiqueta, el campo y el mensaje verticalmente
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -99,7 +82,6 @@ internal fun AuthField(
             TituloConAccion(title = title, accion = accionTitulo)
         }
 
-        // Campo donde el usuario escribe su información
         OutlinedTextField(
             value = value,
 
@@ -134,18 +116,15 @@ internal fun AuthField(
             // Define si el texto se muestra u oculta
             visualTransformation = visualTransformation,
 
-            // Configura el teclado según el dato solicitado
             keyboardOptions = KeyboardOptions(
                 keyboardType = keyboardType
             ),
 
-            // Permite agregar un botón o ícono al final
             trailingIcon = trailing,
 
             // Bordes redondeados de 12 dp
             shape = RoundedCornerShape(12.dp),
 
-            // Colores del campo según su estado
             colors = OutlinedTextFieldDefaults.colors(
 
                 // Color del borde cuando está seleccionado
@@ -157,17 +136,14 @@ internal fun AuthField(
                 // Color del borde cuando existe un error
                 errorBorderColor = ErrorText,
 
-                // Fondo del campo en sus diferentes estados
                 focusedContainerColor = SurfaceScreen,
                 unfocusedContainerColor = SurfaceScreen,
                 errorContainerColor = SurfaceScreen
             ),
 
-            // Ocupa todo el ancho disponible
             modifier = Modifier.fillMaxWidth()
         )
 
-        // Muestra un error o una indicación de ayuda
         Text(
             text = error ?: help,
             style = AppTypography.helper,
@@ -182,11 +158,6 @@ internal fun AuthField(
         )
     }
 }
-
-
-// ============================================================
-// 2. ENCABEZADO DE LA PANTALLA CREAR CUENTA
-// ============================================================
 
 /**
  * Muestra el encabezado de registro.
@@ -231,11 +202,9 @@ internal fun RegisterHeader(
                     .padding(start = 12.dp)
             ) {
 
-                // Ejecuta la acción de volver
                 BackArrow(onClick = onBack)
             }
 
-            // Título centrado en el encabezado
             Text(
                 text = "Crear cuenta",
                 style = AppTypography.titleScreen,
@@ -252,11 +221,6 @@ internal fun RegisterHeader(
         )
     }
 }
-
-
-// ============================================================
-// 3. INDICADOR DE PROGRESO DEL REGISTRO
-// ============================================================
 
 /**
  * Muestra en qué paso del registro se encuentra el usuario.
@@ -288,14 +252,12 @@ internal fun RegistrationProgress(
             style = AppTypography.caption
         )
 
-        // Muestra el progreso numérico del registro
         Text(
             text = "$step de 2",
             style = AppTypography.caption
         )
     }
 
-    // Espacio entre el texto y la barra de progreso
     Spacer(
         modifier = Modifier.height(8.dp)
     )
@@ -307,11 +269,6 @@ internal fun RegistrationProgress(
         modifier = Modifier.fillMaxWidth()
     )
 }
-
-
-// ============================================================
-// 4. ENLACE REUTILIZABLE
-// ============================================================
 
 /**
  * Crea un texto que funciona como enlace.
@@ -333,7 +290,6 @@ internal fun AuthLink(
         // Aplica el estilo definido para los enlaces
         style = AppTypography.buttonLink,
 
-        // Permite ejecutar una acción al pulsar el texto
         modifier = modifier.clickable(
             onClick = onClick
         )
@@ -372,11 +328,6 @@ private fun TituloConAccion(title: String, accion: @Composable () -> Unit) {
     }
 }
 
-
-// ============================================================
-// 5. ENLACES DE AYUDA Y SOPORTE
-// ============================================================
-
 /**
  * Muestra las opciones de ayuda durante el registro.
  *
@@ -392,7 +343,6 @@ internal fun SupportLinks(
     onSupport: () -> Unit
 ) {
 
-    // Organiza los elementos verticalmente y centrados
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -404,12 +354,10 @@ internal fun SupportLinks(
             style = AppTypography.helper
         )
 
-        // Espacio entre la pregunta y los enlaces
         Spacer(
             modifier = Modifier.height(8.dp)
         )
 
-        // Organiza los dos enlaces horizontalmente
         Row(
             horizontalArrangement = Arrangement.spacedBy(
                 16.dp
@@ -431,11 +379,6 @@ internal fun SupportLinks(
     }
 }
 
-
-// ============================================================
-// 6. BOTÓN PARA CONTINUAR CON GOOGLE
-// ============================================================
-
 /**
  * Botón visual para iniciar sesión con Google.
  *
@@ -454,7 +397,6 @@ internal fun GoogleButton(
         // Acción que se ejecuta al pulsar el botón
         onClick = onClick,
 
-        // Configuración del tamaño del botón
         modifier = Modifier
             .fillMaxWidth()
             .height(50.dp),
@@ -462,7 +404,6 @@ internal fun GoogleButton(
         // Bordes redondeados
         shape = RoundedCornerShape(12.dp),
 
-        // Color de fondo del botón
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = SurfaceCard
         )
@@ -477,23 +418,16 @@ internal fun GoogleButton(
             color = Color(0xFF4285F4)
         )
 
-        // Separación entre la letra y el texto
         Spacer(
             modifier = Modifier.width(12.dp)
         )
 
-        // Texto que describe la acción del botón
         Text(
             text = "Continuar con Google",
             color = TextStrong
         )
     }
 }
-
-
-// ============================================================
-// 7. DIVISOR ENTRE MÉTODOS DE AUTENTICACIÓN
-// ============================================================
 
 /**
  * Muestra un separador horizontal con el texto
@@ -515,7 +449,6 @@ internal fun GoogleDivider() {
             modifier = Modifier.weight(1f)
         )
 
-        // Texto central del separador
         Text(
             text = "O continúa con",
 
@@ -532,11 +465,6 @@ internal fun GoogleDivider() {
         )
     }
 }
-
-
-// ============================================================
-// 8. CONTROL PARA MOSTRAR U OCULTAR CONTRASEÑA
-// ============================================================
 
 /**
  * Ojo para mostrar u ocultar una contraseña (igual que "Campo de clave" del Figma).
@@ -600,7 +528,6 @@ private val IconoOjoTachado: ImageVector by lazy {
         "M2 2l20 20"
     )
 }
-
 
 /** Botón azul con borde de las ventanas de ayuda ("Recuperar contraseña", "Contactar soporte"). */
 @Composable

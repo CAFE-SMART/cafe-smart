@@ -20,10 +20,6 @@ import com.cafesmart.app.viewmodel.inventory.porcentajeVisible
 import com.cafesmart.app.viewmodel.inventory.resumirInventario
 import com.cafesmart.app.viewmodel.purchase.formatoKg
 
-// ============================================================
-// 31. SECCIÓN DE CAPACIDAD DE BODEGA
-// ============================================================
-
 /**
  * CapacidadBodega muestra la información
  * relacionada con el espacio ocupado.
@@ -70,11 +66,6 @@ internal fun CapacidadBodega(
         )
     ) {
 
-
-        // ====================================================
-        // 36. TÍTULO Y ACCIÓN DE BODEGA
-        // ====================================================
-
         TituloSeccion(
 
             titulo = "Capacidad en bodega",
@@ -87,11 +78,6 @@ internal fun CapacidadBodega(
         Spacer(
             modifier = Modifier.height(12.dp)
         )
-
-
-        // ====================================================
-        // 37. TARJETA DE CAPACIDAD
-        // ====================================================
 
         Card(
 
@@ -109,11 +95,6 @@ internal fun CapacidadBodega(
 
                 modifier = Modifier.padding(20.dp)
             ) {
-
-
-                // ============================================
-                // 38. PORCENTAJE ACTUAL
-                // ============================================
 
                 Row(
 
@@ -139,7 +120,6 @@ internal fun CapacidadBodega(
 
                     Text(
 
-                        // Muestra el porcentaje calculado
                         text = if (sinCapacidad) "—" else formatoPorcentaje(porcentajeMostrado),
 
                         color = colorEstado,
@@ -155,11 +135,6 @@ internal fun CapacidadBodega(
                 Spacer(
                     modifier = Modifier.height(8.dp)
                 )
-
-
-                // ============================================
-                // 39. BARRA DE PROGRESO
-                // ============================================
 
                 /**
                  * LinearProgressIndicator representa
@@ -202,11 +177,6 @@ internal fun CapacidadBodega(
                     modifier = Modifier.height(12.dp)
                 )
 
-
-                // ============================================
-                // 40. INFORMACIÓN DE KILOGRAMOS
-                // ============================================
-
                 Row(
 
                     modifier = Modifier.fillMaxWidth(),
@@ -214,11 +184,6 @@ internal fun CapacidadBodega(
                     horizontalArrangement =
                         Arrangement.SpaceBetween
                 ) {
-
-
-                    // ========================================
-                    // KILOGRAMOS UTILIZADOS
-                    // ========================================
 
                     Column {
 
@@ -242,11 +207,6 @@ internal fun CapacidadBodega(
                             fontWeight = FontWeight.SemiBold
                         )
                     }
-
-
-                    // ========================================
-                    // CAPACIDAD TOTAL
-                    // ========================================
 
                     Column(
 

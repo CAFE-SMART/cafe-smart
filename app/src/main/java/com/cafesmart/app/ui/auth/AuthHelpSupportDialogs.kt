@@ -1,49 +1,19 @@
 
 package com.cafesmart.app.ui.auth
 
-// ============================================================
-// IMPORTACIONES NECESARIAS
-// ============================================================
-
 // Permite definir el borde de los botones
 
-// Componentes para manejar tamaños y espacios
 import androidx.compose.foundation.layout.*
-
-// Permite crear listas verticales desplazables
 import androidx.compose.foundation.lazy.LazyColumn
-
-// Permite crear esquinas redondeadas
 import androidx.compose.foundation.shape.RoundedCornerShape
-
-// Permite configurar el tipo de teclado
 import androidx.compose.foundation.text.KeyboardOptions
-
-// Componentes visuales de Material Design 3
 import androidx.compose.material3.*
-
-// Herramientas para manejar los estados de Compose
 import androidx.compose.runtime.*
-
-// Conserva los campos ante recreaciones compatibles
 import androidx.compose.runtime.saveable.rememberSaveable
-
-// Permite modificar tamaño y apariencia
 import androidx.compose.ui.Modifier
-
-// Permite utilizar el teclado de correo electrónico
 import androidx.compose.ui.text.input.KeyboardType
-
-// Unidad de medida utilizada por Compose
 import androidx.compose.ui.unit.dp
-
-// Colores y tipografías de Café Smart
 import com.cafesmart.app.ui.theme.*
-
-
-// ============================================================
-// 1. VALIDACIÓN DEL CORREO DE SOPORTE
-// ============================================================
 
 /**
  * Expresión regular que comprueba
@@ -64,11 +34,6 @@ import com.cafesmart.app.ui.theme.*
  */
 private val supportEmailRegex =
     Regex("""^[^\s@]+@[^\s@]+\.[^\s@]+$""")
-
-
-// ============================================================
-// 2. VENTANA DE AYUDA PARA INICIAR SESIÓN
-// ============================================================
 
 /**
  * LoginHelpDialog muestra instrucciones
@@ -99,31 +64,20 @@ fun LoginHelpDialog(
     onSupport: () -> Unit
 ) {
 
-    // ========================================================
-    // 3. CREACIÓN DE LA VENTANA DE AYUDA
-    // ========================================================
-
     /**
      * AlertDialog muestra una ventana emergente
      * sobre la pantalla de inicio de sesión.
      */
     AlertDialog(
 
-        // Permite cerrar la ventana
         onDismissRequest = onDismiss,
 
-        // Colores definidos en Café Smart
         containerColor = SurfaceCard,
         titleContentColor = TextPrimary,
         textContentColor = TextSecondary,
 
         // Esquinas redondeadas del diálogo
         shape = RoundedCornerShape(20.dp),
-
-
-        // ====================================================
-        // 4. TÍTULO DEL DIÁLOGO
-        // ====================================================
 
         title = {
 
@@ -133,11 +87,6 @@ fun LoginHelpDialog(
                 style = AppTypography.titleModal
             )
         },
-
-
-        // ====================================================
-        // 5. CONTENIDO DESPLAZABLE CON LAZYCOLUMN
-        // ====================================================
 
         text = {
 
@@ -162,16 +111,10 @@ fun LoginHelpDialog(
                     .fillMaxWidth()
                     .heightIn(max = 420.dp),
 
-                // Separación entre los elementos
                 verticalArrangement =
                     Arrangement.spacedBy(12.dp)
 
             ) {
-
-
-                // ============================================
-                // 6. ENCABEZADO DE INSTRUCCIONES
-                // ============================================
 
                 item(key = "login_help_title") {
 
@@ -181,11 +124,6 @@ fun LoginHelpDialog(
                         style = AppTypography.labelField
                     )
                 }
-
-
-                // ============================================
-                // 7. PASOS PARA INICIAR SESIÓN
-                // ============================================
 
                 item(key = "login_help_steps") {
 
@@ -205,22 +143,12 @@ fun LoginHelpDialog(
                     )
                 }
 
-
-                // ============================================
-                // 8. SEPARADOR VISUAL
-                // ============================================
-
                 item(key = "login_help_divider_1") {
 
                     HorizontalDivider(
                         color = BorderDefault
                     )
                 }
-
-
-                // ============================================
-                // 9. RECUPERACIÓN DE CONTRASEÑA
-                // ============================================
 
                 item(key = "login_help_recovery_title") {
 
@@ -230,11 +158,6 @@ fun LoginHelpDialog(
                         style = AppTypography.labelField
                     )
                 }
-
-
-                // ============================================
-                // 10. BOTÓN RECUPERAR CONTRASEÑA
-                // ============================================
 
                 item(key = "login_help_recovery_button") {
 
@@ -248,22 +171,12 @@ fun LoginHelpDialog(
                     BotonAyuda(texto = "Recuperar contraseña", onClick = onRecovery)
                 }
 
-
-                // ============================================
-                // 11. SEGUNDO SEPARADOR VISUAL
-                // ============================================
-
                 item(key = "login_help_divider_2") {
 
                     HorizontalDivider(
                         color = BorderDefault
                     )
                 }
-
-
-                // ============================================
-                // 12. SECCIÓN DE SOPORTE
-                // ============================================
 
                 item(key = "login_help_support_title") {
 
@@ -273,11 +186,6 @@ fun LoginHelpDialog(
                         style = AppTypography.labelField
                     )
                 }
-
-
-                // ============================================
-                // 13. BOTÓN CONTACTAR SOPORTE
-                // ============================================
 
                 item(key = "login_help_support_button") {
 
@@ -291,11 +199,6 @@ fun LoginHelpDialog(
                 }
             }
         },
-
-
-        // ====================================================
-        // 14. BOTÓN PARA CERRAR LA AYUDA
-        // ====================================================
 
         /**
          * El botón Cerrar permanece fuera
@@ -324,11 +227,6 @@ fun LoginHelpDialog(
         }
     )
 }
-
-
-// ============================================================
-// 15. VENTANA PARA CONTACTAR SOPORTE
-// ============================================================
 
 /**
  * ContactSupportDialog muestra un formulario
@@ -360,11 +258,6 @@ fun ContactSupportDialog(
     onPrepareEmail: (String, String) -> Unit
 ) {
 
-
-    // ========================================================
-    // 16. ESTADO DEL CORREO ELECTRÓNICO
-    // ========================================================
-
     /**
      * Guarda el correo escrito por el usuario.
      *
@@ -376,11 +269,6 @@ fun ContactSupportDialog(
         mutableStateOf("")
     }
 
-
-    // ========================================================
-    // 17. ESTADO DE LA DESCRIPCIÓN
-    // ========================================================
-
     /**
      * Almacena el problema que describe
      * el usuario en el formulario.
@@ -388,11 +276,6 @@ fun ContactSupportDialog(
     var description by rememberSaveable {
         mutableStateOf("")
     }
-
-
-    // ========================================================
-    // 18. ESTADO DEL MENSAJE DE ERROR
-    // ========================================================
 
     /**
      * Almacena los errores de validación.
@@ -403,28 +286,16 @@ fun ContactSupportDialog(
         mutableStateOf<String?>(null)
     }
 
-
-    // ========================================================
-    // 19. CREACIÓN DE LA VENTANA DE SOPORTE
-    // ========================================================
-
     AlertDialog(
 
-        // Permite cerrar el formulario
         onDismissRequest = onDismiss,
 
-        // Colores del diálogo
         containerColor = SurfaceCard,
         titleContentColor = TextPrimary,
         textContentColor = TextSecondary,
 
         // Esquinas redondeadas
         shape = RoundedCornerShape(20.dp),
-
-
-        // ====================================================
-        // 20. TÍTULO DEL FORMULARIO
-        // ====================================================
 
         title = {
 
@@ -434,11 +305,6 @@ fun ContactSupportDialog(
                 style = AppTypography.titleModal
             )
         },
-
-
-        // ====================================================
-        // 21. FORMULARIO DESPLAZABLE CON LAZYCOLUMN
-        // ====================================================
 
         text = {
 
@@ -460,16 +326,10 @@ fun ContactSupportDialog(
                     .fillMaxWidth()
                     .heightIn(max = 440.dp),
 
-                // Separación entre secciones
                 verticalArrangement =
                     Arrangement.spacedBy(14.dp)
 
             ) {
-
-
-                // ============================================
-                // 22. DESCRIPCIÓN DEL FORMULARIO
-                // ============================================
 
                 item(key = "support_description") {
 
@@ -483,11 +343,6 @@ fun ContactSupportDialog(
                         style = AppTypography.bodyMd
                     )
                 }
-
-
-                // ============================================
-                // 23. CAMPO DE CORREO ELECTRÓNICO
-                // ============================================
 
                 item(key = "support_email_field") {
 
@@ -526,17 +381,14 @@ fun ContactSupportDialog(
                             )
                         },
 
-                        // Configura el teclado de correo
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Email
                         ),
 
-                        // Permite escribir en una sola línea
                         singleLine = true,
 
                         modifier = Modifier.fillMaxWidth(),
 
-                        // Colores del campo
                         colors = OutlinedTextFieldDefaults.colors(
 
                             focusedTextColor = TextPrimary,
@@ -555,11 +407,6 @@ fun ContactSupportDialog(
                         )
                     )
                 }
-
-
-                // ============================================
-                // 24. CAMPO PARA DESCRIBIR EL PROBLEMA
-                // ============================================
 
                 item(key = "support_problem_field") {
 
@@ -589,7 +436,6 @@ fun ContactSupportDialog(
                             Text("Describe tu problema")
                         },
 
-                        // Texto de ejemplo
                         placeholder = {
 
                             Text(
@@ -608,7 +454,6 @@ fun ContactSupportDialog(
 
                         modifier = Modifier.fillMaxWidth(),
 
-                        // Colores del campo
                         colors = OutlinedTextFieldDefaults.colors(
 
                             focusedTextColor = TextPrimary,
@@ -628,11 +473,6 @@ fun ContactSupportDialog(
                     )
                 }
 
-
-                // ============================================
-                // 25. MENSAJE DE ERROR
-                // ============================================
-
                 /**
                  * Si el usuario ingresa datos incorrectos,
                  * muestra el mensaje correspondiente.
@@ -651,11 +491,6 @@ fun ContactSupportDialog(
                         )
                     }
                 }
-
-
-                // ============================================
-                // 26. MENSAJE INFORMATIVO
-                // ============================================
 
                 item(key = "support_information") {
 
@@ -677,11 +512,6 @@ fun ContactSupportDialog(
                 }
             }
         },
-
-
-        // ====================================================
-        // 27. BOTÓN CANCELAR
-        // ====================================================
 
         /**
          * Permite cerrar el formulario
@@ -709,11 +539,6 @@ fun ContactSupportDialog(
             }
         },
 
-
-        // ====================================================
-        // 28. BOTÓN PREPARAR CORREO
-        // ====================================================
-
         confirmButton = {
 
             /**
@@ -724,11 +549,6 @@ fun ContactSupportDialog(
 
                 onClick = {
 
-
-                    // ========================================
-                    // 29. LIMPIAR LOS DATOS
-                    // ========================================
-
                     /**
                      * trim() elimina espacios
                      * al principio y al final.
@@ -736,11 +556,6 @@ fun ContactSupportDialog(
                     val correo = email.trim()
 
                     val problema = description.trim()
-
-
-                    // ========================================
-                    // 30. VALIDAR EL FORMULARIO
-                    // ========================================
 
                     /**
                      * when comprueba:
@@ -753,7 +568,6 @@ fun ContactSupportDialog(
                      */
                     when {
 
-
                         // ------------------------------------
                         // VALIDACIÓN DEL CORREO
                         // ------------------------------------
@@ -763,7 +577,6 @@ fun ContactSupportDialog(
                             error = "Ingresa un correo válido."
                         }
 
-
                         // ------------------------------------
                         // VALIDACIÓN DE LA DESCRIPCIÓN
                         // ------------------------------------
@@ -772,7 +585,6 @@ fun ContactSupportDialog(
 
                             error = "Describe el problema."
                         }
-
 
                         // ------------------------------------
                         // DATOS VÁLIDOS
@@ -796,7 +608,6 @@ fun ContactSupportDialog(
                     }
                 },
 
-                // Colores del botón principal
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Primary,
                     contentColor = OnPrimary

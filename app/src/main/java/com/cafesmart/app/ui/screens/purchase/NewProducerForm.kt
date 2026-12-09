@@ -1,7 +1,6 @@
 package com.cafesmart.app.ui.screens.purchase
 
 import com.cafesmart.app.viewmodel.purchase.ayudaNombre
-
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row

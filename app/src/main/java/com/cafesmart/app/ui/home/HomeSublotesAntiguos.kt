@@ -23,10 +23,6 @@ import com.cafesmart.app.viewmodel.home.HomeUiState
 import com.cafesmart.app.viewmodel.home.SubloteInicio
 import com.cafesmart.app.viewmodel.inventory.detallePeso
 
-// ============================================================
-// 41. SECCIÓN DE SUBLOTES MÁS ANTIGUOS
-// ============================================================
-
 /**
  * SublotesAntiguos muestra los sublotes
  * que aparecen en la pantalla Home.
@@ -64,11 +60,6 @@ internal fun SublotesAntiguos(
         )
     ) {
 
-
-        // ====================================================
-        // 42. TÍTULO DE LA SECCIÓN
-        // ====================================================
-
         TituloSeccion(
 
             titulo = "Sublotes más antiguos",
@@ -81,11 +72,6 @@ internal fun SublotesAntiguos(
         Spacer(
             modifier = Modifier.height(12.dp)
         )
-
-
-        // ====================================================
-        // 43. TARJETA CONTENEDORA DE SUBLOTES
-        // ====================================================
 
         Card(
 
@@ -108,11 +94,6 @@ internal fun SublotesAntiguos(
                     vertical = 4.dp
                 )
             ) {
-
-
-                // ============================================
-                // 44. RECORRER LA LISTA DE SUBLOTES
-                // ============================================
 
                 /**
                  * forEachIndexed recorre los elementos
@@ -165,11 +146,6 @@ internal fun SublotesAntiguos(
     }
 }
 
-
-// ============================================================
-// 47. FILA INDIVIDUAL DE UN SUBLOTE
-// ============================================================
-
 /**
  * FilaSublote muestra la información
  * de un sublote dentro de la lista.
@@ -196,11 +172,6 @@ private fun FilaSublote(
     onClick: () -> Unit
 ) {
 
-
-    // ========================================================
-    // 48. IDENTIFICAR TIPO DE CAFÉ
-    // ========================================================
-
     /**
      * == compara si dos valores son iguales.
      *
@@ -209,47 +180,29 @@ private fun FilaSublote(
      */
     val esVerde = sublote.tipo == TipoCafe.VERDE
 
-
-    // ========================================================
-    // 49. IDENTIFICAR ESTADO DE CALIDAD
-    // ========================================================
-
     /**
      * Comprueba si el sublote
      * tiene el estado "Regular".
      */
     val regular = sublote.calidad != Calidad.BUENA
 
-
-    // ========================================================
-    // 50. CONTENEDOR DEL SUBLOTE
-    // ========================================================
-
     Row(
 
         modifier = Modifier
 
-            // Ocupa todo el ancho
             .fillMaxWidth()
 
-            // Permite seleccionar el sublote
             .testTag("inicio_sublote_${sublote.id}")
             .clickable(
                 onClick = onClick
             )
 
-            // Espacio vertical
             .padding(
                 vertical = 12.dp
             ),
 
         verticalAlignment = Alignment.CenterVertically
     ) {
-
-
-        // ====================================================
-        // 51. ÍCONO DEL TIPO DE CAFÉ
-        // ====================================================
 
         Box(
 
@@ -259,7 +212,6 @@ private fun FilaSublote(
 
                 .clip(CircleShape)
 
-                // Color según el tipo de café
                 .background(
 
                     if (esVerde) {
@@ -277,7 +229,6 @@ private fun FilaSublote(
 
             CafeIcon(
 
-                // Ícono según el tipo de café
                 name =
                     if (esVerde) {
 
@@ -302,25 +253,14 @@ private fun FilaSublote(
             )
         }
 
-
         Spacer(
             modifier = Modifier.width(12.dp)
         )
-
-
-        // ====================================================
-        // 52. TIPO Y ANTIGÜEDAD DEL SUBLOTE
-        // ====================================================
 
         Column(
 
             modifier = Modifier.weight(1f)
         ) {
-
-
-            // ================================================
-            // TIPO DE CAFÉ
-            // ================================================
 
             Text(
 
@@ -336,11 +276,6 @@ private fun FilaSublote(
             Spacer(
                 modifier = Modifier.height(4.dp)
             )
-
-
-            // ================================================
-            // ANTIGÜEDAD EN DÍAS
-            // ================================================
 
             Row(
 
@@ -380,20 +315,10 @@ private fun FilaSublote(
             }
         }
 
-
-        // ====================================================
-        // 53. PESO Y ESTADO DEL SUBLOTE
-        // ====================================================
-
         Column(
 
             horizontalAlignment = Alignment.End
         ) {
-
-
-            // ================================================
-            // PESO DEL SUBLOTE
-            // ================================================
 
             Text(
 
@@ -409,11 +334,6 @@ private fun FilaSublote(
             Spacer(
                 modifier = Modifier.height(4.dp)
             )
-
-
-            // ================================================
-            // 54. ETIQUETA DE CALIDAD
-            // ================================================
 
             /**
              * Muestra una etiqueta con el estado.
@@ -473,15 +393,9 @@ private fun FilaSublote(
             }
         }
 
-
         Spacer(
             modifier = Modifier.width(10.dp)
         )
-
-
-        // ====================================================
-        // 55. FLECHA PARA CONSULTAR DETALLES
-        // ====================================================
 
         /**
          * Representa visualmente que el usuario

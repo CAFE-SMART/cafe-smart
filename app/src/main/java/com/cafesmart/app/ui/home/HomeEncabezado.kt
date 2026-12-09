@@ -20,10 +20,6 @@ import androidx.compose.ui.unit.sp
 import com.cafesmart.app.ui.components.CafeIcon
 import androidx.compose.ui.platform.testTag
 
-// ============================================================
-// 13. ENCABEZADO DE LA PANTALLA
-// ============================================================
-
 /**
  * EncabezadoInicio muestra:
  *
@@ -46,12 +42,10 @@ internal fun EncabezadoInicio(
     actualizando: Boolean = false
 ) {
 
-    // Organiza verticalmente el encabezado
     Column(
 
         modifier = Modifier
 
-            // Ocupa todo el ancho
             .fillMaxWidth()
 
             // Redondea las esquinas inferiores
@@ -92,22 +86,12 @@ internal fun EncabezadoInicio(
 
     ) {
 
-
-        // ====================================================
-        // 14. FILA DE BIENVENIDA Y BOTONES
-        // ====================================================
-
         Row(
 
             modifier = Modifier.fillMaxWidth(),
 
             verticalAlignment = Alignment.CenterVertically
         ) {
-
-
-            // =================================================
-            // 15. TEXTO DE BIENVENIDA
-            // =================================================
 
             Column(
 
@@ -142,11 +126,6 @@ internal fun EncabezadoInicio(
                 )
             }
 
-
-            // =================================================
-            // 16. BOTÓN ACTUALIZAR
-            // =================================================
-
             /**
              * Permite solicitar la actualización
              * de la información del panel.
@@ -158,13 +137,10 @@ internal fun EncabezadoInicio(
 
                 modifier = Modifier
 
-                    // Tamaño del botón
                     .size(42.dp)
 
-                    // Forma circular
                     .clip(CircleShape)
 
-                    // Fondo semitransparente
                     .background(
 
                         Color.White.copy(
@@ -193,7 +169,6 @@ internal fun EncabezadoInicio(
                         modifier = Modifier.size(22.dp).testTag("inicio_actualizando")
                     )
                 } else {
-                    // Ícono reutilizable del proyecto
                     CafeIcon(
 
                         name = "actualizar",
@@ -205,16 +180,9 @@ internal fun EncabezadoInicio(
                 }
             }
 
-
-            // Separación entre botones
             Spacer(
                 modifier = Modifier.width(8.dp)
             )
-
-
-            // =================================================
-            // 17. BOTÓN SALIR
-            // =================================================
 
             /**
              * Permite ejecutar la acción de salida.
@@ -265,15 +233,9 @@ internal fun EncabezadoInicio(
             }
         }
 
-
         Spacer(
             modifier = Modifier.height(14.dp)
         )
-
-
-        // ====================================================
-        // 18. INDICADOR VISUAL DE CONEXIÓN
-        // ====================================================
 
         /**
          * Muestra una etiqueta con el estado
@@ -288,12 +250,10 @@ internal fun EncabezadoInicio(
 
             modifier = Modifier
 
-                // Forma redondeada
                 .clip(
                     RoundedCornerShape(30.dp)
                 )
 
-                // Fondo transparente
                 .background(
 
                     Color.White.copy(
@@ -301,7 +261,6 @@ internal fun EncabezadoInicio(
                     )
                 )
 
-                // Espacio interno
                 .padding(
 
                     horizontal = 12.dp,
@@ -314,11 +273,6 @@ internal fun EncabezadoInicio(
             horizontalArrangement =
                 Arrangement.spacedBy(8.dp)
         ) {
-
-
-            // ================================================
-            // PUNTO VERDE
-            // ================================================
 
             Box(
 
@@ -333,11 +287,6 @@ internal fun EncabezadoInicio(
                         CircleShape
                     )
             )
-
-
-            // ================================================
-            // TEXTO DE CONEXIÓN
-            // ================================================
 
             Text(
 

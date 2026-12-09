@@ -1,61 +1,23 @@
 
 package com.cafesmart.app.ui.home
 
-// ============================================================
-// IMPORTACIONES NECESARIAS
-// ============================================================
-
 // Componentes para fondos, bordes y acciones de clic
 
-// Componentes para organizar los elementos
 import androidx.compose.foundation.layout.*
-
-// Permite crear contenido vertical desplazable
 import androidx.compose.foundation.lazy.LazyColumn
-
-// Formas utilizadas en los componentes
-
-// Componentes de Material Design 3
 import androidx.compose.material3.*
-
-// Herramientas para manejar estados de Compose
 import androidx.compose.runtime.*
-
-// Permite alinear elementos
-
-// Permite modificar la apariencia
 import androidx.compose.ui.Modifier
-
-// Permite recortar elementos con diferentes formas
-
-// Herramientas para manejar colores y degradados
 import androidx.compose.ui.graphics.Color
-
-// Herramientas para accesibilidad
-
-// Configuración de textos
-
-// Permite visualizar la pantalla en Android Studio
 import androidx.compose.ui.tooling.preview.Preview
-
-// Unidades de medida
 import androidx.compose.ui.unit.dp
-
-// Componentes reutilizables de Café Smart
 import com.cafesmart.app.ui.components.AppBottomBar
-
-// Tema de la aplicación
 import com.cafesmart.app.ui.theme.CafesmartTheme
 import androidx.compose.ui.platform.testTag
 import com.cafesmart.app.viewmodel.home.HomeUiState
 import com.cafesmart.app.viewmodel.inventory.resumirInventario
 
 // Permite redondear números decimales
-
-
-// ============================================================
-// 1. COLORES UTILIZADOS EN LA PANTALLA
-// ============================================================
 
 /**
  * Estos colores definen la apariencia de Home.
@@ -73,33 +35,18 @@ internal val AzulOscuro = Color(0xFF203D91)
 // Azul claro para el degradado del encabezado
 internal val AzulClaro = Color(0xFF3889F8)
 
-// Fondo general de la pantalla
 private val Fondo = Color(0xFFF3F5FB)
 
-// Color principal de los textos
 internal val Texto = Color(0xFF1D293F)
 
-// Color secundario de los textos
 internal val Gris = Color(0xFF62738D)
 
-// Color utilizado para estados positivos
 internal val Verde = Color(0xFF008767)
 
-// Color de los bordes
 internal val Borde = Color(0xFFE5EBF3)
-
-
-// ============================================================
-// 2. DATOS
-// ============================================================
 
 // Ya no hay sublotes inventados: Inicio recibe HomeUiState (viewmodel/home/HomeViewModel.kt), armado con los
 // datos Room de la cuenta activa y con las mismas reglas que Inventario (resumirInventario).
-
-
-// ============================================================
-// 4. PANTALLA PRINCIPAL HOME
-// ============================================================
 
 /**
  * HomeScreen representa la pantalla de inicio
@@ -166,19 +113,9 @@ fun HomeScreen(
     onNavegar: (String) -> Unit = {}
 ) {
 
-
-    // ========================================================
-    // 5. ESTADO DE LA NAVEGACIÓN INFERIOR
-    // ========================================================
-
     // Home es siempre la pestaña "inicio": las demás pestañas abren otras rutas
     // del NavHost, así que la barra no guarda una selección propia.
     val seccionSeleccionada = "inicio"
-
-
-    // ========================================================
-    // 6. ESTRUCTURA GENERAL DE LA PANTALLA
-    // ========================================================
 
     /**
      * Scaffold organiza los componentes
@@ -192,13 +129,7 @@ fun HomeScreen(
      */
     Scaffold(
 
-        // Color de fondo
         containerColor = Fondo,
-
-
-        // ====================================================
-        // 7. BARRA DE NAVEGACIÓN INFERIOR
-        // ====================================================
 
         bottomBar = {
 
@@ -226,11 +157,6 @@ fun HomeScreen(
 
     ) { innerPadding ->
 
-
-        // ====================================================
-        // 8. CONTENIDO PRINCIPAL CON LAZYCOLUMN
-        // ====================================================
-
         /**
          * LazyColumn organiza las diferentes
          * secciones verticalmente.
@@ -254,24 +180,17 @@ fun HomeScreen(
 
             modifier = Modifier
 
-                // Ocupa toda la pantalla
                 .fillMaxSize()
                 .testTag("inicio_lista")
 
                 // Respeta el espacio del Scaffold
                 .padding(innerPadding),
 
-            // Agrega espacio al final del contenido
             contentPadding = PaddingValues(
                 bottom = 24.dp
             )
 
         ) {
-
-
-            // =================================================
-            // 9. ENCABEZADO DE BIENVENIDA
-            // =================================================
 
             item(key = "encabezado") {
 
@@ -284,11 +203,6 @@ fun HomeScreen(
                     actualizando = estado.actualizando
                 )
             }
-
-
-            // =================================================
-            // 10. RESUMEN DEL DÍA
-            // =================================================
 
             item(key = "resumen") {
 
@@ -313,11 +227,6 @@ fun HomeScreen(
                 )
             }
 
-
-            // =================================================
-            // 11. CAPACIDAD DE LA BODEGA
-            // =================================================
-
             item(key = "bodega") {
 
                 CapacidadBodega(
@@ -327,11 +236,6 @@ fun HomeScreen(
                     onAjustarBodega = onAjustarBodega
                 )
             }
-
-
-            // =================================================
-            // 12. SUBLOTES MÁS ANTIGUOS
-            // =================================================
 
             item(key = "sublotes") {
 
@@ -349,11 +253,6 @@ fun HomeScreen(
         }
     }
 }
-
-
-// ============================================================
-// 56. VISTA PREVIA PARA ANDROID STUDIO
-// ============================================================
 
 /**
  * HomeScreenPreview permite visualizar

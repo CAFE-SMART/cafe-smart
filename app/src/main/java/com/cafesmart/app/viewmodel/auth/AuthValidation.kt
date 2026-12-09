@@ -2,10 +2,6 @@ package com.cafesmart.app.viewmodel.auth
 
 import com.cafesmart.app.ui.auth.contrasenaValida
 
-// ============================================================
-// 17. VALIDACIONES DE LOS FORMULARIOS
-// ============================================================
-
 /**
  * AuthValidation contiene las reglas utilizadas
  * para comprobar los datos ingresados.
@@ -18,11 +14,6 @@ import com.cafesmart.app.ui.auth.contrasenaValida
  * errores según las reglas correspondientes.
  */
 object AuthValidation {
-
-
-    // ========================================================
-    // 18. EXPRESIONES REGULARES
-    // ========================================================
 
     /**
      * Comprueba el formato básico de un correo.
@@ -40,11 +31,6 @@ object AuthValidation {
      */
     internal val phoneRegex =
         Regex("^3[0-9]{9}$")
-
-
-    // ========================================================
-    // 19. VALIDACIÓN DEL INICIO DE SESIÓN
-    // ========================================================
 
     /**
      * Valida el correo y la contraseña de Login.
@@ -74,11 +60,6 @@ object AuthValidation {
             )
         }
     }
-
-
-    // ========================================================
-    // 20. VALIDACIÓN DEL REGISTRO - PASO 1
-    // ========================================================
 
     /**
      * Comprueba el nombre y el modelo de negocio.
@@ -121,11 +102,6 @@ object AuthValidation {
         }
     }
 
-
-    // ========================================================
-    // 21. VALIDACIÓN DEL REGISTRO - PASO 2
-    // ========================================================
-
     /**
      * Valida los datos del administrador.
      *
@@ -142,7 +118,6 @@ object AuthValidation {
         state: AuthUiState
     ): Map<String, String> = buildMap {
 
-
         // ----------------------------------------------------
         // VALIDAR NOMBRE
         // ----------------------------------------------------
@@ -156,7 +131,6 @@ object AuthValidation {
             )
         }
 
-
         // ----------------------------------------------------
         // VALIDAR APELLIDOS
         // ----------------------------------------------------
@@ -169,7 +143,6 @@ object AuthValidation {
                 "Ingresa tus apellidos."
             )
         }
-
 
         // ----------------------------------------------------
         // VALIDAR TELÉFONO
@@ -186,7 +159,6 @@ object AuthValidation {
             )
         }
 
-
         // ----------------------------------------------------
         // VALIDAR CORREO ELECTRÓNICO
         // ----------------------------------------------------
@@ -199,7 +171,6 @@ object AuthValidation {
                 "Ingresa un correo válido."
             )
         }
-
 
         // ----------------------------------------------------
         // VALIDAR CONTRASEÑA
@@ -225,7 +196,6 @@ object AuthValidation {
                         "minúscula y número."
             )
         }
-
 
         // ----------------------------------------------------
         // VALIDAR CONFIRMACIÓN DE CONTRASEÑA

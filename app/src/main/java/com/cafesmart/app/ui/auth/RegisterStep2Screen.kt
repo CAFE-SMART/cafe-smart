@@ -5,58 +5,22 @@ import com.cafesmart.app.viewmodel.auth.AuthPage
 import com.cafesmart.app.viewmodel.auth.AuthUiState
 import com.cafesmart.app.viewmodel.purchase.NOMBRE_MAX
 import com.cafesmart.app.viewmodel.purchase.limpiarNombre
-
-// ============================================================
-// IMPORTACIONES NECESARIAS
-// ============================================================
-
-// Permite crear fondos para los elementos
 import androidx.compose.foundation.background
-
-// Componentes para organizar el contenido de la pantalla
 import androidx.compose.foundation.layout.*
-
-// LazyColumn permite mostrar contenido vertical desplazable
-// componiendo sus elementos según se necesitan
 import androidx.compose.foundation.lazy.LazyColumn
-
-// Permite crear esquinas redondeadas
 import androidx.compose.foundation.shape.RoundedCornerShape
-
-// Componentes visuales de Material Design 3
 import androidx.compose.material3.*
-
-// Herramientas para administrar los estados de Compose
 import androidx.compose.runtime.*
-
-// Permite alinear los componentes
 import androidx.compose.ui.Alignment
-
-// Permite modificar tamaño, posición y apariencia
 import androidx.compose.ui.Modifier
-
-// Tipos de teclado y visibilidad de contraseñas
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-
-// Permite visualizar la pantalla desde Android Studio
 import androidx.compose.ui.tooling.preview.Preview
-
-// Unidades de medida
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-// Botón reutilizable del proyecto Café Smart
 import com.cafesmart.app.ui.components.ContinueButton
-
-// Colores y tipografías de la aplicación
 import com.cafesmart.app.ui.theme.*
-
-
-// ============================================================
-// 1. PANTALLA DEL SEGUNDO PASO DEL REGISTRO
-// ============================================================
 
 /**
  * RegisterStep2Screen muestra el formulario
@@ -106,10 +70,6 @@ fun RegisterStep2Screen(
     isSubmitting: Boolean = false
 ) {
 
-    // ========================================================
-    // 2. ESTADOS DE VISIBILIDAD DE CONTRASEÑAS
-    // ========================================================
-
     /**
      * Controla si la contraseña principal
      * se muestra u oculta.
@@ -131,11 +91,6 @@ fun RegisterStep2Screen(
         mutableStateOf(false)
     }
 
-
-    // ========================================================
-    // 3. ESTRUCTURA PRINCIPAL DE LA PANTALLA
-    // ========================================================
-
     /**
      * Scaffold organiza la pantalla y permite
      * separar el encabezado del contenido.
@@ -144,7 +99,6 @@ fun RegisterStep2Screen(
      */
     Scaffold(
 
-        // Color de fondo de la pantalla
         containerColor = SurfaceCard,
 
         // Encabezado superior
@@ -156,11 +110,6 @@ fun RegisterStep2Screen(
         }
 
     ) { paddingValues ->
-
-
-        // ====================================================
-        // 4. CONTENIDO DESPLAZABLE CON LAZYCOLUMN
-        // ====================================================
 
         /**
          * LazyColumn organiza el formulario
@@ -180,7 +129,6 @@ fun RegisterStep2Screen(
 
             modifier = Modifier
 
-                // Ocupa el espacio disponible
                 .fillMaxSize()
 
                 // Respeta el espacio del Scaffold
@@ -192,11 +140,6 @@ fun RegisterStep2Screen(
                 vertical = 16.dp
             )
         ) {
-
-
-            // =================================================
-            // 5. INDICADOR DE PROGRESO Y AYUDA
-            // =================================================
 
             item {
 
@@ -210,11 +153,6 @@ fun RegisterStep2Screen(
                 // (la ayuda y el soporte van fijos en la barra inferior)
                 Spacer(Modifier.height(20.dp))
             }
-
-
-            // =================================================
-            // 7. MENSAJE INFORMATIVO DEL ADMINISTRADOR
-            // =================================================
 
             item {
 
@@ -230,13 +168,11 @@ fun RegisterStep2Screen(
                     modifier = Modifier
                         .fillMaxWidth()
 
-                        // Fondo y esquinas redondeadas
                         .background(
                             SurfaceSelected,
                             RoundedCornerShape(10.dp)
                         )
 
-                        // Espacio interno del mensaje
                         .padding(14.dp),
 
                     verticalAlignment = Alignment.Top
@@ -271,11 +207,6 @@ fun RegisterStep2Screen(
                 Spacer(Modifier.height(20.dp))
             }
 
-
-            // =================================================
-            // 8. CAMPOS DE NOMBRE Y APELLIDOS
-            // =================================================
-
             item {
 
                 /**
@@ -292,11 +223,6 @@ fun RegisterStep2Screen(
                     horizontalArrangement =
                         Arrangement.spacedBy(12.dp)
                 ) {
-
-
-                    // =========================================
-                    // CAMPO DE NOMBRE
-                    // =========================================
 
                     AuthField(
 
@@ -324,14 +250,8 @@ fun RegisterStep2Screen(
                         // Muestra el error si existe
                         error = state.errors["firstName"],
 
-                        // Ocupa la mitad del espacio disponible
                         modifier = Modifier.weight(1f)
                     )
-
-
-                    // =========================================
-                    // CAMPO DE APELLIDOS
-                    // =========================================
 
                     AuthField(
 
@@ -361,11 +281,6 @@ fun RegisterStep2Screen(
 
                 Spacer(Modifier.height(17.dp))
             }
-
-
-            // =================================================
-            // 9. CAMPO DE TELÉFONO
-            // =================================================
 
             item {
 
@@ -406,7 +321,6 @@ fun RegisterStep2Screen(
                     // Error de validación del teléfono
                     error = state.errors["phone"],
 
-                    // Muestra teclado telefónico
                     keyboardType = KeyboardType.Phone,
 
                     // Limita el campo a 10 caracteres
@@ -415,11 +329,6 @@ fun RegisterStep2Screen(
 
                 Spacer(Modifier.height(17.dp))
             }
-
-
-            // =================================================
-            // 10. CAMPO DE CORREO ELECTRÓNICO
-            // =================================================
 
             item {
 
@@ -460,11 +369,6 @@ fun RegisterStep2Screen(
 
                 Spacer(Modifier.height(17.dp))
             }
-
-
-            // =================================================
-            // 11. CAMPO DE CONTRASEÑA
-            // =================================================
 
             item {
 
@@ -512,11 +416,6 @@ fun RegisterStep2Screen(
 
                     maxChars = MAX_CONTRASENA,
 
-
-                    // =========================================
-                    // CONTROL DE VISIBILIDAD
-                    // =========================================
-
                     /**
                      * Si showPassword es true,
                      * muestra el texto normalmente.
@@ -532,11 +431,6 @@ fun RegisterStep2Screen(
 
                             PasswordVisualTransformation()
                         },
-
-
-                    // =========================================
-                    // BOTÓN PARA MOSTRAR U OCULTAR
-                    // =========================================
 
                     trailing = {
 
@@ -563,11 +457,6 @@ fun RegisterStep2Screen(
 
                 Spacer(Modifier.height(17.dp))
             }
-
-
-            // =================================================
-            // 12. CAMPO PARA CONFIRMAR CONTRASEÑA
-            // =================================================
 
             item {
 
@@ -607,11 +496,6 @@ fun RegisterStep2Screen(
 
                     maxChars = MAX_CONTRASENA,
 
-
-                    // =========================================
-                    // VISIBILIDAD DE LA CONFIRMACIÓN
-                    // =========================================
-
                     visualTransformation =
                         if (showConfirmation) {
 
@@ -621,11 +505,6 @@ fun RegisterStep2Screen(
 
                             PasswordVisualTransformation()
                         },
-
-
-                    // =========================================
-                    // BOTÓN PARA MOSTRAR U OCULTAR
-                    // =========================================
 
                     trailing = {
 
@@ -648,11 +527,6 @@ fun RegisterStep2Screen(
 
                 Spacer(Modifier.height(22.dp))
             }
-
-
-            // =================================================
-            // 13. MENSAJE DE ERROR GENERAL
-            // =================================================
 
             /**
              * Solamente se agrega este contenido
@@ -680,11 +554,6 @@ fun RegisterStep2Screen(
                 }
             }
 
-
-            // =================================================
-            // 14. BOTÓN PARA CREAR CUENTA
-            // =================================================
-
             item {
 
                 /**
@@ -711,16 +580,10 @@ fun RegisterStep2Screen(
                     // Evita nuevos envíos durante el proceso
                     enabled = !isSubmitting,
 
-                    // Ejecuta la acción de registro
                     cargando = isSubmitting,
 
                     onClick = onCreateAccount
                 )
-
-
-                // =============================================
-                // 15. INDICADOR DE CARGA
-                // =============================================
 
                 /**
                  * Muestra un indicador circular
@@ -745,11 +608,6 @@ fun RegisterStep2Screen(
                 Spacer(Modifier.height(20.dp))
             }
 
-
-            // =================================================
-            // 16. SEPARADOR DE AUTENTICACIÓN
-            // =================================================
-
             item {
 
                 /**
@@ -761,11 +619,6 @@ fun RegisterStep2Screen(
 
                 Spacer(Modifier.height(16.dp))
             }
-
-
-            // =================================================
-            // 17. BOTÓN DE GOOGLE
-            // =================================================
 
             item {
 
@@ -780,7 +633,6 @@ fun RegisterStep2Screen(
                     onClick = onGoogle
                 )
 
-                // Espacio inferior del formulario
                 Spacer(Modifier.height(24.dp))
             }
 
@@ -798,11 +650,6 @@ fun RegisterStep2Screen(
         }
     }
 }
-
-
-// ============================================================
-// 18. VISTA PREVIA PARA ANDROID STUDIO
-// ============================================================
 
 /**
  * Permite visualizar el segundo paso del registro
@@ -830,7 +677,6 @@ private fun RegisterStep2HelpPreview() {
     // Aplica el tema visual de Café Smart
     CafesmartTheme {
 
-        // Muestra la pantalla de registro
         RegisterStep2Screen(
 
             // Estado inicial del segundo paso

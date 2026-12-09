@@ -1,82 +1,32 @@
 
 package com.cafesmart.app.ui.auth
 
-// ============================================================
-// IMPORTACIONES NECESARIAS
-// ============================================================
-
-// Permite mostrar imágenes y aplicar fondos
 import com.cafesmart.app.viewmodel.auth.AuthUiState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-
-// Componentes para organizar la interfaz
 import androidx.compose.foundation.layout.*
-
-// Permite crear listas verticales desplazables
 import androidx.compose.foundation.lazy.LazyColumn
-
-// Permite hacer clic en toda una fila seleccionable
 import androidx.compose.foundation.selection.toggleable
-
-// Permite crear esquinas redondeadas
 import androidx.compose.foundation.shape.RoundedCornerShape
-
-// Componentes de Material Design 3
 import androidx.compose.material3.*
-
-// Componentes y estados de Jetpack Compose
 import androidx.compose.runtime.*
-
-// Conserva valores durante recreaciones compatibles
 import androidx.compose.runtime.saveable.rememberSaveable
-
-// Permite alinear elementos
 import androidx.compose.ui.Alignment
-
-// Permite modificar tamaño y apariencia
 import androidx.compose.ui.Modifier
-
-// Permite aplicar sombras
 import androidx.compose.ui.draw.shadow
-
-// Permite cargar imágenes de los recursos
 import androidx.compose.ui.res.painterResource
-
-// Define roles de accesibilidad
 import androidx.compose.ui.semantics.Role
-
-// Permite configurar el grosor de la fuente
 import androidx.compose.ui.text.font.FontWeight
-
-// Tipos de teclado y visibilidad de contraseñas
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-
-// Permite centrar el texto
 import androidx.compose.ui.text.style.TextAlign
-
-// Permite visualizar la pantalla en Android Studio
 import androidx.compose.ui.tooling.preview.Preview
-
-// Unidades utilizadas en Compose
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-// Recursos gráficos de Café Smart
 import com.cafesmart.app.R
-
-// Botón reutilizable de la aplicación
 import com.cafesmart.app.ui.components.ContinueButton
-
-// Colores y tipografías del proyecto
 import com.cafesmart.app.ui.theme.*
-
-
-// ============================================================
-// 1. PANTALLA DE INICIO DE SESIÓN
-// ============================================================
 
 /**
  * LoginScreen representa la pantalla
@@ -135,11 +85,6 @@ fun LoginScreen(
     isSubmitting: Boolean = false
 ) {
 
-
-    // ========================================================
-    // 2. ESTADO DE VISIBILIDAD DE LA CONTRASEÑA
-    // ========================================================
-
     /**
      * Controla si la contraseña se muestra
      * como texto normal o como caracteres ocultos.
@@ -152,11 +97,6 @@ fun LoginScreen(
     var showPassword by rememberSaveable {
         mutableStateOf(false)
     }
-
-
-    // ========================================================
-    // 3. CONTENEDOR PRINCIPAL CON LAZYCOLUMN
-    // ========================================================
 
     /**
      * LazyColumn organiza el contenido
@@ -176,7 +116,6 @@ fun LoginScreen(
 
         modifier = Modifier
 
-            // Ocupa toda la pantalla
             .fillMaxSize()
 
             // Aplica el fondo de la aplicación
@@ -191,16 +130,10 @@ fun LoginScreen(
         // Márgenes del contenido
         contentPadding = PaddingValues(20.dp),
 
-        // Separación entre encabezado y formulario
         verticalArrangement =
             Arrangement.spacedBy(26.dp)
 
     ) {
-
-
-        // ====================================================
-        // 4. ENCABEZADO DE CAFÉ SMART
-        // ====================================================
 
         item(key = "login_header") {
 
@@ -215,7 +148,6 @@ fun LoginScreen(
 
                 modifier = Modifier
 
-                    // Ocupa todo el ancho
                     .fillMaxWidth()
 
                     // Aplica una sombra suave
@@ -224,23 +156,16 @@ fun LoginScreen(
                         shape = RoundedCornerShape(16.dp)
                     )
 
-                    // Fondo blanco o definido por el tema
                     .background(
                         SurfaceCard,
                         RoundedCornerShape(16.dp)
                     )
 
-                    // Espacio interno
                     .padding(12.dp),
 
                 verticalAlignment =
                     Alignment.CenterVertically
             ) {
-
-
-                // ============================================
-                // 5. LOGO DEL ENCABEZADO
-                // ============================================
 
                 Image(
 
@@ -251,18 +176,12 @@ fun LoginScreen(
 
                     contentDescription = "Logo Café Smart",
 
-                    // Tamaño del logo
                     modifier = Modifier.size(32.dp)
                 )
 
                 Spacer(
                     modifier = Modifier.width(10.dp)
                 )
-
-
-                // ============================================
-                // 6. NOMBRE DE LA APLICACIÓN
-                // ============================================
 
                 Text(
 
@@ -275,11 +194,6 @@ fun LoginScreen(
                     // Utiliza el espacio restante
                     modifier = Modifier.weight(1f)
                 )
-
-
-                // ============================================
-                // 7. BOTÓN SALIR
-                // ============================================
 
                 /**
                  * Ejecuta la función onExit.
@@ -309,11 +223,6 @@ fun LoginScreen(
             }
         }
 
-
-        // ====================================================
-        // 8. TARJETA PRINCIPAL DE INICIO DE SESIÓN
-        // ====================================================
-
         item(key = "login_form") {
 
             /**
@@ -328,7 +237,6 @@ fun LoginScreen(
 
                 modifier = Modifier
 
-                    // Ocupa el ancho disponible
                     .fillMaxWidth()
 
                     // Sombra de la tarjeta
@@ -337,7 +245,6 @@ fun LoginScreen(
                         shape = RoundedCornerShape(14.dp)
                     )
 
-                    // Fondo de la tarjeta
                     .background(
                         SurfaceCard,
                         RoundedCornerShape(14.dp)
@@ -352,11 +259,6 @@ fun LoginScreen(
                 horizontalAlignment =
                     Alignment.CenterHorizontally
             ) {
-
-
-                // ============================================
-                // 9. LOGO PRINCIPAL
-                // ============================================
 
                 /**
                  * Muestra el logo principal
@@ -373,11 +275,6 @@ fun LoginScreen(
                     modifier = Modifier.size(138.dp)
                 )
 
-
-                // ============================================
-                // 10. TÍTULO DEL FORMULARIO
-                // ============================================
-
                 Text(
 
                     text = "Iniciar Sesión",
@@ -391,11 +288,6 @@ fun LoginScreen(
                     modifier = Modifier.height(8.dp)
                 )
 
-
-                // ============================================
-                // 11. MENSAJE DE BIENVENIDA
-                // ============================================
-
                 Text(
 
                     text = "Bienvenido a Café Smart",
@@ -408,11 +300,6 @@ fun LoginScreen(
                 Spacer(
                     modifier = Modifier.height(30.dp)
                 )
-
-
-                // ============================================
-                // 12. CAMPO DE CORREO ELECTRÓNICO
-                // ============================================
 
                 /**
                  * Permite ingresar el correo
@@ -439,7 +326,6 @@ fun LoginScreen(
                         }
                     },
 
-                    // Texto de ejemplo
                     hint = "ejemplo@correo.com",
 
                     // Ayuda del campo
@@ -457,11 +343,6 @@ fun LoginScreen(
                 Spacer(
                     modifier = Modifier.height(22.dp)
                 )
-
-
-                // ============================================
-                // 13. CAMPO DE CONTRASEÑA
-                // ============================================
 
                 /**
                  * Permite ingresar la contraseña.
@@ -496,21 +377,14 @@ fun LoginScreen(
 
                     maxChars = MAX_CONTRASENA,
 
-                    // Muestra los errores del formulario
                     error = state.errors["loginPassword"],
 
                     keyboardType = KeyboardType.Password,
-
-
-                    // ========================================
-                    // 14. VISIBILIDAD DE CONTRASEÑA
-                    // ========================================
 
                     visualTransformation =
 
                         if (showPassword) {
 
-                            // Muestra los caracteres
                             VisualTransformation.None
 
                         } else {
@@ -518,11 +392,6 @@ fun LoginScreen(
                             // Oculta los caracteres
                             PasswordVisualTransformation()
                         },
-
-
-                    // ========================================
-                    // 15. BOTÓN MOSTRAR / OCULTAR
-                    // ========================================
 
                     trailing = {
 
@@ -537,10 +406,6 @@ fun LoginScreen(
                             }
                         )
                     },
-
-                    // ========================================
-                    // 16. ENLACE RECUPERAR CONTRASEÑA
-                    // ========================================
 
                     // En la fila de la etiqueta «Contraseña», a la derecha; si no cabe, baja a su propia línea.
                     // Área táctil de 48 dp.
@@ -561,11 +426,6 @@ fun LoginScreen(
                     modifier = Modifier.height(14.dp)
                 )
 
-
-                // ============================================
-                // 17. RECORDAR MI CUENTA
-                // ============================================
-
                 /**
                  * Permite activar o desactivar
                  * la preferencia de recordar la cuenta.
@@ -581,7 +441,6 @@ fun LoginScreen(
 
                         .fillMaxWidth()
 
-                        // Permite pulsar el texto o la casilla
                         .toggleable(
 
                             value = state.rememberMe,
@@ -628,11 +487,6 @@ fun LoginScreen(
                     modifier = Modifier.height(18.dp)
                 )
 
-
-                // ============================================
-                // 18. BOTÓN INICIAR SESIÓN
-                // ============================================
-
                 /**
                  * Ejecuta onSubmit cuando
                  * el usuario intenta iniciar sesión.
@@ -663,11 +517,6 @@ fun LoginScreen(
                     onClick = onSubmit
                 )
 
-
-                // ============================================
-                // 19. INDICADOR DE CARGA
-                // ============================================
-
                 /**
                  * Muestra un indicador mientras
                  * se procesa el inicio de sesión.
@@ -687,11 +536,6 @@ fun LoginScreen(
                     modifier = Modifier.height(38.dp)
                 )
 
-
-                // ============================================
-                // 20. SEPARADOR PARA GOOGLE
-                // ============================================
-
                 /**
                  * Divide visualmente el formulario
                  * tradicional de la opción Google.
@@ -701,11 +545,6 @@ fun LoginScreen(
                 Spacer(
                     modifier = Modifier.height(22.dp)
                 )
-
-
-                // ============================================
-                // 21. BOTÓN CONTINUAR CON GOOGLE
-                // ============================================
 
                 /**
                  * Ejecuta la acción de Google
@@ -722,11 +561,6 @@ fun LoginScreen(
                 Spacer(
                     modifier = Modifier.height(28.dp)
                 )
-
-
-                // ============================================
-                // 22. ENLACE PARA CREAR UNA CUENTA
-                // ============================================
 
                 /**
                  * Permite navegar desde el inicio
@@ -769,11 +603,6 @@ fun LoginScreen(
                     modifier = Modifier.height(25.dp)
                 )
 
-
-                // ============================================
-                // 23. SECCIÓN DE AYUDA
-                // ============================================
-
                 Text(
 
                     text = "¿Problemas para entrar?",
@@ -786,11 +615,6 @@ fun LoginScreen(
                 Spacer(
                     modifier = Modifier.height(14.dp)
                 )
-
-
-                // ============================================
-                // 24. ENLACES DE AYUDA Y SOPORTE
-                // ============================================
 
                 /**
                  * Presenta las opciones para:
@@ -830,11 +654,6 @@ fun LoginScreen(
         }
     }
 }
-
-
-// ============================================================
-// 25. VISTA PREVIA PARA ANDROID STUDIO
-// ============================================================
 
 /**
  * Permite visualizar la pantalla

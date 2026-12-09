@@ -2,10 +2,6 @@ package com.cafesmart.app.viewmodel.auth
 
 import com.cafesmart.app.data.auth.AuthError
 
-// ============================================================
-// 1. PANTALLAS DISPONIBLES EN LA AUTENTICACIÓN
-// ============================================================
-
 /**
  * Define las tres pantallas del flujo de autenticación.
  *
@@ -21,11 +17,6 @@ enum class AuthPage {
 
     REGISTER_STEP_2
 }
-
-
-// ============================================================
-// 2. TIPOS DE NEGOCIO
-// ============================================================
 
 /**
  * Define los modelos de negocio disponibles
@@ -61,11 +52,6 @@ enum class BusinessType(
     )
 }
 
-
-// ============================================================
-// 3. DATOS PARA INICIAR SESIÓN
-// ============================================================
-
 /**
  * Almacena las credenciales que se entregan
  * al procesar el inicio de sesión.
@@ -82,11 +68,6 @@ data class LoginCredentials(
 
     val rememberMe: Boolean
 )
-
-
-// ============================================================
-// 4. DATOS PARA CREAR UNA CUENTA
-// ============================================================
 
 /**
  * Agrupa la información del negocio
@@ -117,11 +98,6 @@ data class RegistrationData(
     val password: String
 )
 
-
-// ============================================================
-// 5. ESTADO DE LA INTERFAZ DE AUTENTICACIÓN
-// ============================================================
-
 /**
  * AuthUiState contiene toda la información
  * que necesita el flujo de autenticación.
@@ -139,7 +115,6 @@ data class AuthUiState(
 
     val page: AuthPage = AuthPage.LOGIN,
 
-
     // --------------------------------------------------------
     // DATOS DEL INICIO DE SESIÓN
     // --------------------------------------------------------
@@ -153,7 +128,6 @@ data class AuthUiState(
     // Preferencia inicial de recordar la sesión
     val rememberMe: Boolean = true,
 
-
     // --------------------------------------------------------
     // PASO 1: INFORMACIÓN DEL NEGOCIO
     // --------------------------------------------------------
@@ -163,7 +137,6 @@ data class AuthUiState(
 
     // Tipo de negocio; inicialmente no seleccionado
     val businessType: BusinessType? = null,
-
 
     // --------------------------------------------------------
     // PASO 2: DATOS DEL ADMINISTRADOR
@@ -186,7 +159,6 @@ data class AuthUiState(
 
     // Confirmación de la contraseña
     val passwordConfirmation: String = "",
-
 
     // --------------------------------------------------------
     // MENSAJES DE ERROR

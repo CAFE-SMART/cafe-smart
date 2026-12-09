@@ -1,44 +1,28 @@
 package com.cafesmart.app.ui.gastos
 
-// ============================================================
-// 1. IMPORTACIONES POR RESPONSABILIDAD
-// ============================================================
 // Interacción con el botón Atrás del sistema.
 import androidx.activity.compose.BackHandler
-// Layouts, distribución del espacio y listas desplazables.
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.systemBars
-// Controles de Material 3: tarjetas, textos, botones o superficies.
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
-// Composable, estados observables y efectos del ciclo de composición.
 import androidx.compose.runtime.*
-// Modificadores, alineación, dibujo, tipografía, unidades y accesibilidad.
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-// ViewModel y corrutinas ligadas a su ciclo de vida.
 import androidx.lifecycle.viewmodel.compose.viewModel
-// Rutas y navegación de la aplicación.
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import com.cafesmart.app.navigation.Routes
-// Modelos oficiales que transportan los datos del módulo.
 import com.cafesmart.app.data.model.AplicaGasto
-// Componentes reutilizables del proyecto.
 import com.cafesmart.app.ui.components.*
-// Colores, formas, tipografía y espaciados del tema compartido.
 import com.cafesmart.app.ui.theme.*
-// Estado, eventos y lógica de presentación del ViewModel.
 import com.cafesmart.app.viewmodel.gastos.*
 
-// ============================================================
-// 2. CONEXIÓN ENTRE NAVEGACIÓN Y VIEWMODEL
-// ============================================================
 /**
  * Adaptador MVVM y de navegación de Gastos; sustituye al archivo monolítico original.
  * El ViewModel pertenece a HOME: las tres rutas comparten sesión y se elimina al cerrar
@@ -160,9 +144,6 @@ fun GastosRoute(navController: NavHostController, backStackEntry: NavBackStackEn
     }, demostracion = modelo.permiteEjemplos)
 }
 
-// ============================================================
-// 3. CONFIRMACIÓN, GUARDADO Y RESULTADO
-// ============================================================
 /**
  * Hojas de confirmación/resultado del equipo. Durante el guardado no se permite cerrar ni reenviar.
  *

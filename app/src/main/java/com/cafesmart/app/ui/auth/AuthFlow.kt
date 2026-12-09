@@ -1,10 +1,6 @@
 
 package com.cafesmart.app.ui.auth
 
-// ============================================================
-// IMPORTACIONES NECESARIAS
-// ============================================================
-
 // Permite crear funciones que muestran interfaces
 // gráficas utilizando Jetpack Compose
 import com.cafesmart.app.viewmodel.auth.AuthPage
@@ -14,15 +10,7 @@ import com.cafesmart.app.viewmodel.auth.RegistrationData
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-
-// Permite obtener y conservar una instancia del ViewModel
-// asociada al ciclo de vida de la pantalla
 import androidx.lifecycle.viewmodel.compose.viewModel
-
-
-// ============================================================
-// 1. FLUJO PRINCIPAL DE AUTENTICACIÓN
-// ============================================================
 
 /**
  * AuthFlow controla la navegación entre las pantallas
@@ -82,10 +70,6 @@ fun AuthFlow(
     viewModel: AuthViewModel = viewModel()
 ) {
 
-    // ========================================================
-    // 2. OBTENER EL ESTADO ACTUAL
-    // ========================================================
-
     /**
      * Obtiene el estado de la interfaz desde AuthViewModel.
      *
@@ -99,11 +83,6 @@ fun AuthFlow(
      */
     val state by viewModel.state.collectAsState()
 
-
-    // ========================================================
-    // 3. CONTROL DE NAVEGACIÓN ENTRE PANTALLAS
-    // ========================================================
-
     /**
      * La expresión when revisa qué pantalla
      * debe mostrarse según state.page.
@@ -114,18 +93,12 @@ fun AuthFlow(
      */
     when (state.page) {
 
-
-        // ====================================================
-        // 4. PANTALLA DE INICIO DE SESIÓN
-        // ====================================================
-
         /**
          * Se muestra cuando el estado de navegación
          * corresponde a LOGIN.
          */
         AuthPage.LOGIN -> {
 
-            // Muestra el formulario de inicio de sesión
             LoginScreen(
 
                 // Envía el estado actual al formulario
@@ -164,14 +137,12 @@ fun AuthFlow(
                 // CONTINUAR CON GOOGLE
                 // --------------------------------------------
 
-                // Ejecuta la acción recibida para Google
                 onGoogle = onGoogle,
 
                 // --------------------------------------------
                 // RECUPERAR CONTRASEÑA
                 // --------------------------------------------
 
-                // Ejecuta la acción de recuperación
                 onForgotPassword = onForgotPassword,
 
                 // --------------------------------------------
@@ -194,21 +165,14 @@ fun AuthFlow(
                 // SOPORTE Y SALIDA
                 // --------------------------------------------
 
-                // Permite contactar soporte
                 onSupport = onSupport,
 
-                // Permite salir de la autenticación
                 onExit = onExit,
 
                 // Informa si hay una solicitud en proceso
                 isSubmitting = isSubmitting
             )
         }
-
-
-        // ====================================================
-        // 5. REGISTRO - PASO 1
-        // ====================================================
 
         /**
          * Muestra la pantalla donde el usuario
@@ -219,7 +183,6 @@ fun AuthFlow(
          */
         AuthPage.REGISTER_STEP_1 -> {
 
-            // Muestra el primer formulario de registro
             RegisterStep1Screen(
 
                 // Estado actual de los campos
@@ -276,11 +239,6 @@ fun AuthFlow(
             )
         }
 
-
-        // ====================================================
-        // 6. REGISTRO - PASO 2
-        // ====================================================
-
         /**
          * Muestra el formulario donde se registran
          * los datos del administrador.
@@ -290,7 +248,6 @@ fun AuthFlow(
          */
         AuthPage.REGISTER_STEP_2 -> {
 
-            // Muestra el segundo formulario de registro
             RegisterStep2Screen(
 
                 // Envía los datos actuales del formulario

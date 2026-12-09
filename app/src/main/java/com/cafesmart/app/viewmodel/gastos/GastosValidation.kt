@@ -1,22 +1,14 @@
 package com.cafesmart.app.viewmodel.gastos
 
-// ============================================================
-// 1. IMPORTACIONES POR RESPONSABILIDAD
-// ============================================================
 // Modelos oficiales que transportan los datos del módulo.
 import com.cafesmart.app.data.model.*
-// Reglas oficiales de un gasto (concepto, valor, fecha, descripción): no se repiten aquí.
 import com.cafesmart.app.viewmodel.finance.LARGO_CONCEPTO_GASTO_MAXIMO
 import com.cafesmart.app.viewmodel.finance.LARGO_DESCRIPCION_GASTO_MAXIMO
 import com.cafesmart.app.viewmodel.finance.LimitesGasto
 import com.cafesmart.app.viewmodel.limites.LimitesVigentes
 import com.cafesmart.app.viewmodel.finance.validarGasto
-// Aritmética entera de gran tamaño para sumas sin desbordamiento de Long.
 import java.math.BigInteger
 
-// ============================================================
-// 2. REGLAS DE VALIDACIÓN Y CONVERSIÓN
-// ============================================================
 /**
  * Reglas puras del registro, comprobables sin Android ni Compose.
  *
@@ -62,9 +54,6 @@ object GastosValidation {
         if (form.secadoId == null) form
         else form.copy(aplicaA = if (form.tipo == TipoGasto.SECADO) AplicaGasto.SECADO else AplicaGasto.GENERAL)
 
-    // ============================================================
-    // 3. MONTO EN PESOS ENTEROS
-    // ============================================================
     /**
      * Acepta dígitos en pesos enteros. Rechaza decimales, agrupadores y exponentes sin
      * redondear ni truncar. Solo interpreta el texto: el mínimo y el máximo del gasto los
@@ -83,9 +72,6 @@ object GastosValidation {
     private fun valorEscrito(texto: String): Long? =
         texto.trim().takeIf { t -> t.isNotEmpty() && t.all { it in '0'..'9' } }?.toLongOrNull()
 
-    // ============================================================
-    // 4. VALIDACIÓN COMPLETA DEL BORRADOR
-    // ============================================================
     /**
      * Valida los campos con ExpenseRules y comprueba disponibilidad y suma exacta del reparto.
      *
@@ -133,9 +119,6 @@ object GastosValidation {
         )
     }
 
-    // ============================================================
-    // 5. TRANSFORMACIÓN A LOS MODELOS OFICIALES
-    // ============================================================
     /**
      * Conversión explícita al dominio; solo se llama después de validar todo el borrador.
      *

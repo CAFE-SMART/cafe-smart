@@ -1,33 +1,13 @@
 
 package com.cafesmart.app.ui.auth
 
-// ============================================================
-// IMPORTACIONES NECESARIAS
-// ============================================================
-
-// Permite crear componentes de interfaz con Jetpack Compose
 import com.cafesmart.app.viewmodel.auth.BusinessType
 import com.cafesmart.app.viewmodel.auth.RegistrationData
 import androidx.compose.runtime.Composable
-
-// Permite visualizar la pantalla en Android Studio
-// sin ejecutar la aplicación en un emulador
 import androidx.compose.ui.tooling.preview.Preview
-
-// Componente reutilizable que muestra una pantalla de éxito
 import com.cafesmart.app.ui.components.AppSuccessScreen
-
-// Modelo que permite mostrar información
-// dentro del resumen del registro
 import com.cafesmart.app.ui.components.FeedbackDetail
-
-// Importa el tema visual de Café Smart
 import com.cafesmart.app.ui.theme.CafesmartTheme
-
-
-// ============================================================
-// 1. PANTALLA DE REGISTRO EXITOSO
-// ============================================================
 
 /**
  * RegistrationSuccessScreen muestra el resultado
@@ -75,11 +55,6 @@ fun RegistrationSuccessScreen(
     onBackToRegister: () -> Unit
 ) {
 
-
-    // ========================================================
-    // 2. COMPONENTE PRINCIPAL DE CONFIRMACIÓN
-    // ========================================================
-
     /**
      * AppSuccessScreen es un componente reutilizable
      * que se encarga de presentar:
@@ -94,11 +69,6 @@ fun RegistrationSuccessScreen(
      * del contenido dependen de AppSuccessScreen.
      */
     AppSuccessScreen(
-
-
-        // ====================================================
-        // 3. TÍTULO DE LA PANTALLA
-        // ====================================================
 
         /**
          * El título depende del tipo de registro.
@@ -123,11 +93,6 @@ fun RegistrationSuccessScreen(
                 "¡Cuenta creada con éxito!"
             },
 
-
-        // ====================================================
-        // 4. MENSAJE DE CONFIRMACIÓN
-        // ====================================================
-
         /**
          * Muestra un mensaje explicativo.
          *
@@ -151,21 +116,11 @@ fun RegistrationSuccessScreen(
                         "Ya puedes continuar a Inicio."
             },
 
-
-        // ====================================================
-        // 5. TÍTULO DEL RESUMEN
-        // ====================================================
-
         /**
          * Identifica la sección donde se muestran
          * los principales datos del registro.
          */
         summaryTitle = "Resumen del registro",
-
-
-        // ====================================================
-        // 6. LISTA DE DATOS DEL REGISTRO
-        // ====================================================
 
         /**
          * Crea una lista con los datos que
@@ -184,7 +139,6 @@ fun RegistrationSuccessScreen(
          */
         details = listOf(
 
-
             // ------------------------------------------------
             // 7. NOMBRE DEL NEGOCIO
             // ------------------------------------------------
@@ -197,7 +151,6 @@ fun RegistrationSuccessScreen(
                 // Nombre ingresado en el paso 1
                 value = registration.businessName
             ),
-
 
             // ------------------------------------------------
             // 8. TIPO DE NEGOCIO
@@ -218,7 +171,6 @@ fun RegistrationSuccessScreen(
                  */
                 value = registration.businessType.label
             ),
-
 
             // ------------------------------------------------
             // 9. NOMBRE DEL ADMINISTRADOR
@@ -241,7 +193,6 @@ fun RegistrationSuccessScreen(
                         ).trim()
             ),
 
-
             // ------------------------------------------------
             // 10. CORREO ELECTRÓNICO
             // ------------------------------------------------
@@ -258,11 +209,6 @@ fun RegistrationSuccessScreen(
             )
         ),
 
-
-        // ====================================================
-        // 11. TEXTOS DE LOS BOTONES
-        // ====================================================
-
         /**
          * Texto del botón principal.
          *
@@ -277,11 +223,6 @@ fun RegistrationSuccessScreen(
          */
         secondaryButtonText = "Volver al registro",
 
-
-        // ====================================================
-        // 12. ACCIONES DE LOS BOTONES
-        // ====================================================
-
         /**
          * Ejecuta la acción correspondiente
          * cuando se pulsa el botón "Ir a Inicio".
@@ -295,11 +236,6 @@ fun RegistrationSuccessScreen(
         onSecondaryClick = onBackToRegister
     )
 }
-
-
-// ============================================================
-// 13. VISTA PREVIA PARA ANDROID STUDIO
-// ============================================================
 
 /**
  * Permite visualizar RegistrationSuccessScreen
@@ -326,28 +262,13 @@ fun RegistrationSuccessScreen(
 @Composable
 private fun CafeSmartRegistrationSuccessPreview() {
 
-
-    // ========================================================
-    // 14. APLICACIÓN DEL TEMA
-    // ========================================================
-
     /**
      * Aplica los estilos, colores y tipografías
      * definidos en el proyecto Café Smart.
      */
     CafesmartTheme {
 
-
-        // ====================================================
-        // 15. VISUALIZACIÓN DEL REGISTRO DE PRUEBA
-        // ====================================================
-
         RegistrationSuccessScreen(
-
-
-            // ================================================
-            // 16. DATOS FICTICIOS DEL REGISTRO
-            // ================================================
 
             /**
              * RegistrationData almacena
@@ -382,11 +303,6 @@ private fun CafeSmartRegistrationSuccessPreview() {
                 password = "Ejemplo123"
             ),
 
-
-            // ================================================
-            // 17. MODO DEMOSTRACIÓN
-            // ================================================
-
             /**
              * true indica que el registro
              * es solamente una demostración.
@@ -395,11 +311,6 @@ private fun CafeSmartRegistrationSuccessPreview() {
              * "Registro de prueba completado".
              */
             isDemo = true,
-
-
-            // ================================================
-            // 18. ACCIONES DE LA VISTA PREVIA
-            // ================================================
 
             /**
              * Se utilizan funciones vacías porque

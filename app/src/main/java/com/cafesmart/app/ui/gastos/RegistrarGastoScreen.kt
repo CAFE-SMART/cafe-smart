@@ -1,22 +1,14 @@
 package com.cafesmart.app.ui.gastos
 
-// ============================================================
-// 1. IMPORTACIONES POR RESPONSABILIDAD
-// ============================================================
 // Fondos, formas, selección y acciones visuales de Compose.
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-// Layouts, distribución del espacio y listas desplazables.
 import androidx.compose.foundation.layout.*
-// Fondos, formas, selección y acciones visuales de Compose.
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-// Controles de Material 3: tarjetas, textos, botones o superficies.
 import androidx.compose.material3.*
-// Composable, estados observables y efectos del ciclo de composición.
 import androidx.compose.runtime.*
-// Modificadores, alineación, dibujo, tipografía, unidades y accesibilidad.
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -27,24 +19,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-// Identificadores de los recursos locales de la aplicación.
 import com.cafesmart.app.R
-// Modelos oficiales que transportan los datos del módulo.
 import com.cafesmart.app.data.model.*
-// Componentes reutilizables del proyecto.
 import com.cafesmart.app.ui.components.*
-// Componentes visuales específicos de Gastos.
 import com.cafesmart.app.ui.gastos.components.*
-// Colores, formas, tipografía y espaciados del tema compartido.
 import com.cafesmart.app.ui.theme.*
-// Estado, eventos y lógica de presentación del ViewModel.
 import com.cafesmart.app.viewmodel.gastos.*
-// Misma forma de mostrar un valor que Compras: "1500" se ve "1.500".
 import com.cafesmart.app.viewmodel.purchase.precioEnPantalla
 
-// ============================================================
-// 2. FORMULARIO CONTROLADO POR EL VIEWMODEL
-// ============================================================
 /**
  * Registro a pantalla completa según Figma 4020:6 y 4020:113. No conoce el listado.
  * [onEditar] envía cambios del borrador al ViewModel; [onGuardar] solicita validación.
@@ -204,9 +186,6 @@ private fun GastoDescripcion(valor: String, error: String?, habilitado: Boolean,
     }
 }
 
-// ============================================================
-// 3. APLICACIÓN GENERAL O ASOCIACIÓN A SUBLOTES
-// ============================================================
 /**
  * Selector y reparto manual: solo ofrece sublotes proporcionados por el inventario.
  *
@@ -257,9 +236,6 @@ private fun GastoAsociacionSelector(estado: GastosUiState, onEditar: ((GastoForm
     }
 }
 
-// ============================================================
-// 4. VISTA PREVIA DEL REGISTRO
-// ============================================================
 /**
  * La muestra utiliza el estado inicial y el tema. Permite inspeccionar campos y estilos
  * en Android Studio, pero sus callbacks vacíos no ejecutan un registro real ni una prueba funcional.
