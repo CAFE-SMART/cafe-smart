@@ -2,6 +2,7 @@ package com.cafesmart.app.viewmodel.gastos
 
 // Modelos oficiales que transportan los datos del módulo.
 import com.cafesmart.app.data.model.*
+// Reglas oficiales de un gasto (concepto, valor, fecha, descripción): viven en viewmodel/finance y no se repiten aquí.
 import com.cafesmart.app.viewmodel.finance.LARGO_CONCEPTO_GASTO_MAXIMO
 import com.cafesmart.app.viewmodel.finance.LARGO_DESCRIPCION_GASTO_MAXIMO
 import com.cafesmart.app.viewmodel.finance.LimitesGasto
