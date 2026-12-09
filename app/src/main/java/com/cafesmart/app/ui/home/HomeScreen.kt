@@ -447,9 +447,9 @@ private fun EncabezadoInicio(
 
                 end = 16.dp,
 
-                top = 30.dp,
+                top = 12.dp,
 
-                bottom = 22.dp
+                bottom = 16.dp
             )
 
     ) {
@@ -592,7 +592,7 @@ private fun EncabezadoInicio(
 
                 colors = ButtonDefaults.buttonColors(
 
-                    containerColor = Color(0xFFFFE5E8)
+                    containerColor = Color.White.copy(alpha = 0.17f)
                 ),
 
                 contentPadding = PaddingValues(
@@ -607,7 +607,7 @@ private fun EncabezadoInicio(
 
                     name = "salir",
 
-                    color = Color(0xFFDC2626),
+                    color = Color.White,
 
                     modifier = Modifier.size(20.dp)
                 )
@@ -620,95 +620,11 @@ private fun EncabezadoInicio(
 
                     text = "Salir",
 
-                    color = Color(0xFFDC2626),
+                    color = Color.White,
 
                     fontWeight = FontWeight.Bold
                 )
             }
-        }
-
-
-        Spacer(
-            modifier = Modifier.height(14.dp)
-        )
-
-
-        // ====================================================
-        // 18. INDICADOR VISUAL DE CONEXIÓN
-        // ====================================================
-
-        /**
-         * Muestra una etiqueta con el estado
-         * de conexión a internet.
-         *
-         * IMPORTANTE:
-         *
-         * Actualmente es información de ejemplo.
-         * No comprueba la conexión real del dispositivo.
-         */
-        Row(
-
-            modifier = Modifier
-
-                // Forma redondeada
-                .clip(
-                    RoundedCornerShape(30.dp)
-                )
-
-                // Fondo transparente
-                .background(
-
-                    Color.White.copy(
-                        alpha = 0.15f
-                    )
-                )
-
-                // Espacio interno
-                .padding(
-
-                    horizontal = 12.dp,
-
-                    vertical = 7.dp
-                ),
-
-            verticalAlignment = Alignment.CenterVertically,
-
-            horizontalArrangement =
-                Arrangement.spacedBy(8.dp)
-        ) {
-
-
-            // ================================================
-            // PUNTO VERDE
-            // ================================================
-
-            Box(
-
-                modifier = Modifier
-
-                    .size(8.dp)
-
-                    .background(
-
-                        Color(0xFF4ADE80),
-
-                        CircleShape
-                    )
-            )
-
-
-            // ================================================
-            // TEXTO DE CONEXIÓN
-            // ================================================
-
-            Text(
-
-                text = "Conectado a internet",
-
-                color = Color.White,
-
-                fontSize = 12.sp
-            )
         }
     }
 }
@@ -795,40 +711,21 @@ private fun TituloSeccion(
          */
         Box(
 
-            modifier = Modifier
-
-                .clip(
-                    RoundedCornerShape(12.dp)
-                )
-
-                .background(
-                    Color(0xFFDCEAFF)
-                )
-
-                .then(
-
-                    onAccion?.let { accionReal ->
-
-                        Modifier.clickable(
-                            onClick = accionReal
-                        )
-
-                    } ?: Modifier
-                )
-
-                .padding(
-
-                    horizontal = 12.dp,
-
-                    vertical = 8.dp
-                )
+            // Solo lo que se puede pulsar tiene fondo de botón.
+            modifier = onAccion?.let { accionReal ->
+                Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFFDCEAFF))
+                    .clickable(onClick = accionReal)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            } ?: Modifier
         ) {
 
             Text(
 
                 text = accion,
 
-                color = Azul,
+                color = if (onAccion != null) Azul else Gris,
 
                 fontSize = 12.sp,
 
@@ -866,7 +763,7 @@ private fun MovimientosRecientesInicio(
     onReintentar: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp).testTag("inicio_movimientos")) {
-        Text("Movimientos recientes", fontWeight = FontWeight.SemiBold, color = Texto, fontSize = 18.sp)
+        Text("Movimientos recientes", fontWeight = FontWeight.Bold, color = Texto, fontSize = 17.sp)
         Spacer(Modifier.height(12.dp))
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White)) {
@@ -896,11 +793,9 @@ private fun MovimientosRecientesInicio(
                             com.cafesmart.app.viewmodel.home.AVISO_SIN_MOVIMIENTOS_HOY,
                             color = Gris, fontSize = 13.sp, modifier = Modifier.testTag("movimientos_ninguno_hoy"),
                         )
-                        estado.movimientos.forEach { movimiento ->
-                            Column(Modifier.testTag("movimiento_inicio")) {
-                                Text(movimiento.titulo, color = Texto, fontWeight = FontWeight.SemiBold)
-                                Text("${movimiento.detalle} · ${movimiento.fecha.dia}/${movimiento.fecha.mes}/${movimiento.fecha.anio}", color = Gris)
-                            }
+                        estado.movimientos.forEachIndexed { indice, movimiento ->
+                            if (indice > 0) HorizontalDivider(color = Borde)
+                            FilaMovimiento(movimiento)
                         }
                     }
                 }
@@ -908,6 +803,28 @@ private fun MovimientosRecientesInicio(
                     Text("Las ventas aparecerán cuando estén conectadas.", color = Gris, fontSize = 12.sp)
                 }
             }
+        }
+    }
+}
+
+// Misma forma que FilaSublote: ícono en círculo a la izquierda y dos líneas de texto.
+@Composable
+private fun FilaMovimiento(movimiento: com.cafesmart.app.data.finanzas.MovimientoFinanciero) {
+    val esVenta = movimiento.tipo == com.cafesmart.app.data.finanzas.TipoMovimiento.VENTA
+    Row(Modifier.fillMaxWidth().testTag("movimiento_inicio"), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).background(if (esVenta) Color(0xFFE7FAF1) else Color(0xFFEAF2FF)),
+            contentAlignment = Alignment.Center,
+        ) {
+            CafeIcon(name = if (esVenta) "ventas" else "compras", color = if (esVenta) Verde else Azul, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(movimiento.titulo, color = Texto, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(
+                "${movimiento.detalle} · ${movimiento.fecha.dia}/${movimiento.fecha.mes}/${movimiento.fecha.anio}",
+                color = Gris, fontSize = 12.sp,
+            )
         }
     }
 }
@@ -972,7 +889,7 @@ private fun ResumenDelDia(
 
             Column(
 
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
 
                 verticalArrangement =
                     Arrangement.spacedBy(12.dp)
@@ -1384,92 +1301,101 @@ private fun CapacidadBodega(
                 // 38. PORCENTAJE ACTUAL
                 // ============================================
 
-                Row(
-
-                    modifier = Modifier.fillMaxWidth(),
-
-                    horizontalArrangement =
-                        Arrangement.SpaceBetween,
-
-                    verticalAlignment =
-                        Alignment.CenterVertically
-                ) {
-
+                if (sinCapacidad) {
                     Text(
+                        text = "Falta configurar la capacidad de tu bodega",
+                        color = Texto, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.testTag("inicio_sin_capacidad")
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                } else {
+                    Row(
 
-                        text = "Ocupación actual",
+                        modifier = Modifier.fillMaxWidth(),
 
-                        color = Texto,
+                        horizontalArrangement =
+                            Arrangement.SpaceBetween,
 
-                        fontSize = 15.sp,
+                        verticalAlignment =
+                            Alignment.CenterVertically
+                    ) {
 
-                        fontWeight = FontWeight.SemiBold
+                        Text(
+
+                            text = "Ocupación actual",
+
+                            color = Texto,
+
+                            fontSize = 15.sp,
+
+                            fontWeight = FontWeight.SemiBold
+                        )
+
+                        Text(
+
+                            // Muestra el porcentaje calculado
+                            text = formatoPorcentaje(porcentajeMostrado),
+
+                            color = colorEstado,
+
+                            modifier = Modifier.testTag("inicio_ocupacion"),
+
+                            fontSize = 22.sp,
+
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    Spacer(
+                        modifier = Modifier.height(8.dp)
                     )
 
-                    Text(
 
-                        // Muestra el porcentaje calculado
-                        text = if (sinCapacidad) "—" else formatoPorcentaje(porcentajeMostrado),
+                    // ============================================
+                    // 39. BARRA DE PROGRESO
+                    // ============================================
+
+                    /**
+                     * LinearProgressIndicator representa
+                     * visualmente el espacio ocupado.
+                     *
+                     * progress recibe un valor
+                     * entre 0 y 1.
+                     *
+                     * Utiliza la misma variable ocupacion
+                     * que se empleó para calcular
+                     * el porcentaje.
+                     *
+                     * drawStopIndicator = {} evita mostrar
+                     * el indicador decorativo del extremo.
+                     */
+                    LinearProgressIndicator(
+
+                        progress = {
+                            ocupacion
+                        },
+
+                        modifier = Modifier
+
+                            .fillMaxWidth()
+
+                            .height(10.dp)
+
+                            .clip(CircleShape),
 
                         color = colorEstado,
 
-                        modifier = Modifier.testTag("inicio_ocupacion"),
+                        trackColor = Color(0xFFEAF0F7),
 
-                        fontSize = 22.sp,
+                        gapSize = 0.dp,
 
-                        fontWeight = FontWeight.Bold
+                        drawStopIndicator = {}
+                    )
+
+                    Spacer(
+                        modifier = Modifier.height(12.dp)
                     )
                 }
-
-                Spacer(
-                    modifier = Modifier.height(8.dp)
-                )
-
-
-                // ============================================
-                // 39. BARRA DE PROGRESO
-                // ============================================
-
-                /**
-                 * LinearProgressIndicator representa
-                 * visualmente el espacio ocupado.
-                 *
-                 * progress recibe un valor
-                 * entre 0 y 1.
-                 *
-                 * Utiliza la misma variable ocupacion
-                 * que se empleó para calcular
-                 * el porcentaje.
-                 *
-                 * drawStopIndicator = {} evita mostrar
-                 * el indicador decorativo del extremo.
-                 */
-                LinearProgressIndicator(
-
-                    progress = {
-                        ocupacion
-                    },
-
-                    modifier = Modifier
-
-                        .fillMaxWidth()
-
-                        .height(10.dp)
-
-                        .clip(CircleShape),
-
-                    color = colorEstado,
-
-                    trackColor = Color(0xFFEAF0F7),
-
-                    gapSize = 0.dp,
-
-                    drawStopIndicator = {}
-                )
-
-                Spacer(
-                    modifier = Modifier.height(12.dp)
-                )
 
 
                 // ============================================
@@ -1517,7 +1443,7 @@ private fun CapacidadBodega(
                     // CAPACIDAD TOTAL
                     // ========================================
 
-                    Column(
+                    if (!sinCapacidad) Column(
 
                         horizontalAlignment = Alignment.End
                     ) {
@@ -1534,7 +1460,7 @@ private fun CapacidadBodega(
                         Text(
 
                             // Capacidad de ejemplo
-                            text = if (sinCapacidad) "—" else formatoKg(inventario.capacidadKg),
+                            text = formatoKg(inventario.capacidadKg),
 
                             modifier = Modifier.testTag("inicio_capacidad"),
 

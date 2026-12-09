@@ -163,7 +163,7 @@ class AjusteSubloteViewModel(
         val texto = textoCostoAjuste(tipo(), bajaKg, s.costoKg, s.costoEfectivoKg, redondearKgAjuste(disponible - bajaKg))
         _uiState.value = AjusteSubloteUiState(
             cargando = false,
-            codigo = "Sublote ${s.id}",
+            codigo = "Sublote #${s.id}",
             calidad = actual.calidad.etiqueta,
             calidadTipo = actual.calidad,
             descripcion = "Café ${actual.tipoCafe.etiqueta.lowercase()} · ${formatoKg(disponible)} disponibles · " +

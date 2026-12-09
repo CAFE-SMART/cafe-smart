@@ -71,7 +71,7 @@ fun LimitesEntradaScreen(configuracion: ConfiguracionLimites, onBack: () -> Unit
                 borrador = BorradorLimites.de(configuracion.restablecer())
                 errores = emptyMap()
                 aviso = AvisoUi("Se restablecieron los valores originales.")
-            }, modifier = Modifier.fillMaxWidth()) { Text("Volver a los valores originales", color = TextPrimary) }
+            }, shape = com.cafesmart.app.ui.theme.AppShapes.medium, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Volver a los valores originales", color = TextPrimary) }
         }
         PieDeAccion(textoBoton = "Guardar límites", botonActivo = true, onBoton = {
             when (val resultado = configuracion.guardar(borrador)) {
