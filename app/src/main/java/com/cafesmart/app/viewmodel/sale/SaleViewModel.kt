@@ -114,10 +114,18 @@ class SaleViewModel(
         val pendiente = borradorPendiente ?: return
         if (!clientesListos || !inventarioListo) return
         borradorPendiente = null
-        _uiState.update { actual ->
-            val r = pendiente.aplicar(actual)
-            r.estado.copy(avisoRecuperacion = r.aviso, irAPaso = r.paso.takeIf { it > 1 })
+        val actual = _uiState.value
+        val r = pendiente.aplicar(actual)
+        if (r == null) {
+            // Todo lo elegido está agotado: se descarta el borrador y la venta empieza limpia. Si se había pedido
+            // vender un sublote, se sigue con él.
+            val pedido = actual.ventaDesdeSubloteEnEspera ?: actual.subloteDeInventarioId
+            reiniciarVenta()
+            borrador?.guardar(null)
+            pedido?.let(::aplicarSublote)
+            return
         }
+        _uiState.value = r.estado.copy(avisoRecuperacion = r.aviso, irAPaso = r.paso.takeIf { it > 1 })
     }
 
     /** La vista avisa en qué paso está (se guarda en el borrador). */

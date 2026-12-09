@@ -61,26 +61,26 @@ data class BorradorVenta(
      * Pone el borrador sobre [base] revisándolo contra lo que hay HOY en Room ([clientes] e [inventario]):
      * - si el cliente registrado ya no existe, se vuelve al paso 1 para elegir otro;
      * - los sublotes que ya no existen o no son del tipo de café se quitan, y se vuelve al paso 2;
-     * - si un sublote ya no tiene los kg pedidos, la cantidad se conserva y el paso 2 la marca en rojo para corregirla.
+     * - si un sublote ya no tiene los kg pedidos, la cantidad se conserva y el paso 2 la marca en rojo para corregirla;
+     * - los sublotes agotados se quitan sin aviso (no hay nada que corregir) y, si no queda ninguno, devuelve null:
+     *   el borrador se descarta completo.
      * Nunca se confirma sola: solo se vuelve al paso 3 si todo sigue siendo válido.
      */
-    fun aplicar(base: SaleUiState, clientes: List<Cliente> = base.clientes, inventario: List<SubloteConLote> = base.inventario): Recuperado {
+    fun aplicar(base: SaleUiState, clientes: List<Cliente> = base.clientes, inventario: List<SubloteConLote> = base.inventario): Recuperado? {
         val cliente = if (modo == ModoCliente.REGISTRADO) clienteId?.let { id -> clientes.firstOrNull { it.id == id } } else null
         val porId = inventario.associateBy { it.sublote.id }
-        val validos = elegidos.mapNotNull { (id, kg) ->
+        val vigentes = elegidos.filterNot { (id, _) -> porId[id]?.sublote?.estaAgotado == true }
+        val hayAgotados = vigentes.size < elegidos.size
+        val validos = vigentes.mapNotNull { (id, kg) ->
             porId[id]?.takeIf { it.tipoCafe == tipoCafe }?.let { SubloteElegido(it, kg) }
         }
-        val quitados = elegidos.size - validos.size
+        if (hayAgotados && validos.isEmpty()) return null
+        val quitados = vigentes.size - validos.size
         val sinCafeSuficiente = validos.any { it.cantidadKg > it.sublote.sublote.pesoDisponibleKg + 1e-9 }
         val idsValidos = validos.map { it.id }.toSet()
         // Venta desde un sublote: sigue siéndolo solo si ese sublote sigue en Room; si no, pasa al flujo normal.
-        // Si existe pero quedó sin café, la pantalla lo dice (AGOTADO) y no deja continuar.
         val desdeSublote = subloteDeInventarioId?.takeIf { it in idsValidos }
-        val cargaSublote = when {
-            desdeSublote == null -> CargaSubloteVenta.GENERAL
-            porId.getValue(desdeSublote).sublote.estaAgotado -> CargaSubloteVenta.AGOTADO
-            else -> CargaSubloteVenta.DISPONIBLE
-        }
+        val cargaSublote = if (desdeSublote == null) CargaSubloteVenta.GENERAL else CargaSubloteVenta.DISPONIBLE
         val estado = base.copy(
             modo = modo,
             cliente = cliente,
@@ -90,14 +90,15 @@ data class BorradorVenta(
             tipoCafe = tipoCafe,
             elegidos = validos,
             textosCantidad = textosCantidad.filterKeys { it in idsValidos },
-            precios = precios,
+            // El precio de una calidad que solo tenía sublotes agotados tampoco se conserva.
+            precios = if (hayAgotados) precios.filterKeys { calidad -> validos.any { it.calidad == calidad } } else precios,
             fecha = fecha,
             subloteDeInventarioId = desdeSublote,
             cargaSublote = cargaSublote,
         )
         var pasoSeguro = paso.coerceIn(1, if (desdeSublote != null) 2 else 3)
         if (pasoSeguro > 1 && !estado.continuarPaso1Habilitado) pasoSeguro = 1
-        if (pasoSeguro > 2 && (!estado.puedeContinuar || quitados > 0)) pasoSeguro = 2
+        if (pasoSeguro > 2 && (!estado.puedeContinuar || quitados > 0 || hayAgotados)) pasoSeguro = 2
         if (subloteDeInventarioId != null && desdeSublote == null && pasoSeguro > 1) pasoSeguro = 2
         val avisos = listOfNotNull(
             if (modo == ModoCliente.REGISTRADO && clienteId != null && cliente == null) AVISO_BORRADOR_CLIENTE else null,

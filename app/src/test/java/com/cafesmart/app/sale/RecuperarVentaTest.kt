@@ -128,6 +128,55 @@ class RecuperarVentaTest {
         assertFalse(e.puedeConfirmar)
     }
 
+    // Deja sin café los sublotes [ids], como si se hubieran vendido mientras la venta estaba sin terminar.
+    private fun agotar(vararg ids: Long) {
+        inventario.lotes.value = inventario.lotes.value.map { g ->
+            g.copy(sublotes = g.sublotes.map { if (it.id in ids) it.copy(pesoDisponibleKg = 0.0) else it })
+        }
+    }
+
+    @Test fun conElSubloteAgotadoElBorradorSeDescartaYLaVentaEmpiezaLimpia() {
+        abrir().ventaAMedias(paso = 3)
+        val operacionAnterior = decodificarBorradorVenta(telefono.guardados[clave])!!.operacionId
+        agotar(5L)
+        val vm = abrir()
+        val e = vm.uiState.value
+        assertNull(e.avisoRecuperacion)
+        assertNull(e.irAPaso)
+        assertNull(e.modo)
+        assertNull(e.cliente)
+        assertTrue(e.elegidos.isEmpty())
+        assertTrue(e.precios.isEmpty())
+        assertNull(telefono.guardados[clave])
+        // La venta nueva es otra operación.
+        vm.elegirModo(ModoCliente.SIN_REGISTRAR)
+        assertTrue(decodificarBorradorVenta(telefono.guardados[clave])!!.operacionId != operacionAnterior)
+    }
+
+    @Test fun conUnoAgotadoYOtroConCafeSoloSeQuitaElAgotadoSinAvisoRojo() {
+        abrir().ventaAMedias().apply { elegir(8); cambiarPrecio(Calidad.REGULAR, "15000"); estaEnPaso(3) }
+        agotar(5L)
+        val e = abrir().uiState.value
+        assertEquals(listOf(8L), e.elegidos.map { it.id })
+        assertEquals(carlos, e.cliente)
+        assertEquals(mapOf(Calidad.REGULAR to "15000"), e.precios)
+        assertEquals(AVISO_BORRADOR_RECUPERADO, e.avisoRecuperacion)
+        assertEquals(2, e.irAPaso)                          // cambió lo elegido: se revisa antes de confirmar
+        assertTrue(e.puedeContinuar)
+        assertEquals(listOf(8L), decodificarBorradorVenta(telefono.guardados[clave])!!.elegidos.map { it.first })
+    }
+
+    @Test fun sinSublotesAgotadosElBorradorSeRecuperaIgual() {
+        abrir().ventaAMedias().apply { elegir(8); cambiarPrecio(Calidad.REGULAR, "15000"); estaEnPaso(3) }
+        val guardado = telefono.guardados[clave]
+        val e = abrir().uiState.value
+        assertEquals(listOf(5L, 8L), e.elegidos.map { it.id })
+        assertEquals(mapOf(Calidad.BUENA to "20000", Calidad.REGULAR to "15000"), e.precios)
+        assertEquals(3, e.irAPaso)
+        assertEquals(AVISO_BORRADOR_RECUPERADO, e.avisoRecuperacion)
+        assertEquals(guardado, telefono.guardados[clave])
+    }
+
     @Test fun siElClienteYaNoExisteVuelveAlPaso1() {
         abrir().ventaAMedias(paso = 3)
         repositorio.clientes.clear()
