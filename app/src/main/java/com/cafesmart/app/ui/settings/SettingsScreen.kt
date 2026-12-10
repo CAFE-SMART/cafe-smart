@@ -18,9 +18,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -37,10 +40,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.cafesmart.app.ui.components.AppIcons
 import com.cafesmart.app.ui.components.BackArrow
 import com.cafesmart.app.ui.components.ConfirmSheet
@@ -100,13 +105,15 @@ fun SettingsScreen(
     perfil: PerfilUsuario,
     mostrarConfirmacion: Boolean,
     onBack: () -> Unit,
-    onGastosOperativos: () -> Unit,
+    onVerGastos: () -> Unit = {},
     onInformacionEmpresa: () -> Unit,
     onResumenFinanciero: () -> Unit,
     onCapacidadBodega: () -> Unit = {},
     onLimitesEntrada: () -> Unit = {},
     onContactos: () -> Unit = {},
-    onProcesoSecado: () -> Unit = {},
+    onIniciarSecado: () -> Unit = {},
+    onRegistrarGasto: () -> Unit = {},
+    onVerSecados: () -> Unit = {},
     onPedirCerrarSesion: () -> Unit,
     onCancelarCierre: () -> Unit,
     onConfirmarCierre: () -> Unit,
@@ -145,6 +152,7 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(Spacing.s16)
             ) {
                 TarjetaPerfil(perfil, onClick = onEditarPerfil)
+                AccionesRapidas(onRegistrarGasto, onIniciarSecado, onVerGastos, onVerSecados)
                 PestanasAjustes(actual = pestana, onSeleccion = onPestana)
 
                 when (pestana) {
@@ -153,9 +161,7 @@ fun SettingsScreen(
                         notificaciones = notificaciones,
                         onNotificaciones = onNotificaciones,
                         onInformacionEmpresa = onInformacionEmpresa,
-                        onGastosOperativos = onGastosOperativos,
-                        onLimitesEntrada = onLimitesEntrada,
-                        onProcesoSecado = onProcesoSecado
+                        onLimitesEntrada = onLimitesEntrada
                     )
                     PestanaAjustes.BODEGA -> OpcionesBodega(onCapacidadBodega, proximamente)
                     PestanaAjustes.CALIDADES -> OpcionesCalidades(proximamente)
@@ -197,7 +203,7 @@ fun SettingsScreen(
 
     if (mostrarConfirmacion) {
         ConfirmSheet(
-            icon = IconoSalir,
+            icon = AppIcons.Logout,
             iconBackground = ErrorBg,
             iconTint = ErrorIcon,
             title = "¿Cerrar sesión?",
@@ -253,6 +259,56 @@ private fun PestanasAjustes(actual: PestanaAjustes, onSeleccion: (PestanaAjustes
     }
 }
 
+// Atajos redondos de gastos y secado, entre la tarjeta de la cuenta y las pestañas.
+@Composable
+private fun AccionesRapidas(
+    onRegistrarGasto: () -> Unit,
+    onIniciarSecado: () -> Unit,
+    onVerGastos: () -> Unit,
+    onVerSecados: () -> Unit,
+) {
+    val acciones = listOf(
+        AccionRapida("Registrar\ngasto", AppIcons.Receipt, Color(0xFFFBE3A6), Color(0xFF8A4B0F), onRegistrarGasto),
+        AccionRapida("Iniciar\nsecado", AppIcons.Droplet, Color(0xFFBFE8D3), Color(0xFF0F6B4F), onIniciarSecado),
+        AccionRapida("Ver\ngastos", AppIcons.Receipt, Color(0xFFFDF6E3), Color(0xFFA16207), onVerGastos),
+        AccionRapida("Ver\nsecados", AppIcons.Droplet, Color(0xFFECF8F1), Color(0xFF2F8564), onVerSecados),
+    )
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        acciones.forEach { accion ->
+            Column(
+                Modifier.weight(1f).clip(AppShapes.medium)
+                    .clickable(role = Role.Button, onClick = accion.onClick),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    Modifier.size(64.dp).background(accion.fondo, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(accion.icono, contentDescription = null, tint = accion.color, modifier = Modifier.size(24.dp))
+                }
+                // La etiqueta ocupa todo el cuarto de fila y se encoge antes que partir una palabra.
+                BasicText(
+                    accion.texto, Modifier.fillMaxWidth(), maxLines = 2, softWrap = false,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 12.sp),
+                    style = TextStyle(color = TextPrimary, textAlign = TextAlign.Center),
+                )
+            }
+        }
+    }
+}
+
+private data class AccionRapida(
+    val texto: String,
+    val icono: ImageVector,
+    val fondo: Color,
+    val color: Color,
+    val onClick: () -> Unit,
+)
+
 // ── Opciones de cada agrupación (textos y orden del Figma) ──
 
 @Composable
@@ -261,46 +317,60 @@ private fun OpcionesNegocio(
     notificaciones: Boolean,
     onNotificaciones: (Boolean) -> Unit,
     onInformacionEmpresa: () -> Unit,
-    onGastosOperativos: () -> Unit,
     onLimitesEntrada: () -> Unit,
-    onProcesoSecado: () -> Unit,
 ) {
-    TituloSeccion("Configuración del negocio")
-    // Si ya hay negocio guardado, se muestra su nombre; si no, se invita a completarlo.
-    FilaAjuste(
-        IconoEmpresa, "Información de empresa",
-        nombreNegocio ?: "Nombre, tipo y teléfono de tu negocio",
-        onInformacionEmpresa
-    )
-    FilaAjuste(IconoGota, "Proceso de secado", "Registra el secado de tu café", onProcesoSecado)
-    FilaAjuste(IconoAjustes, "Límites de entrada", "Lo mínimo y lo máximo al registrar", onLimitesEntrada)
-    FilaAjuste(IconoGastos, "Gastos operativos", "Mira y registra tus gastos", onGastosOperativos)
-    FilaAjuste(
-        IconoCampana, "Notificaciones", "Recordatorios para revisar la humedad de tus sublotes", {},
-        modo = ModoFila.INTERRUPTOR, interruptor = notificaciones, onInterruptor = onNotificaciones
-    )
+    OpcionesAjustes("Configuración del negocio") {
+        FilaAjuste(
+            IconoEmpresa, "Información de empresa",
+            nombreNegocio ?: "Nombre, tipo y teléfono de tu negocio",
+            onInformacionEmpresa,
+        )
+        HorizontalDivider(color = BorderDefault)
+        FilaAjuste(IconoAjustes, "Límites de entrada", "Lo mínimo y lo máximo al registrar", onLimitesEntrada)
+        HorizontalDivider(color = BorderDefault)
+        FilaAjuste(
+            IconoCampana, "Notificaciones", "Recordatorios para revisar la humedad de tus sublotes", {},
+            modo = ModoFila.INTERRUPTOR, interruptor = notificaciones, onInterruptor = onNotificaciones,
+        )
+    }
 }
 
 @Composable
 private fun OpcionesBodega(onCapacidadBodega: () -> Unit, proximamente: () -> Unit) {
-    TituloSeccion("Tu bodega")
-    FilaAjuste(IconoArchivo, "Capacidad de bodega", "Cuántos kilos caben y cuánto pesa un bulto", onCapacidadBodega)
-    FilaAjuste(IconoEtiqueta, "Zonas de bodega", "Organiza tu espacio", proximamente, modo = ModoFila.PROXIMAMENTE)
+    OpcionesAjustes("Tu bodega") {
+        FilaAjuste(IconoArchivo, "Capacidad de bodega", "Cuántos kilos caben y cuánto pesa un bulto", onCapacidadBodega)
+        HorizontalDivider(color = BorderDefault)
+        FilaAjuste(IconoEtiqueta, "Zonas de bodega", "Organiza tu espacio", proximamente, modo = ModoFila.PROXIMAMENTE)
+    }
 }
 
 @Composable
 private fun OpcionesCalidades(proximamente: () -> Unit) {
-    TituloSeccion("Más adelante podrás cambiar")
-    FilaAjuste(AppIcons.Coffee, "Tipos de café", "Elige los tipos de café que manejas", proximamente, modo = ModoFila.PROXIMAMENTE)
-    FilaAjuste(IconoEstrella, "Calidades del café", "Define los niveles de calidad", proximamente, modo = ModoFila.PROXIMAMENTE)
+    OpcionesAjustes("Más adelante podrás cambiar") {
+        FilaAjuste(AppIcons.Coffee, "Tipos de café", "Elige los tipos de café que manejas", proximamente, modo = ModoFila.PROXIMAMENTE)
+        HorizontalDivider(color = BorderDefault)
+        FilaAjuste(IconoEstrella, "Calidades del café", "Define los niveles de calidad", proximamente, modo = ModoFila.PROXIMAMENTE)
+    }
 }
 
 @Composable
 private fun OpcionesUsuarios(proximamente: () -> Unit, onContactos: () -> Unit) {
-    TituloSeccion("Gestión de personas")
-    FilaAjuste(IconoClientes, "Permisos y roles", "Qué puede hacer cada trabajador", proximamente, modo = ModoFila.PROXIMAMENTE)
-    FilaAjuste(AppIcons.User, "Personal", "Tus trabajadores", proximamente, modo = ModoFila.PROXIMAMENTE)
-    FilaAjuste(IconoClientes, "Clientes y productores", "Directorio de tus contactos", onContactos)
+    OpcionesAjustes("Gestión de personas") {
+        FilaAjuste(IconoClientes, "Permisos y roles", "Qué puede hacer cada trabajador", proximamente, modo = ModoFila.PROXIMAMENTE)
+        HorizontalDivider(color = BorderDefault)
+        FilaAjuste(AppIcons.User, "Personal", "Tus trabajadores", proximamente, modo = ModoFila.PROXIMAMENTE)
+        HorizontalDivider(color = BorderDefault)
+        FilaAjuste(IconoClientes, "Clientes y productores", "Directorio de tus contactos", onContactos)
+    }
+}
+
+@Composable
+private fun OpcionesAjustes(titulo: String, contenido: @Composable () -> Unit) {
+    Column {
+        TituloSeccion(titulo)
+        Spacer(Modifier.height(16.dp))
+        contenido()
+    }
 }
 
 // Tarjeta de perfil (Figma, sección NUEVAS de Flujos): avatar con iniciales y lápiz, nombre, correo completo
@@ -506,8 +576,6 @@ private fun FilaAjuste(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (apagada) SurfaceSoft else SurfaceCard, forma)
-            .border(BorderStroke(1.dp, BorderDefault), forma)
             .then(gestos)
             .padding(Spacing.s16),
         verticalAlignment = Alignment.CenterVertically,
@@ -606,7 +674,7 @@ private fun BotonCerrarSesion(onClick: () -> Unit) {
             .fillMaxWidth()
             .height(54.dp)
     ) {
-        Icon(imageVector = IconoSalir, contentDescription = null, tint = ErrorIcon, modifier = Modifier.size(20.dp))
+        Icon(imageVector = AppIcons.Logout, contentDescription = null, tint = ErrorIcon, modifier = Modifier.size(20.dp))
         Spacer(Modifier.size(Spacing.s8))
         Text(text = "Cerrar sesión", style = AppTypography.buttonPrimary.copy(color = ErrorText), textAlign = TextAlign.Center)
     }
@@ -636,21 +704,6 @@ private fun iconoLinea(nombre: String, vararg trazos: String): ImageVector =
     }.build()
 
 // Puerta con flecha.
-private val IconoSalir by lazy {
-    iconoLinea("Salir", "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "M16 17l5-5-5-5", "M21 12H9")
-}
-
-// Recibo (gastos).
-private val IconoGastos by lazy {
-    iconoLinea(
-        "Gastos",
-        "M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z",
-        "M16 8H8",
-        "M16 12H8",
-        "M13 16H8"
-    )
-}
-
 // Tienda (empresa y tipo de negocio).
 private val IconoEmpresa by lazy {
     iconoLinea("Empresa", "M3 9l1.5-5h15L21 9", "M3 9h18", "M5 9v11h14V9", "M10 20v-5h4v5")
@@ -665,12 +718,6 @@ private val IconoClientes by lazy {
         "M22 21v-2a4 4 0 0 0-3-3.87",
         "M16 3.13a4 4 0 0 1 0 7.75"
     )
-}
-
-// Círculo con "i" (aviso).
-// Íconos de las filas nuevas (Lucide): gota, ajustes (controles), caja de archivo, etiqueta, estrella y campana.
-private val IconoGota by lazy {
-    iconoLinea("Gota", "M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z")
 }
 
 private val IconoAjustes by lazy {
@@ -716,7 +763,6 @@ private fun SettingsScreenPreview() {
             perfil = PerfilUsuario("Andrés Mauricio Peña López", "andres@correo.com", "Compraventa", "Café La Esperanza"),
             mostrarConfirmacion = false,
             onBack = {},
-            onGastosOperativos = {},
             onInformacionEmpresa = {},
             onResumenFinanciero = {},
             onPedirCerrarSesion = {},
@@ -734,7 +780,6 @@ private fun SettingsScreenSinNombrePreview() {
             perfil = PerfilUsuario(nombre = null, correo = "usuarioprueba@correo.com"),
             mostrarConfirmacion = false,
             onBack = {},
-            onGastosOperativos = {},
             onInformacionEmpresa = {},
             onResumenFinanciero = {},
             onPedirCerrarSesion = {},
@@ -752,7 +797,6 @@ private fun SettingsScreenConfirmacionPreview() {
             perfil = PerfilUsuario("Andrés Mauricio Peña López", "andres@correo.com", "Compraventa"),
             mostrarConfirmacion = true,
             onBack = {},
-            onGastosOperativos = {},
             onInformacionEmpresa = {},
             onResumenFinanciero = {},
             onPedirCerrarSesion = {},

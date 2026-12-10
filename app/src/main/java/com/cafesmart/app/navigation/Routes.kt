@@ -17,6 +17,9 @@ object Routes {
     // ── Inicio ──────────────────────────────────────────────
     const val HOME = "home"                        // Inicio · Panel principal
 
+    const val HOME_TODAY = "home_today"
+    const val HOME_OLDEST_COFFEE = "home_oldest_coffee"
+
     const val FINANCE_SUMMARY = "finance_summary"  // Finanzas · Acceso con clave y Resumen financiero
     const val FINANCE_HISTORY = "finance_history"  // Finanzas · Historial financiero (se abre desde el Resumen)
 

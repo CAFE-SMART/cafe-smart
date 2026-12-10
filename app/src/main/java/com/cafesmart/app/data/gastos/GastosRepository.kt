@@ -12,7 +12,13 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /** Resultado de lectura: conserva la identidad del gasto y solo el importe de la relación. */
-data class GastoDelSublote(val gasto: Gasto, val subloteId: Long, val montoAsignado: Long)
+data class GastoDelSublote(
+    val gasto: Gasto,
+    val subloteId: Long,
+    val montoAsignado: Long,
+    // Día y hora guardados (para ordenar dentro del día). null = solo se conoce el día.
+    val instanteMillis: Long? = null,
+)
 
 /**
  * Puerto de persistencia de Gastos. El guardado debe completar o lanzar un error real.

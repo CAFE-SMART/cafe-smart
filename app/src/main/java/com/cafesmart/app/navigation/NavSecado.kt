@@ -390,10 +390,10 @@ private fun rememberFinalizarSecadoViewModel(
 
 /**
  * Sale de todo el flujo de secado y vuelve a la pantalla desde la que se empezó (Inventario, Ajustes...).
- * Si el paso 1 ya no está en la pila, va a Inicio en vez de dejar la pantalla vacía.
+ * Si se abrió directamente el listado, vuelve a su pantalla anterior.
  */
 private fun NavHostController.salirDelSecado() {
     if (!popBackStack(Routes.DRYING_STEP1, inclusive = true)) {
-        popBackStack(Routes.HOME, inclusive = false)
+        popBackStack()
     }
 }

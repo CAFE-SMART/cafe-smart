@@ -7,6 +7,7 @@ import com.cafesmart.app.data.model.Fecha
 import com.cafesmart.app.data.model.TipoDocumento
 import com.cafesmart.app.data.purchase.BaseFalsa
 import com.cafesmart.app.viewmodel.purchase.fechaAMilis
+import com.cafesmart.app.viewmodel.purchase.milisAFecha
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -46,7 +47,7 @@ class VentaRepositoryTest {
         val venta = base.ventas.listar().single()
         assertEquals(ventaId, venta.id)
         assertEquals(750_000L, venta.totalRecibido)
-        assertEquals(fechaAMilis(fecha), venta.fecha)
+        assertEquals(fecha, milisAFecha(venta.fecha))
         val detalle = base.ventas.detalles.single()
         assertEquals(ventaId, detalle.ventaId)
         assertEquals(sublote, detalle.subloteId)

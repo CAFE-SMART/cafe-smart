@@ -54,7 +54,6 @@ class GastosNavigationScopeTest {
 
     /** Rutas, cierre de sesión y reingreso reales; solo la fuente de autenticación es local. */
     @Test fun N01_comparteViewModelYRenuevaPropietarioAlReingresar() {
-        lateinit var nav: NavHostController
         lateinit var entradaAnterior: NavBackStackEntry
         lateinit var modeloAnterior: GastosViewModel
         lateinit var modeloAuth: AuthViewModel
@@ -100,7 +99,7 @@ class GastosNavigationScopeTest {
                 nav.usarGastosEnMemoria()
             }
         }
-        compose.onNodeWithText("Registrar gasto").performScrollTo().performClick()
+        abrirRegistroDesdeAjustes()
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("Borrador compartido")
         compose.runOnIdle {
             entradaAnterior = nav.getBackStackEntry(Routes.HOME)
@@ -125,7 +124,7 @@ class GastosNavigationScopeTest {
         }
         // Regresar a Inicio no termina la sesión: abrir Gastos otra vez conserva propietario y borrador.
         compose.runOnIdle { assertEquals(Routes.HOME, nav.currentDestination?.route) }
-        compose.onNodeWithText("Registrar gasto").performScrollTo().assertIsDisplayed().performClick()
+        abrirRegistroDesdeAjustes()
         compose.runOnIdle {
             assertEquals(Routes.EXPENSE_NEW, nav.currentDestination?.route)
             assertSame(entradaAnterior, nav.getBackStackEntry(Routes.HOME))
@@ -135,8 +134,9 @@ class GastosNavigationScopeTest {
         }
         compose.onAllNodes(hasSetTextAction())[0].assertTextEquals("Borrador compartido")
         compose.onNodeWithContentDescription("Volver").assertIsDisplayed().performClick()
-        compose.runOnIdle { assertEquals(Routes.HOME, nav.currentDestination?.route) }
-        compose.onNodeWithText("Salir").performScrollTo().assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(Routes.SETTINGS, nav.currentDestination?.route) }
+        compose.onNodeWithContentDescription("Volver").performClick()
+        compose.onNodeWithText("Salir").assertIsDisplayed().performClick()
         compose.onNodeWithText("Cerrar sesión").assertIsDisplayed()
         compose.onNode(hasText("Salir") and hasAnyAncestor(isDialog())).performClick()
         compose.onNodeWithText("Entrar").assertExists()
@@ -157,8 +157,8 @@ class GastosNavigationScopeTest {
             // del NavHost; runOnUiThread dentro de waitUntil solo leía un estado intermedio.
             compose.waitForIdle()
             // Una acción visible de Home comprueba la pantalla real y sincroniza el scroll.
-            compose.onNodeWithText("Salir").performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText("Bienvenido a").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Salir").assertIsDisplayed()
+            compose.onNodeWithText("Bienvenido a").assertIsDisplayed()
             compose.runOnIdle {
                 assertEquals("El reingreso debe terminar en Inicio", Routes.HOME, nav.currentDestination?.route)
                 assertEquals("Inicio debe estar reanudado al terminar la transición",
@@ -187,7 +187,7 @@ class GastosNavigationScopeTest {
         }
         // La sesión nueva tiene otra entrada de HOME: también ahí va el ViewModel en memoria, para no leer la base del dispositivo.
         compose.runOnIdle { nav.usarGastosEnMemoria() }
-        compose.onNodeWithText("Registrar gasto").performScrollTo().performClick()
+        abrirRegistroDesdeAjustes()
         compose.runOnIdle {
             val nuevaEntrada = nav.getBackStackEntry(Routes.HOME)
             val nuevoModelo = ViewModelProvider(nuevaEntrada)[GastosViewModel::class.java]
@@ -201,5 +201,11 @@ class GastosNavigationScopeTest {
         compose.onAllNodes(hasSetTextAction())[0].assert(
             SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(""))
         )
+    }
+    private lateinit var nav: NavHostController
+
+    private fun abrirRegistroDesdeAjustes() {
+        compose.onNodeWithText("Ajustes").performClick()
+        compose.onNodeWithText("Registrar\ngasto").performScrollTo().performClick()
     }
 }

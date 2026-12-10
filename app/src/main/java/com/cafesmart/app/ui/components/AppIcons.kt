@@ -197,4 +197,70 @@ object AppIcons {
             "M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"
         )
     }
+    // Casa (barra inferior: Inicio)
+    val Home: ImageVector by lazy {
+        lineIcon("Home", "M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z", "M9 22V12h6v10")
+    }
+    // Caja de archivo (barra inferior: Inventario)
+    val Archive: ImageVector by lazy {
+        lineIcon(
+            "Archive",
+            "M3 3h18a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z",
+            "M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8",
+            "M10 12h4"
+        )
+    }
+    // Billete (ventas)
+    val Banknote: ImageVector by lazy {
+        lineIcon(
+            "Banknote",
+            "M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z",
+            "M14 12a2 2 0 1 1-4 0a2 2 0 1 1 4 0Z",
+            "M6 12h.01M18 12h.01"
+        )
+    }
+    // Engranaje (barra inferior: Ajustes)
+    val Settings: ImageVector by lazy {
+        lineIcon(
+            "Settings",
+            "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73" +
+                "l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73" +
+                "l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44" +
+                "a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39" +
+                "a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73" +
+                "l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2Z",
+            "M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0Z"
+        )
+    }
+    // Puerta con flecha (salir / cerrar sesión)
+    val Logout: ImageVector by lazy {
+        lineIcon("Logout", "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "M16 17l5-5-5-5", "M21 12H9")
+    }
+    // Portapapeles con lista (gasto en los movimientos)
+    val ClipboardList: ImageVector by lazy {
+        lineIcon(
+            "ClipboardList",
+            "M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2",
+            "M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2Z",
+            "M12 12h3M12 16h3M9 12h.01M9 16h.01"
+        )
+    }
+    // Recibo con signo pesos (atajos de gastos)
+    val Receipt: ImageVector by lazy {
+        lineIcon(
+            "Receipt",
+            "M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z",
+            "M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8",
+            "M12 17.5v-11",
+            strokeWidth = 2.4f
+        )
+    }
+    // Gota (atajos de secado)
+    val Droplet: ImageVector by lazy {
+        lineIcon(
+            "Droplet",
+            "M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z",
+            strokeWidth = 2.4f
+        )
+    }
 }

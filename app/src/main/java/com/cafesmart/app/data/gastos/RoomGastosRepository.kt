@@ -9,6 +9,7 @@ import com.cafesmart.app.data.model.EPSILON_KG
 import com.cafesmart.app.data.model.Gasto
 import com.cafesmart.app.data.model.GastoSublote
 import com.cafesmart.app.data.model.Sublote
+import com.cafesmart.app.viewmodel.purchase.fechaDeOperacionAMilis
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -45,7 +46,7 @@ class RoomGastosRepository(
         require(gasto.repartoEsValido(reparto)) { "El reparto no cumple las reglas del gasto." }
         require(reparto.map { it.subloteId }.distinct().size == reparto.size) { "Un sublote no puede repetirse en el reparto." }
         dao.guardarConReparto(
-            gasto.aEntidad(),
+            gasto.aEntidad().copy(fecha = fechaDeOperacionAMilis(gasto.fecha)),
             // El gastoId definitivo lo pone el DAO dentro de la transacción.
             reparto.map { GastoSubloteEntity(gastoId = 0, subloteId = it.subloteId, montoAsignado = it.montoAsignado) },
         )
@@ -53,7 +54,7 @@ class RoomGastosRepository(
 
     override fun observarGastosSublote(subloteId: Long): Flow<List<GastoDelSublote>> =
         dao.observarDelSublote(subloteId).map { filas ->
-            filas.map { GastoDelSublote(it.gasto.aModelo(), it.subloteId, it.montoAsignado) }
+            filas.map { GastoDelSublote(it.gasto.aModelo(), it.subloteId, it.montoAsignado, it.gasto.fecha) }
         }
 
     override fun observarSublotesDisponibles(): Flow<List<Sublote>> =

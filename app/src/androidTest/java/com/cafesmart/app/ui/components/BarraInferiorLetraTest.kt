@@ -23,7 +23,7 @@ import org.junit.Test
 class BarraInferiorLetraTest {
     @get:Rule val compose = createComposeRule()
 
-    private val etiquetas = listOf("Inicio", "Compras", "Ventas", "Ajustes")
+    private val etiquetas = listOf("Inicio", "Compras", "Inventario", "Ventas", "Ajustes")
 
     private fun comprobar(escala: Float, ancho: Dp = 375.dp) {
         val pulsadas = mutableListOf<String>()
@@ -43,8 +43,8 @@ class BarraInferiorLetraTest {
             assertFalse("«$etiqueta» se corta con letra $escala en $ancho", t.didOverflowWidth || t.isLineEllipsized(0))
         }
         // Las rutas no cambian.
-        compose.onNodeWithText("Compras", useUnmergedTree = true).performClick()
-        compose.runOnIdle { assertEquals(listOf("compras"), pulsadas) }
+        compose.onNodeWithText("Inventario").performClick()
+        compose.runOnIdle { assertEquals(listOf("inventario"), pulsadas) }
     }
 
     @Test fun letraNormal() = comprobar(1.0f)

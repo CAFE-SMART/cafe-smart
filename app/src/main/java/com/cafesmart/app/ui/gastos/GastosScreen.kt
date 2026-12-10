@@ -88,6 +88,20 @@ fun GastosRoute(navController: NavHostController, backStackEntry: NavBackStackEn
             demostracion = modelo.permiteEjemplos)
         return
     }
+    val abrirListado = {
+        if (!navController.popBackStack(Routes.EXPENSES, false)) {
+            val origen = if (navController.previousBackStackEntry?.destination?.route == Routes.SETTINGS) {
+                Routes.SETTINGS
+            } else {
+                Routes.HOME
+            }
+            navController.navigate(Routes.EXPENSES) {
+                popUpTo(origen)
+                launchSingleTop = true
+            }
+        }
+    }
+
     // El resultado exitoso se muestra sobre el listado ya actualizado, como en Figma.
     LaunchedEffect(estado.resultado, registro) {
         if (registro && estado.resultado == ResultadoGasto.EXITO && secado != null) {
@@ -95,9 +109,7 @@ fun GastosRoute(navController: NavHostController, backStackEntry: NavBackStackEn
             modelo.nuevoRegistro()
             volverAlSecado()
         } else if (registro && estado.resultado == ResultadoGasto.EXITO) {
-            if (!navController.popBackStack(Routes.EXPENSES, false)) {
-                navController.navigate(Routes.EXPENSES) { popUpTo(Routes.HOME); launchSingleTop = true }
-            }
+            abrirListado()
         }
     }
     // Estas lambdas son callbacks. nuevoRegistro limpia el borrador, no el listado guardado en memoria.
@@ -111,12 +123,7 @@ fun GastosRoute(navController: NavHostController, backStackEntry: NavBackStackEn
     }
     val listado = {
         modelo.nuevoRegistro()
-        if (registro && !navController.popBackStack(Routes.EXPENSES, false)) {
-            navController.navigate(Routes.EXPENSES) {
-                popUpTo(Routes.HOME)
-                launchSingleTop = true
-            }
-        }
+        if (registro) abrirListado()
         Unit
     }
     // BackHandler coordina Atrás. Durante GUARDANDO el ViewModel impide volver a editar.

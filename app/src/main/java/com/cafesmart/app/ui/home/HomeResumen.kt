@@ -2,527 +2,190 @@ package com.cafesmart.app.ui.home
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
-import androidx.compose.material3.LocalTextStyle
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.cafesmart.app.ui.components.CafeIcon
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import com.cafesmart.app.viewmodel.home.ComprasDelDia
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import com.cafesmart.app.data.finanzas.TipoMovimiento
+import com.cafesmart.app.ui.components.AppIcons
+import com.cafesmart.app.viewmodel.home.HomeUiState
+import com.cafesmart.app.viewmodel.home.MovimientoHoy
 import com.cafesmart.app.viewmodel.purchase.formatoKg
+import com.cafesmart.app.viewmodel.purchase.formatoMiles
 
 /**
- * TituloSeccion muestra el título
- * de una sección y una acción opcional.
- *
- * Se utiliza en:
- *
- * - Resumen del día.
- * - Capacidad en bodega.
- * - Sublotes más antiguos.
- *
- * Parámetros:
+ * TituloSeccion muestra el título de una sección y su botón a la derecha.
  *
  * titulo: nombre de la sección.
- * accion: texto que aparece a la derecha.
- * onAccion: función que se ejecuta al pulsar.
- *
- * Si onAccion es null, el elemento
- * funciona solamente como etiqueta.
+ * accion: texto del botón ("Ver más", "Ver todos").
+ * onAccion: función que se ejecuta al pulsarlo.
  */
 @Composable
-internal fun TituloSeccion(
-
-    titulo: String,
-
-    accion: String,
-
-    onAccion: (() -> Unit)? = null
-) {
-
+internal fun TituloSeccion(titulo: String, accion: String, onAccion: () -> Unit) {
     Row(
-
-        modifier = Modifier.fillMaxWidth(),
-
-        verticalAlignment = Alignment.CenterVertically
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-
-        Text(
-
-            text = titulo,
-
-            modifier = Modifier.weight(1f),
-
-            color = InicioTexto,
-
-            fontWeight = FontWeight.Bold,
-
-            fontSize = 17.sp
-        )
-
-        Spacer(
-            modifier = Modifier.width(8.dp)
-        )
-
-        /**
-         * Cuando onAccion tiene una función,
-         * el elemento puede pulsarse.
-         *
-         * Cuando es null, solamente muestra
-         * una etiqueta informativa.
-         *
-         * Esto evita crear botones que
-         * aparentemente funcionan,
-         * pero no ejecutan ninguna acción.
-         */
-        Box(
-
-            // Solo lo que se puede pulsar tiene fondo de botón.
-            modifier = onAccion?.let { accionReal ->
-                Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFDCEAFF))
-                    .clickable(onClick = accionReal)
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-            } ?: Modifier
+        Text(titulo, Modifier.weight(1f), color = InicioTexto, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        Row(
+            Modifier
+                .heightIn(min = 32.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color(0xFFEEF1F5))
+                .clickable(role = Role.Button, onClick = onAccion)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            val gris = Color(0xFF475569)
+            Text(accion, color = gris, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Icon(AppIcons.ChevronRight, null, Modifier.size(14.dp), tint = gris)
+        }
+    }
+}
 
-            Text(
+/**
+ * Tarjeta con lo comprado, vendido y gastado hoy.
+ *
+ * mostrarBodega: Inicio añade debajo la capacidad de bodega; la pantalla "Hoy" no.
+ */
+@Composable
+internal fun ResumenDeHoy(estado: HomeUiState, mostrarBodega: Boolean = false) {
+    Surface(shape = RoundedCornerShape(14.dp), color = Color.White, modifier = Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                DatoDeHoy("Compré", pesoIndicador(estado.delDia.kgComprados), InicioAzul, Modifier.weight(1f))
+                DatoDeHoy("Vendí", pesoIndicador(estado.kgVendidos), InicioVerde, Modifier.weight(1f))
+                DatoDeHoy("Gasté", AnnotatedString(dinero(estado.gastosDeHoy)), InicioAmbar, Modifier.weight(1f))
+            }
+            if (mostrarBodega) CapacidadBodega(estado.inventario)
+        }
+    }
+}
 
-                text = accion,
+// "kg" va más pequeño que el número. buildAnnotatedString permite dos tamaños en un mismo texto.
+private fun pesoIndicador(kg: Double) = buildAnnotatedString {
+    append(formatoKg(kg).removeSuffix(" kg"))
+    withStyle(SpanStyle(fontSize = 0.65.em)) { append(" kg") }
+}
 
-                color = if (onAccion != null) InicioAzul else InicioGris,
+private fun dinero(monto: Long) = "$ " + formatoMiles(monto)
 
-                fontSize = 12.sp,
-
-                fontWeight = FontWeight.SemiBold
+/** Un indicador del día. autoSize encoge los números largos para que no bajen de línea. */
+@Composable
+private fun DatoDeHoy(titulo: String, valor: AnnotatedString, color: Color, modifier: Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFEAF0F6)),
+    ) {
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            BasicText(
+                titulo, maxLines = 1, softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 13.sp),
+                style = TextStyle(color = Color(0xFF475569)),
+            )
+            BasicText(
+                valor, maxLines = 1, softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = 4.sp, maxFontSize = 20.sp),
+                style = TextStyle(color = color, fontWeight = FontWeight.SemiBold),
             )
         }
     }
 }
 
 /**
- * ResumenDelDia muestra los indicadores
- * principales del negocio.
+ * Una compra, venta o gasto del día.
  *
- * Incluye:
- *
- * - Compras.
- * - Ventas.
- * - Kilogramos comprados.
- * - Productores.
- *
- * También incluye un botón
- * para registrar gastos.
- *
- * Actualmente utiliza datos de ejemplo.
+ * resumida: en Inicio el título es el tipo ("Compra"); en la pantalla "Hoy", que ya separa por tipo,
+ * es el productor, el cliente o la categoría del gasto.
  */
 @Composable
-internal fun MovimientosRecientesInicio(
-    estado: com.cafesmart.app.viewmodel.home.EstadoMovimientosInicio,
-    ventasConectadas: Boolean,
-    onReintentar: () -> Unit,
-) {
-    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp).testTag("inicio_movimientos")) {
-        Text("Movimientos recientes", fontWeight = FontWeight.Bold, color = InicioTexto, fontSize = 17.sp)
-        Spacer(Modifier.height(12.dp))
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                // Cuatro estados distintos: cargando, error, vacío y lista. Nunca se rellena con datos de ejemplo.
-                when (estado) {
-                    com.cafesmart.app.viewmodel.home.EstadoMovimientosInicio.Cargando -> CircularProgressIndicator(
-                        Modifier.size(28.dp).testTag("movimientos_cargando"), color = InicioAzul
-                    )
-                    is com.cafesmart.app.viewmodel.home.EstadoMovimientosInicio.Error -> {
-                        Text(estado.mensaje, color = InicioTexto)
-                        TextButton(onClick = onReintentar, modifier = Modifier.testTag("movimientos_reintentar")) {
-                            Text("Reintentar", color = InicioAzul)
-                        }
-                    }
-                    com.cafesmart.app.viewmodel.home.EstadoMovimientosInicio.Vacio -> {
-                        Text(
-                            com.cafesmart.app.viewmodel.home.TITULO_SIN_MOVIMIENTOS,
-                            color = InicioTexto, fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.testTag("movimientos_vacio"),
-                        )
-                        Text(com.cafesmart.app.viewmodel.home.TEXTO_SIN_MOVIMIENTOS, color = InicioGris)
-                    }
-                    is com.cafesmart.app.viewmodel.home.EstadoMovimientosInicio.Lista -> {
-                        // Sin movimientos de hoy se avisa, pero se siguen mostrando los anteriores.
-                        if (estado.ningunoHoy) Text(
-                            com.cafesmart.app.viewmodel.home.AVISO_SIN_MOVIMIENTOS_HOY,
-                            color = InicioGris, fontSize = 13.sp, modifier = Modifier.testTag("movimientos_ninguno_hoy"),
-                        )
-                        estado.movimientos.forEachIndexed { indice, movimiento ->
-                            if (indice > 0) HorizontalDivider(color = InicioBorde)
-                            FilaMovimiento(movimiento)
-                        }
-                    }
-                }
-                if (!ventasConectadas && estado !is com.cafesmart.app.viewmodel.home.EstadoMovimientosInicio.Cargando) {
-                    Text("Las ventas aparecerán cuando estén conectadas.", color = InicioGris, fontSize = 12.sp)
-                }
-            }
-        }
+internal fun FilaMovimientoHoy(movimiento: MovimientoHoy, resumida: Boolean = false) {
+    val (tipo, icono, color, fondo) = when (movimiento.tipo) {
+        TipoMovimiento.COMPRA -> AparienciaMovimiento("Compra", AppIcons.ShoppingCart, InicioAzul, Color(0xFFDBEAFE))
+        TipoMovimiento.VENTA -> AparienciaMovimiento("Venta", AppIcons.Banknote, InicioVerde, Color(0xFFDCFCE7))
+        TipoMovimiento.GASTO -> AparienciaMovimiento("Gasto", AppIcons.ClipboardList, InicioAmbar, Color(0xFFFEF3C7))
     }
-}
-
-// Misma forma que FilaSublote: ícono en círculo a la izquierda y dos líneas de texto.
-@Composable
-private fun FilaMovimiento(movimiento: com.cafesmart.app.data.finanzas.MovimientoFinanciero) {
-    val esVenta = movimiento.tipo == com.cafesmart.app.data.finanzas.TipoMovimiento.VENTA
-    Row(Modifier.fillMaxWidth().testTag("movimiento_inicio"), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(40.dp).clip(CircleShape).background(if (esVenta) Color(0xFFE7FAF1) else Color(0xFFEAF2FF)),
-            contentAlignment = Alignment.Center,
-        ) {
-            CafeIcon(name = if (esVenta) "ventas" else "compras", color = if (esVenta) InicioVerde else InicioAzul, modifier = Modifier.size(22.dp))
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(movimiento.titulo, color = InicioTexto, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            Text(
-                "${movimiento.detalle} · ${movimiento.fecha.dia}/${movimiento.fecha.mes}/${movimiento.fecha.anio}",
-                color = InicioGris, fontSize = 12.sp,
-            )
-        }
-    }
-}
-
-@Composable
-internal fun ResumenDelDia(
-
-    delDia: ComprasDelDia,
-    ventasHoy: Int?,
-    // null = las ventas no están conectadas: se muestra "—", nunca un 0 inventado.
-    kgVendidosHoy: Double?,
-
-    onRegistrarGasto: () -> Unit,
-    onVerGastos: () -> Unit
-) {
-
-    Column(
-
-        modifier = Modifier.padding(
-
-            start = 16.dp,
-
-            end = 16.dp,
-
-            top = 24.dp
-        )
+    Surface(
+        modifier = Modifier.fillMaxWidth().testTag("movimiento_inicio"),
+        shape = RoundedCornerShape(12.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, InicioBorde),
     ) {
-
-        TituloSeccion(
-
-            titulo = "Resumen del día",
-
-            // Es una etiqueta informativa
-            accion = "Hoy"
-        )
-
-        Spacer(
-            modifier = Modifier.height(12.dp)
-        )
-
-        Card(
-
-            modifier = Modifier.fillMaxWidth(),
-
-            shape = RoundedCornerShape(14.dp),
-
-            colors = CardDefaults.cardColors(
-
-                containerColor = Color.White
-            )
+        Row(
+            Modifier.heightIn(min = 53.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-
-            Column(
-
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
-
-                verticalArrangement =
-                    Arrangement.spacedBy(12.dp)
+            Box(
+                Modifier.size(34.dp).background(fondo, RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center,
             ) {
-
-                /**
-                 * Muestra las compras y ventas
-                 * en dos tarjetas del mismo ancho.
-                 */
-                Row(
-
-                    modifier = Modifier.fillMaxWidth(),
-
-                    horizontalArrangement =
-                        Arrangement.spacedBy(12.dp)
-                ) {
-
-                    Box(
-                        modifier = Modifier.weight(1f)
-                    ) {
-
-                        TarjetaResumen(
-
-                            titulo = "Compras",
-
-                            valor = delDia.compras.toString(),
-
-                            icono = "compras",
-
-                            fondoIcono = Color(0xFFDCEAFF),
-
-                            colorIcono = Color(0xFF2563EB)
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier.weight(1f)
-                    ) {
-
-                        TarjetaResumen(
-
-                            titulo = "Ventas",
-
-                            // Las ventas todavía no se guardan en Room: no hay un dato real que mostrar.
-                            valor = ventasHoy?.toString() ?: "—",
-
-                            icono = "ventas",
-
-                            fondoIcono = Color(0xFFDCF9E8),
-
-                            colorIcono = Color(0xFF16A34A)
-                        )
-                    }
-                }
-
-                /**
-                 * Muestra kilogramos comprados
-                 * y cantidad de productores.
-                 */
-                Row(
-
-                    modifier = Modifier.fillMaxWidth(),
-
-                    horizontalArrangement =
-                        Arrangement.spacedBy(12.dp)
-                ) {
-
-                    Box(
-                        modifier = Modifier.weight(1f)
-                    ) {
-
-                        TarjetaResumen(
-
-                            titulo = "Kg comprados",
-
-                            valor = formatoKg(delDia.kgComprados),
-
-                            icono = "balanza",
-
-                            fondoIcono = Color(0xFFFFF0C8),
-
-                            colorIcono = Color(0xFFE99000)
-                        )
-                    }
-
-                    // ========================================
-                    // KILOGRAMOS VENDIDOS (decisión de Amelia: reemplaza "Productores" de RF-G-55)
-                    // ========================================
-
-                    Box(
-                        modifier = Modifier.weight(1f)
-                    ) {
-
-                        TarjetaResumen(
-
-                            titulo = "Kg vendidos",
-
-                            valor = kgVendidosHoy?.let { formatoKg(it) } ?: "—",
-
-                            icono = "balanza",
-
-                            fondoIcono = Color(0xFFEEE7FF),
-
-                            colorIcono = Color(0xFF7C3AED)
-                        )
-                    }
-                }
-
-                /**
-                 * Ejecuta onRegistrarGasto.
-                 *
-                 * Su función real depende
-                 * de la navegación de la aplicación.
-                 */
-                OutlinedButton(
-
-                    onClick = onRegistrarGasto,
-
-                    modifier = Modifier
-
-                        .fillMaxWidth()
-
-                        .height(48.dp),
-
-                    shape = RoundedCornerShape(12.dp),
-
-                    border = BorderStroke(
-
-                        1.dp,
-
-                        Color(0xFFB7D1FF)
-                    )
-                ) {
-
-                    CafeIcon(
-
-                        name = "recibo",
-
-                        color = InicioAzulOscuro,
-
-                        modifier = Modifier.size(19.dp)
-                    )
-
-                    Spacer(
-                        modifier = Modifier.width(8.dp)
-                    )
-
-                    Text(
-
-                        text = "Registrar gasto",
-
-                        color = InicioAzulOscuro,
-
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                TextButton(onClick = onVerGastos, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text("Ver gastos", color = InicioAzulOscuro, fontWeight = FontWeight.SemiBold)
-                }
+                Icon(icono, null, Modifier.size(22.dp), tint = color)
             }
+            Column(Modifier.weight(1.8f)) {
+                Text(if (resumida) tipo else movimiento.titulo, color = InicioTexto, fontSize = 14.sp, lineHeight = 17.sp)
+                Text(movimiento.detalle, color = InicioGris, fontSize = 12.sp, lineHeight = 15.sp)
+            }
+            BasicText(
+                dinero(movimiento.montoPesos), Modifier.weight(1f), maxLines = 1, softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = 14.sp),
+                style = TextStyle(color = color, fontWeight = FontWeight.Medium, textAlign = TextAlign.End),
+            )
         }
     }
 }
 
-/**
- * TarjetaResumen es un componente reutilizable.
- *
- * Se utiliza para mostrar los cuatro
- * indicadores del resumen del día.
- *
- * Recibe:
- *
- * titulo: nombre del indicador.
- * valor: cantidad que debe mostrar.
- * icono: nombre del ícono.
- * fondoIcono: fondo del ícono.
- * colorIcono: color del ícono.
- */
+private data class AparienciaMovimiento(val tipo: String, val icono: ImageVector, val color: Color, val fondo: Color)
+
+/** Recuadro punteado para una sección sin datos. Nunca se rellena con datos de ejemplo. */
 @Composable
-private fun TarjetaResumen(
-    titulo: String,
-    valor: String,
-    icono: String,
-    fondoIcono: Color,
-    colorIcono: Color
-) {
-    val marco = Modifier
-        .fillMaxWidth()
-        // Altura mínima
-        .heightIn(min = 68.dp)
-        .border(
-            width = 1.dp,
-            color = InicioBorde,
-            shape = RoundedCornerShape(12.dp)
-        )
-        .padding(10.dp)
-
-    val iconoIndicador: @Composable () -> Unit = {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(fondoIcono),
-            contentAlignment = Alignment.Center
-        ) {
-            CafeIcon(
-                name = icono,
-                color = colorIcono,
-                modifier = Modifier.size(23.dp)
-            )
-        }
-    }
-
-    val informacion: @Composable (Modifier) -> Unit = { modifier ->
-        Column(modifier = modifier) {
-            // Nombre del indicador: máximo dos líneas; si aun así no cabe, puntos suspensivos.
-            Text(
-                text = titulo,
-                color = InicioGris,
-                fontSize = 11.sp,
-                lineHeight = 13.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            // Valor del indicador
-            Text(
-                text = valor,
-                color = InicioTexto,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-    }
-
-    // Si la etiqueta más larga de la grilla no cabe en una línea junto al ícono (pantalla pequeña o letra aumentada
-    // en Ajustes del teléfono), el ícono va encima del texto. Las cuatro tarjetas miden la misma etiqueta, así que
-    // cambian juntas y quedan alineadas: antes, con la letra a 1,1 y 375 dp, "Kg comprados" bajaba a dos líneas y
-    // su tarjeta quedaba más alta que "Kg vendidos". En un celular común con la letra normal se ve igual que antes.
-    val medidor = rememberTextMeasurer()
-    val estiloEtiqueta = LocalTextStyle.current.merge(TextStyle(fontSize = 11.sp, lineHeight = 13.sp))
-    val densidad = LocalDensity.current
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val anchoEtiqueta = with(densidad) {
-            medidor.measure(ETIQUETA_INDICADOR_MAS_LARGA, estiloEtiqueta).size.width.toDp()
-        }
-        // Lo que queda junto al ícono: tarjeta − relleno (2 × 10) − ícono (36) − separación (8).
-        val angosta = anchoEtiqueta > maxWidth - 64.dp
-        if (angosta) {
-            Column(
-                modifier = marco,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                iconoIndicador()
-                informacion(Modifier.fillMaxWidth())
+internal fun MensajeVacioInicio(texto: String) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 50.dp)
+            .drawBehind {
+                drawRoundRect(
+                    InicioBorde, cornerRadius = CornerRadius(12.dp.toPx()),
+                    style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))),
+                )
             }
-        } else {
-            Row(
-                modifier = marco,
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                iconoIndicador()
-                informacion(Modifier.weight(1f))
-            }
-        }
+            .padding(12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(texto, color = InicioGris, fontSize = 13.sp, textAlign = TextAlign.Center)
     }
 }
-
-// La etiqueta más larga del resumen del día: decide si las cuatro tarjetas llevan el ícono al lado o encima.
-internal const val ETIQUETA_INDICADOR_MAS_LARGA = "Kg comprados"

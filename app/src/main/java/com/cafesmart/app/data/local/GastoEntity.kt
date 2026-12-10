@@ -11,7 +11,8 @@ import androidx.room.PrimaryKey
 
 /**
  * - tipo, estadoPago y aplicaA: el nombre del enum como texto (TipoGasto, EstadoPago, AplicaGasto).
- * - monto: pesos enteros. fecha: milisegundos UTC (fechaAMilis / milisAFecha).
+ * - monto: pesos enteros.
+ * - fecha: día elegido en UTC. Los registros nuevos incluyen la hora local de registro.
  * - secadoId: el secado al que pertenece el gasto (null si no es de secado). Con RESTRICT no se puede
  *   borrar un secado mientras tenga gastos (igual que sublote.secado_id).
  */

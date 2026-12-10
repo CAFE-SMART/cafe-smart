@@ -122,6 +122,19 @@ class TrazabilidadSubloteTest {
         assertEquals(Fecha(3, 6, 2026), enUtc.first { it.tipo == TipoMovimientoSublote.AJUSTE_PESO }.fecha)
     }
 
+    @Test fun enElMismoDiaElAjusteSeOrdenaPorLaHoraLocalComoLasVentas() {
+        // Ajuste a las 14:00 de Colombia (19:00 UTC) y venta a las 18:00: las ventas guardan el día más la hora local.
+        val venta = VentaMovimientoFila(dia(2) + 18 * 3_600_000L, 5.0, 20_000, "María")
+        val r = armarMovimientos(
+            item(), null, listOf(venta), emptyList(),
+            listOf(ajuste(dia(2) + 19 * 3_600_000L, 10.0, 9.0)), emptyList(), colombia,
+        )
+        assertEquals(
+            listOf(TipoMovimientoSublote.VENTA, TipoMovimientoSublote.AJUSTE_PESO, TipoMovimientoSublote.COMPRA),
+            r.map { it.tipo },
+        )
+    }
+
     @Test fun ventaSinClienteQuedaSinTercero() {
         val v = armar(ventas = listOf(venta(3, 10.0, cliente = null))).first { it.tipo == TipoMovimientoSublote.VENTA }
         assertEquals(null, v.tercero)

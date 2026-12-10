@@ -1,291 +1,186 @@
-
 package com.cafesmart.app.ui.home
 
-// Componentes para fondos, bordes y acciones de clic
-
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.cafesmart.app.R
 import com.cafesmart.app.ui.components.AppBottomBar
+import com.cafesmart.app.ui.components.ContinueButton
 import com.cafesmart.app.ui.theme.CafesmartTheme
-import androidx.compose.ui.platform.testTag
 import com.cafesmart.app.viewmodel.home.HomeUiState
+import com.cafesmart.app.viewmodel.home.MOVIMIENTOS_EN_INICIO
+import com.cafesmart.app.viewmodel.home.SUBLOTES_EN_INICIO
 import com.cafesmart.app.viewmodel.inventory.resumirInventario
 
-// Permite redondear números decimales
-
-/**
- * Estos colores definen la apariencia de Home.
- *
- * private significa que solamente pueden
- * utilizarse dentro de este archivo.
- */
-
-// Azul principal de la aplicación
-internal val InicioAzul = Color(0xFF2458D3)
-
-// Azul utilizado para textos y botones destacados
-internal val InicioAzulOscuro = Color(0xFF203D91)
-
-// Azul claro para el degradado del encabezado
-internal val InicioAzulClaro = Color(0xFF3889F8)
-
-private val Fondo = Color(0xFFF3F5FB)
-
-internal val InicioTexto = Color(0xFF1D293F)
-
+// Colores de Inicio. internal permite usarlos en los demás archivos de ui/home (Home*.kt)
+// y el prefijo "Inicio" evita confundirlos con los del tema.
+internal val InicioFondo = Color(0xFFF5F6FB)
+internal val InicioTexto = Color(0xFF182338)
 internal val InicioGris = Color(0xFF62738D)
-
-internal val InicioVerde = Color(0xFF008767)
-
-internal val InicioBorde = Color(0xFFE5EBF3)
-
-// Ya no hay sublotes inventados: Inicio recibe HomeUiState (viewmodel/home/HomeViewModel.kt), armado con los
-// datos Room de la cuenta activa y con las mismas reglas que Inventario (resumirInventario).
+internal val InicioAzul = Color(0xFF1D4ED8)
+internal val InicioVerde = Color(0xFF15803D)
+internal val InicioAmbar = Color(0xFFB45309)
+internal val InicioRojo = Color(0xFFDC2626)
+internal val InicioBorde = Color(0xFFDBE3F0)
 
 /**
- * HomeScreen representa la pantalla de inicio
- * de la aplicación Café Smart.
+ * HomeScreen representa la pantalla de inicio.
  *
- * Incluye las siguientes secciones:
+ * No lee datos por su cuenta: recibe HomeUiState (viewmodel/home/HomeViewModel.kt), armado con los datos
+ * Room de la cuenta activa y con las mismas reglas que Inventario.
  *
- * - Encabezado de bienvenida.
- * - Resumen del día.
- * - Capacidad de la bodega.
- * - Sublotes más antiguos.
- * - Barra de navegación inferior.
+ * Los parámetros on... son callbacks: la pantalla solo avisa qué se pulsó y la navegación decide a dónde ir.
  *
- * También permite ejecutar acciones
- * relacionadas con cada sección.
- *
- * IMPORTANTE:
- *
- * Los parámetros onSalir, onActualizar,
- * onRegistrarGasto y los demás son callbacks.
- *
- * Un callback es una función que se ejecuta
- * cuando el usuario realiza una acción.
- *
- * () -> Unit representa una función
- * que no recibe parámetros.
- *
- * (Int) -> Unit recibe un número entero.
- *
- * (String) -> Unit recibe un texto.
- *
- * = {} significa que, por defecto,
- * la función no realiza ninguna acción.
+ * Muestra, según el estado: cargando o error, el inicio vacío (sin ninguna compra) o las tres secciones.
  */
 @Composable
 fun HomeScreen(
-
-    // Datos de la cuenta (Room). Por defecto, una cuenta vacía y sin bodega configurada.
     estado: HomeUiState = HomeUiState(resumirInventario(emptyList(), 0.0), cargando = false),
-
-    // Acción para salir
     onSalir: () -> Unit = {},
-
-    // Acción para actualizar la información
-    onActualizar: () -> Unit = {},
-
-    // Acción para registrar un gasto
-    onRegistrarGasto: () -> Unit = {},
-    onVerGastos: () -> Unit = {},
-
-    // Acción para ajustar la capacidad de bodega
-    onAjustarBodega: () -> Unit = {},
-
-    // Acción para consultar todos los sublotes
+    onRegistrarCompra: () -> Unit = {},
+    onVerHoy: () -> Unit = {},
     onVerSublotes: () -> Unit = {},
-
-    // Acción para abrir un sublote determinado
     onAbrirSublote: (Long) -> Unit = {},
-
-    // "Reintentar" del estado de error
     onReintentar: () -> Unit = {},
-
-    // Acción para navegar a otras pantallas
-    onNavegar: (String) -> Unit = {}
+    onNavegar: (String) -> Unit = {},
 ) {
-
-    // Home es siempre la pestaña "inicio": las demás pestañas abren otras rutas
-    // del NavHost, así que la barra no guarda una selección propia.
-    val seccionSeleccionada = "inicio"
-
-    /**
-     * Scaffold organiza los componentes
-     * principales de la interfaz.
-     *
-     * Permite definir:
-     *
-     * - Color de fondo.
-     * - Barra inferior.
-     * - Contenido principal.
-     */
     Scaffold(
-
-        containerColor = Fondo,
-
-        bottomBar = {
-
-            /**
-             * AppBottomBar es un componente
-             * reutilizable del proyecto.
-             *
-             * Muestra las opciones de navegación
-             * de la aplicación Café Smart.
-             */
-            AppBottomBar(
-
-                // Ruta que está seleccionada
-                selectedRoute = seccionSeleccionada,
-
-                // Acción cuando se pulsa una opción
-                onNavigate = { ruta ->
-
-                    // Informa a la aplicación
-                    // sobre la ruta seleccionada
-                    onNavegar(ruta)
+        containerColor = InicioFondo,
+        bottomBar = { AppBottomBar(selectedRoute = "inicio", onNavigate = onNavegar) },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            EncabezadoInicio(onSalir)
+            when {
+                estado.error != null || estado.cargando -> EstadoCargaInicio(estado, onReintentar)
+                !estado.tieneCompras -> InicioSinCompras(onRegistrarCompra)
+                // LazyColumn desplaza el contenido cuando no cabe (por ejemplo, con la letra grande).
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxSize().testTag("inicio_lista"),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 30.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(32.dp),
+                ) {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TituloSeccion("Resumen de hoy", "Ver más", onVerHoy)
+                            ResumenDeHoy(estado, mostrarBodega = true)
+                        }
+                    }
+                    item {
+                        Column(
+                            modifier = Modifier.testTag("inicio_movimientos"),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            TituloSeccion("Movimientos de hoy", "Ver todos", onVerHoy)
+                            if (estado.movimientos.isEmpty()) {
+                                MensajeVacioInicio("Sin movimientos hoy")
+                            } else {
+                                estado.movimientos.take(MOVIMIENTOS_EN_INICIO).forEach { FilaMovimientoHoy(it, resumida = true) }
+                            }
+                        }
+                    }
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TituloSeccion("Café más antiguo", "Ver todos", onVerSublotes)
+                            if (estado.sublotesAntiguos.isEmpty()) {
+                                MensajeVacioInicio(SIN_CAFE_INVENTARIO)
+                            } else {
+                                estado.sublotesAntiguos.take(SUBLOTES_EN_INICIO).forEach { sublote ->
+                                    FilaSublote(sublote) { onAbrirSublote(sublote.id) }
+                                }
+                            }
+                        }
+                    }
                 }
-            )
-        }
-
-    ) { innerPadding ->
-
-        /**
-         * LazyColumn organiza las diferentes
-         * secciones verticalmente.
-         *
-         * A diferencia de Column con verticalScroll,
-         * LazyColumn compone los elementos
-         * cuando son necesarios.
-         *
-         * Esto facilita el desplazamiento
-         * y permite ampliar la pantalla.
-         *
-         * innerPadding evita que el contenido
-         * quede detrás de la barra inferior.
-         *
-         * item() agrega una sección a la lista.
-         *
-         * key identifica cada sección
-         * mediante una clave estable.
-         */
-        LazyColumn(
-
-            modifier = Modifier
-
-                .fillMaxSize()
-                .testTag("inicio_lista")
-
-                // Respeta el espacio del Scaffold
-                .padding(innerPadding),
-
-            contentPadding = PaddingValues(
-                bottom = 24.dp
-            )
-
-        ) {
-
-            item(key = "encabezado") {
-
-                EncabezadoInicio(
-
-                    onSalir = onSalir,
-
-                    onActualizar = onActualizar,
-
-                    actualizando = estado.actualizando
-                )
-            }
-
-            item(key = "resumen") {
-
-                ResumenDelDia(
-
-                    delDia = estado.delDia,
-                    ventasHoy = estado.indicadores.ventas?.ventas,
-                    kgVendidosHoy = estado.indicadores.ventas?.kgVendidos,
-
-                    onRegistrarGasto = onRegistrarGasto,
-                    onVerGastos = onVerGastos
-                )
-            }
-
-            item(key = "movimientos_recientes") {
-                MovimientosRecientesInicio(
-                    estado = com.cafesmart.app.viewmodel.home.estadoMovimientosInicio(
-                        estado.cargando, estado.error, estado.movimientos, estado.hoy,
-                    ),
-                    ventasConectadas = estado.indicadores.ventas != null,
-                    onReintentar = onReintentar,
-                )
-            }
-
-            item(key = "bodega") {
-
-                CapacidadBodega(
-
-                    inventario = estado.inventario,
-
-                    onAjustarBodega = onAjustarBodega
-                )
-            }
-
-            item(key = "sublotes") {
-
-                SublotesAntiguos(
-
-                    estado = estado,
-
-                    onReintentar = onReintentar,
-
-                    onVerSublotes = onVerSublotes,
-
-                    onAbrirSublote = onAbrirSublote
-                )
             }
         }
     }
 }
 
+/** Mientras Room responde se ve un indicador; si falla, el mensaje con "Reintentar". */
+@Composable
+internal fun EstadoCargaInicio(estado: HomeUiState, onReintentar: () -> Unit) {
+    Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+        if (estado.error != null) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(estado.error, color = InicioTexto, textAlign = TextAlign.Center)
+                TextButton(onClick = onReintentar, modifier = Modifier.testTag("inicio_reintentar")) {
+                    Text("Reintentar")
+                }
+            }
+        } else {
+            CircularProgressIndicator(Modifier.size(28.dp).testTag("inicio_cargando"), color = InicioAzul)
+        }
+    }
+}
+
 /**
- * HomeScreenPreview permite visualizar
- * la pantalla principal directamente
- * en Android Studio.
- *
- * No necesita ejecutar MainActivity.
- *
- * Configuración:
- *
- * - Nombre: Inicio - Panel principal.
- * - Fondo visible.
- * - Ancho: 390 dp.
- * - Alto: 844 dp.
- *
- * CafesmartTheme aplica el tema
- * visual compartido del proyecto.
+ * Inicio de una cuenta sin compras: ilustración, explicación y botón para registrar la primera.
+ * heightIn + verticalScroll lo dejan centrado y desplazable si no cabe.
  */
-@Preview(
+@Composable
+private fun InicioSinCompras(onRegistrarCompra: () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight)
+                .padding(horizontal = 24.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            IlustracionPrimeraCompra()
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "Registra tu primera compra", color = InicioTexto, fontSize = 24.sp,
+                fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Para ver tu inventario y empezar a vender.", color = InicioGris, fontSize = 16.sp,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(16.dp))
+            ContinueButton(text = "Registrar compra", onClick = onRegistrarCompra, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
 
-    name = "Inicio - Panel principal",
+/** Anillo punteado dibujado con Canvas (como el vacío de Inventario) y, encima, la taza. */
+@Composable
+private fun IlustracionPrimeraCompra() {
+    Box(Modifier.size(230.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val grosor = 2.dp.toPx()
+            drawCircle(
+                color = Color(0xFFBFDBFE),
+                radius = (size.minDimension - grosor) / 2,
+                style = Stroke(grosor, pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 7.dp.toPx()))),
+            )
+        }
+        Image(painterResource(R.drawable.inicio_taza), contentDescription = null, Modifier.fillMaxSize())
+    }
+}
 
-    showBackground = true,
-
-    widthDp = 390,
-
-    heightDp = 844
-)
+@Preview(widthDp = 390, heightDp = 844)
 @Composable
 private fun HomeScreenPreview() {
-
-    CafesmartTheme {
-
-        HomeScreen()
-    }
+    CafesmartTheme { HomeScreen() }
 }

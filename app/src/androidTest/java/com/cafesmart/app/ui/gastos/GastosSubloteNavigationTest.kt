@@ -70,7 +70,7 @@ class GastosSubloteNavigationTest {
                 nav.navigate(Routes.HOME) { popUpTo(Routes.SPLASH) { inclusive = true } }
             }
         }
-        compose.onNodeWithText("Registrar gasto").assertExists()
+        compose.onNodeWithText("Bienvenido a").assertExists()
         compose.runOnIdle {
             val factory = object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")

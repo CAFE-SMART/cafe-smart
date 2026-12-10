@@ -38,7 +38,6 @@ import com.cafesmart.app.data.borradores.AlmacenBorradoresPreferencias
 import com.cafesmart.app.data.borradores.BorradorDeOperacion
 import com.cafesmart.app.data.borradores.TipoOperacion
 import com.cafesmart.app.data.borradores.claveBorrador
-import com.cafesmart.app.data.finanzas.OrigenFinancieroRoom
 import com.cafesmart.app.data.inventario.AjusteSubloteRepository
 import com.cafesmart.app.data.inventario.InventoryRepository
 import com.cafesmart.app.data.inventario.MovimientosSubloteRepository
@@ -82,7 +81,6 @@ import com.cafesmart.app.ui.components.AppErrorDialog
 import com.cafesmart.app.ui.components.AvisoUi
 import com.cafesmart.app.ui.gastos.GastosRoute
 import com.cafesmart.app.ui.gastos.GastosSubloteRoute
-import com.cafesmart.app.ui.home.HomeScreen
 import com.cafesmart.app.ui.inventory.AjusteSubloteRoute
 import com.cafesmart.app.ui.inventory.CalidadesTipoScreen
 import com.cafesmart.app.ui.inventory.DetalleSubloteRoute
@@ -97,7 +95,6 @@ import com.cafesmart.app.viewmodel.auth.AuthPage
 import com.cafesmart.app.viewmodel.auth.AuthViewModel
 import com.cafesmart.app.viewmodel.auth.RecuperarContrasenaViewModel
 import com.cafesmart.app.viewmodel.auth.RegistrationData
-import com.cafesmart.app.viewmodel.home.HomeViewModel
 import com.cafesmart.app.viewmodel.inventory.InventoryViewModel
 import com.cafesmart.app.viewmodel.inventory.tipoCafeDesdeRuta
 import com.cafesmart.app.viewmodel.purchase.PurchaseViewModel
@@ -507,69 +504,7 @@ fun AppNavHost(
         }
 
         // ── Inicio ──────────────────────────────────────────
-        composable(Routes.HOME) {
-            var showLogoutConfirmation by remember { mutableStateOf(false) }
-
-            // Datos reales de Room: los mismos sublotes, capacidad y peso del bulto que Inventario, y las compras
-            // guardadas para el "Resumen del día". Se actualiza solo cuando Compras (o Gastos) guarda algo.
-            val homeViewModel: HomeViewModel = viewModel {
-                HomeViewModel(
-                    inventario = inventario,
-                    compras = AppDatabase.obtener(context).compraDao().observarTodas(),
-                    negocios = negocios,
-                    uid = FirebaseSessionGateway.usuarioActual()?.uid,
-                    nombresProductores = { AppDatabase.obtener(context).productorDao().listar().associate { it.id to it.nombre } },
-                    // Ventas en Room (PR #43), con el costo y los gastos de cada sublote vendido (mismo cálculo del Resumen).
-                    ventas = { OrigenFinancieroRoom.de(context).ventas() },
-                )
-            }
-            val homeState by homeViewModel.uiState.collectAsState()
-            // Al volver a Inicio (desde otra app o pantalla), si ya es otro día se recalculan los indicadores de hoy.
-            val ciclo = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-            DisposableEffect(ciclo) {
-                val oyente = androidx.lifecycle.LifecycleEventObserver { _, evento ->
-                    if (evento == androidx.lifecycle.Lifecycle.Event.ON_RESUME) homeViewModel.revisarDia()
-                }
-                ciclo.addObserver(oyente)
-                onDispose { ciclo.removeObserver(oyente) }
-            }
-
-            HomeScreen(
-                estado = homeState,
-                onReintentar = homeViewModel::reintentar,
-                onSalir = { showLogoutConfirmation = true },
-                onRegistrarGasto = { navController.navigateTo(Routes.EXPENSE_NEW) },
-                onVerGastos = { navController.navigateTo(Routes.EXPENSES) },
-                // "Ver todos" no tiene un grupo concreto: abre el Resumen de inventario.
-                onVerSublotes = { navController.navigateTo(Routes.INVENTORY) },
-                // La barra inferior manda el nombre de la pestaña.
-                onNavegar = { destino ->
-                    when (destino) {
-                        "compras" -> navController.navigateTo(Routes.PURCHASE_STEP1)
-                        "inventario" -> navController.navigateTo(Routes.INVENTORY)
-                        "ventas" -> navController.navigateTo(Routes.SALE_STEP1)
-                        "ajustes" -> navController.navigateTo(Routes.SETTINGS)
-                    }
-                },
-                // Vuelve a leer Room (inventario, compras y nombres de productores).
-                onActualizar = homeViewModel::actualizar,
-                onAjustarBodega = { navController.navigateTo(Routes.SETTINGS_WAREHOUSE) },
-                // Abre el detalle del sublote real que se tocó (su id de Room).
-                onAbrirSublote = { id -> navController.navigateTo(Routes.inventoryDetail(id.toString())) }
-            )
-
-            if (showLogoutConfirmation) {
-                ConfirmDestructiveDialog(
-                    title = "Cerrar sesión",
-                    message = "¿Deseas salir de tu cuenta y volver al inicio de sesión?",
-                    onConfirm = {
-                        showLogoutConfirmation = false
-                        cerrarSesion()
-                    },
-                    onDismiss = { showLogoutConfirmation = false }
-                )
-            }
-        }
+        grafoInicio(navController, context, cerrarSesion, inventarioPorCuenta, negociosPorCuenta)
 
         // ── Inventario ──────────────────────────────────────
         composable(Routes.INVENTORY) {
@@ -836,6 +771,7 @@ fun AppNavHost(
 }
 
 private const val AVISO_NEGOCIO_SIN_GUARDAR = "No se pudo guardar la información del negocio. Inténtalo nuevamente."
+
 /** La Activity que contiene este contexto (Credential Manager la necesita para abrir el selector de Google). */
 private fun Context.actividad(): Activity? {
     var actual: Context? = this

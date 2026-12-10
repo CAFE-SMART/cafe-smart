@@ -82,7 +82,8 @@ class GastosFlowTest {
                 nav.usarGastosEnMemoria()
             }
         }
-        texto("Registrar gasto").performScrollTo().performClick()
+        texto("Ajustes").performClick()
+        texto("Registrar\ngasto").performScrollTo().performClick()
         texto("Registro de Gastos").assertIsDisplayed()
         captura("G01-registro")
     }
@@ -96,7 +97,8 @@ class GastosFlowTest {
                 nav.usarGastosEnMemoria()
             }
         }
-        texto("Ver gastos").performScrollTo().performClick()
+        texto("Ajustes").performClick()
+        texto("Ver\ngastos").performScrollTo().performClick()
         texto("Gastos generales").assertIsDisplayed(); captura("G02-lista-vacia")
         texto("Registrar gasto").performClick(); texto("Registro de Gastos").assertIsDisplayed()
     }
@@ -177,7 +179,7 @@ class GastosFlowTest {
         texto("Regresar").performClick(); campo(0).performScrollTo().assertTextEquals("Transporte de prueba")
     }
 
-    @Test fun G16_guardadoDesdeHomeEnNavegacionReal() {
+    @Test fun G16_guardadoDesdeAjustesEnNavegacionReal() {
         compose.setContent {
             val nav = rememberNavController()
             CafesmartTheme { Scaffold { padding -> AppNavHost(modifier = Modifier.padding(padding), navController = nav) } }
@@ -187,11 +189,17 @@ class GastosFlowTest {
                 nav.usarGastosEnMemoria()
             }
         }
-        texto("Registrar gasto").performScrollTo().performClick(); llenar(); guardar()
+        texto("Ajustes").performClick()
+        texto("Registrar\ngasto").performScrollTo().performClick()
+        llenar()
+        guardar()
         texto("Registrar gasto").performClick()
         texto("Ver gastos").assertIsDisplayed().performClick()
         texto("Gastos generales").assertIsDisplayed(); texto("Transporte de prueba").assertIsDisplayed()
         captura("G16-lista-navegacion-real")
+        compose.onNodeWithContentDescription("Volver").performClick()
+        texto("Ver\ngastos").assertIsDisplayed().performClick()
+        texto("Gastos generales").assertIsDisplayed()
         texto("Registrar gasto").performScrollTo().performClick()
         // El placeholder también es texto accesible; se comprueba solo el valor editable.
         campo(0).assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))

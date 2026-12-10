@@ -12,7 +12,10 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.cafesmart.app.data.model.Fecha
+import com.cafesmart.app.data.model.Calidad
+import com.cafesmart.app.data.model.TipoCafe
+import com.cafesmart.app.viewmodel.home.ComprasDelDia
+import com.cafesmart.app.viewmodel.home.SubloteInicio
 import com.cafesmart.app.ui.theme.CafesmartTheme
 import com.cafesmart.app.viewmodel.home.HomeUiState
 import com.cafesmart.app.viewmodel.inventory.resumirInventario
@@ -21,51 +24,65 @@ import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 
-// Las etiquetas del resumen del día se leen completas con la letra del teléfono aumentada y en pantallas pequeñas.
-// En un Xiaomi, con letra 1,5 o con pantalla de 320 dp, "Kg comprados" se cortaba como "Kg compra…".
 class HomeIndicadoresLetraGrandeTest {
     @get:Rule val compose = createComposeRule()
 
-    // Las dos etiquetas largas de la segunda fila; "Compras" y "Ventas" caben de sobra.
-    private val etiquetas = listOf("Kg comprados", "Kg vendidos")
+    private val textos = listOf("Compré", "Vendí", "Gasté", "5.000 kg", "12345,5 kg", "$ 1.250.000")
 
-    // unaLinea: con la letra normal o la ampliada a 1,1 cada etiqueta cabe en una línea. Antes "Kg comprados"
-    // bajaba a dos líneas junto al ícono y su tarjeta quedaba más alta que la de "Kg vendidos".
-    private fun comprobarSinCorte(escala: Float, anchoPantalla: Dp = 375.dp, unaLinea: Boolean = false) {
+    private fun comprobarSinCorte(escala: Float, anchoPantalla: Dp = 375.dp) {
         compose.setContent {
             val densidad = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(densidad.density, escala)) {
                 CafesmartTheme {
                     Box(Modifier.width(anchoPantalla)) {
-                        HomeScreen(estado = HomeUiState(resumirInventario(emptyList(), 0.0), hoy = Fecha(28, 11, 2026)))
+                        HomeScreen(estado = HomeUiState(
+                            resumirInventario(emptyList(), 10_000.0), tieneCompras = true, cargando = false,
+                            delDia = ComprasDelDia(6, 5_000.0, 1), kgVendidos = 12_345.5,
+                            gastosDeHoy = 1_250_000,
+                        ))
                     }
                 }
             }
         }
-        for (etiqueta in etiquetas) {
-            val resultados = mutableListOf<TextLayoutResult>()
-            compose.onNodeWithText(etiqueta, useUnmergedTree = true)
-                .fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(resultados)
-            // El defecto era el texto recortado con puntos suspensivos ("Kg compra…"). hasVisualOverflow no
-            // sirve aquí: también se activa por el interlineado ajustado (13 sp) aunque no se corte nada.
-            val texto = resultados.single()
-            assertFalse(
-                "«$etiqueta» se corta con letra $escala y pantalla de $anchoPantalla",
-                texto.isLineEllipsized(texto.lineCount - 1)
-            )
-            if (unaLinea) assertEquals("«$etiqueta» con letra $escala y pantalla de $anchoPantalla", 1, texto.lineCount)
-        }
+        for (texto in textos) comprobarTexto(texto, "Inicio con letra $escala y pantalla de $anchoPantalla")
     }
 
-    @Test fun letraNormal() = comprobarSinCorte(1.0f, unaLinea = true)
+    @Test fun letraNormal() = comprobarSinCorte(1.0f)
 
-    @Test fun letraDelTelefonoDeLaUsuaria() = comprobarSinCorte(1.1f, unaLinea = true)
+    @Test fun letraDelTelefonoDeLaUsuaria() = comprobarSinCorte(1.1f)
 
     @Test fun letraGrande() = comprobarSinCorte(1.5f)
 
-    @Test fun letraMaxima() = comprobarSinCorte(2.0f)
+    @Test fun letraMaximaEnPantallaPequena() = comprobarSinCorte(2.0f, anchoPantalla = 320.dp)
 
-    @Test fun pantallaPequena() = comprobarSinCorte(1.0f, anchoPantalla = 320.dp, unaLinea = true)
+    @Test fun pantallaPequena() = comprobarSinCorte(1.0f, anchoPantalla = 320.dp)
 
-    @Test fun pantallaPequenaConLaLetraDeLaUsuaria() = comprobarSinCorte(1.1f, anchoPantalla = 320.dp, unaLinea = true)
+    @Test fun pantallaPequenaConLaLetraDeLaUsuaria() = comprobarSinCorte(1.1f, anchoPantalla = 320.dp)
+
+    // Fila de "Café más antiguo" con el peor caso: letra máxima, pantalla pequeña y textos largos.
+    @Test fun filaDeSubloteConLetraMaxima() {
+        compose.setContent {
+            val densidad = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(densidad.density, 2.0f)) {
+                CafesmartTheme {
+                    Box(Modifier.width(288.dp)) {
+                        FilaSublote(SubloteInicio(128, TipoCafe.TRILLADO, Calidad.REGULAR, 365, 12_345.5), onClick = {})
+                    }
+                }
+            }
+        }
+        for (texto in listOf("#128", "12345,5 kg", "Hace 365 días", "Trillado", "Regular")) {
+            comprobarTexto(texto, "la fila del sublote")
+        }
+    }
+
+    private fun comprobarTexto(texto: String, donde: String) {
+        val resultados = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(texto, useUnmergedTree = true)
+            .fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(resultados)
+        val layout = resultados.single()
+        assertFalse("«$texto» se corta en $donde", layout.didOverflowWidth)
+        assertFalse("«$texto» se elide en $donde", layout.isLineEllipsized(0))
+        assertEquals(1, layout.lineCount)
+    }
 }
