@@ -3,234 +3,61 @@ package com.cafesmart.app.ui.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.cafesmart.app.ui.components.CafeIcon
-import androidx.compose.ui.platform.testTag
+import com.cafesmart.app.ui.components.AppIcons
 
 /**
- * EncabezadoInicio muestra:
+ * Encabezado azul de Inicio: saludo, nombre de la app y botón "Salir".
  *
- * - Mensaje de bienvenida.
- * - Nombre de Café Smart.
- * - Botón de actualizar.
- * - Botón de salir.
- * - Indicador visual de conexión.
+ * onSalir: callback que se ejecuta al pulsar "Salir" (la navegación pide la confirmación).
  *
- * Utiliza un fondo con degradado azul.
+ * El fondo es un degradado diagonal y solo las esquinas de abajo son redondeadas.
  */
 @Composable
-internal fun EncabezadoInicio(
-
-    onSalir: () -> Unit,
-
-    onActualizar: () -> Unit,
-
-    // true mientras se vuelve a leer Room: se ve un indicador y el botón no repite la lectura.
-    actualizando: Boolean = false
-) {
-
-    Column(
-
+internal fun EncabezadoInicio(onSalir: () -> Unit) {
+    Row(
         modifier = Modifier
-
             .fillMaxWidth()
-
-            // Redondea las esquinas inferiores
-            .clip(
-
-                RoundedCornerShape(
-
-                    bottomStart = 22.dp,
-
-                    bottomEnd = 22.dp
-                )
-            )
-
-            // Aplica el degradado de colores
-            .background(
-
-                Brush.linearGradient(
-
-                    listOf(
-                        InicioAzulOscuro,
-                        InicioAzulClaro,
-                        InicioAzul
-                    )
-                )
-            )
-
-            // Espacios internos del encabezado
-            .padding(
-
-                start = 16.dp,
-
-                end = 16.dp,
-
-                top = 12.dp,
-
-                bottom = 16.dp
-            )
-
+            .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
+            .background(Brush.linearGradient(
+                listOf(Color(0xFF1E3A8A), Color(0xFF3B82F6)),
+                start = Offset(0f, Float.POSITIVE_INFINITY),
+                end = Offset(Float.POSITIVE_INFINITY, 0f),
+            ))
+            .heightIn(min = 96.dp)
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-
+        Column(Modifier.weight(1f)) {
+            Text("Bienvenido a", color = Color(0xFFC7D2FE), fontSize = 14.sp)
+            Text("Café Smart", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        }
         Row(
-
-            modifier = Modifier.fillMaxWidth(),
-
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier
+                .heightIn(min = 40.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color.White)
+                .clickable(role = Role.Button, onClick = onSalir)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-
-            Column(
-
-                /**
-                 * weight(1f) permite ocupar
-                 * el espacio disponible y dejar
-                 * lugar para los botones.
-                 */
-                modifier = Modifier.weight(1f)
-            ) {
-
-                Text(
-
-                    text = "Bienvenido a",
-
-                    color = Color.White.copy(
-                        alpha = 0.8f
-                    ),
-
-                    fontSize = 13.sp
-                )
-
-                Text(
-
-                    text = "Café Smart",
-
-                    color = Color.White,
-
-                    fontSize = 23.sp,
-
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            /**
-             * Permite solicitar la actualización
-             * de la información del panel.
-             *
-             * La carga real de datos depende
-             * de la función onActualizar.
-             */
-            Box(
-
-                modifier = Modifier
-
-                    .size(42.dp)
-
-                    .clip(CircleShape)
-
-                    .background(
-
-                        Color.White.copy(
-                            alpha = 0.17f
-                        )
-                    )
-
-                    // Descripción para accesibilidad
-                    .semantics {
-                        contentDescription = if (actualizando) "Actualizando panel" else "Actualizar panel"
-                    }
-
-                    // Ejecuta la acción al pulsar (no mientras ya está actualizando)
-                    .clickable(
-                        enabled = !actualizando,
-                        onClick = onActualizar
-                    )
-                    .testTag("inicio_actualizar"),
-
-                contentAlignment = Alignment.Center
-            ) {
-
-                if (actualizando) {
-                    CircularProgressIndicator(
-                        color = Color.White, strokeWidth = 2.dp,
-                        modifier = Modifier.size(22.dp).testTag("inicio_actualizando")
-                    )
-                } else {
-                    CafeIcon(
-
-                        name = "actualizar",
-
-                        color = Color.White,
-
-                        modifier = Modifier.size(23.dp)
-                    )
-                }
-            }
-
-            Spacer(
-                modifier = Modifier.width(8.dp)
-            )
-
-            /**
-             * Permite ejecutar la acción de salida.
-             *
-             * La navegación real se controla
-             * mediante onSalir.
-             */
-            Button(
-
-                onClick = onSalir,
-
-                shape = RoundedCornerShape(12.dp),
-
-                colors = ButtonDefaults.buttonColors(
-
-                    containerColor = Color.White.copy(alpha = 0.17f)
-                ),
-
-                contentPadding = PaddingValues(
-
-                    horizontal = 12.dp,
-
-                    vertical = 8.dp
-                )
-            ) {
-
-                CafeIcon(
-
-                    name = "salir",
-
-                    color = Color.White,
-
-                    modifier = Modifier.size(20.dp)
-                )
-
-                Spacer(
-                    modifier = Modifier.width(6.dp)
-                )
-
-                Text(
-
-                    text = "Salir",
-
-                    color = Color.White,
-
-                    fontWeight = FontWeight.Bold
-                )
-            }
+            Icon(AppIcons.Logout, null, Modifier.size(20.dp), tint = InicioRojo)
+            Text("Salir", color = InicioRojo, fontSize = 15.sp, fontWeight = FontWeight.Medium)
         }
     }
 }

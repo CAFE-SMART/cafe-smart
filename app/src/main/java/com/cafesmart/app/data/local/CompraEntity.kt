@@ -11,7 +11,7 @@ import androidx.room.PrimaryKey
 /**
  * - productorId: null = compra "Sin registrar" (no hay productor ficticio). Si hay productor, no se
  *   puede borrar mientras tenga compras (RESTRICT) para no perder el historial.
- * - fecha: milisegundos en UTC a medianoche. Se convierte con fechaAMilis / milisAFecha.
+ * - fecha: día elegido en UTC. Los registros nuevos incluyen la hora local de registro.
  * - totalPagado: pesos enteros, "foto" de lo pagado al confirmar (no cambia si se edita un sublote).
  */
 @Entity(

@@ -5,8 +5,8 @@ package com.cafesmart.app.data.model
 // y, según el Figma, los gastos asociados.
 //
 // - kg: siempre positivo (0 en un gasto). El signo lo dan esOrigen (suma) y el tipo (resta).
-// - instanteMillis: sirve para ordenar dentro del mismo día. Las fechas guardadas como día (compra, venta,
-//   secado, gasto) valen la medianoche UTC; el ajuste de peso guarda el instante real.
+// - instanteMillis: sirve para ordenar dentro del mismo día: el día en UTC más la hora local de registro
+//   (compra, venta, gasto y ajuste). Los registros antiguos y los secados valen la medianoche UTC.
 // - tercero: productor (compra) o cliente (venta); null = "Sin registrar".
 // - nota: motivo del ajuste o tipo del gasto (Transporte, Cargue...).
 enum class TipoMovimientoSublote { COMPRA, VENTA, SECADO, AJUSTE_PESO, GASTO }

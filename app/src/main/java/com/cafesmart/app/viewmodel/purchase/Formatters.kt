@@ -68,6 +68,14 @@ fun fechaAMilis(fecha: Fecha): Long {
     return calendario.timeInMillis
 }
 
+/** Conserva el día elegido y agrega la hora local de registro para ordenar operaciones de ese día. */
+internal fun fechaDeOperacionAMilis(fecha: Fecha, reloj: Calendar = Calendar.getInstance()): Long =
+    fechaAMilis(fecha) +
+        reloj.get(Calendar.HOUR_OF_DAY) * 3_600_000L +
+        reloj.get(Calendar.MINUTE) * 60_000L +
+        reloj.get(Calendar.SECOND) * 1_000L +
+        reloj.get(Calendar.MILLISECOND)
+
 fun milisAFecha(millis: Long): Fecha {
     val calendario = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
     // Se carga la fecha que entrega el calendario para leer dia, mes y anio.

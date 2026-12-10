@@ -7,6 +7,7 @@ import com.cafesmart.app.data.model.Productor
 import com.cafesmart.app.data.model.TipoCafe
 import com.cafesmart.app.data.model.TipoDocumento
 import com.cafesmart.app.viewmodel.purchase.fechaAMilis
+import com.cafesmart.app.viewmodel.purchase.milisAFecha
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -64,7 +65,7 @@ class PurchaseRepositoryTest {
         )
         val compra = base.compras.buscarPorId(compraId)!!
         assertEquals(2_360_000L, compra.totalPagado)
-        assertEquals(fechaAMilis(fecha), compra.fecha)
+        assertEquals(fecha, milisAFecha(compra.fecha))
     }
 
     @Test fun sinRegistrarGuardaProductorNuloYConProductorGuardaSuId() = runBlocking {

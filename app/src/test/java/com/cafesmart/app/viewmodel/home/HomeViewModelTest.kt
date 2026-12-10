@@ -71,18 +71,16 @@ class HomeViewModelTest {
         assertEquals(ComprasDelDia(0, 0.0, 0), e.delDia)
         assertTrue(e.sublotesAntiguos.isEmpty())
         assertEquals(0, e.cantidadSublotes)
-        // Movimientos recientes: estado vacío real, sin datos de ejemplo.
+        assertEquals(false, e.tieneCompras)
         assertTrue(e.movimientos.isEmpty())
-        assertEquals(EstadoMovimientosInicio.Vacio, estadoMovimientosInicio(e.cargando, e.error, e.movimientos, e.hoy))
     }
 
     @Test
-    fun conCuatroComprasInicioMuestraSoloLasTresMasRecientes() {
+    fun elDetalleConservaLasCuatroComprasDelDiaEnOrden() {
         repeat(4) { comprar(cafe("Verde", Calidad.BUENA, 10.0 + it)) }
         val e = inicio(NegocioDeLaCuenta(null)).uiState.value
-        val lista = estadoMovimientosInicio(e.cargando, e.error, e.movimientos, e.hoy) as EstadoMovimientosInicio.Lista
-        assertEquals(listOf("Café verde · 13 kg", "Café verde · 12 kg", "Café verde · 11 kg"), lista.movimientos.map { it.detalle })
-        assertEquals(false, lista.ningunoHoy)
+        assertEquals(listOf("Café verde · 13 kg", "Café verde · 12 kg", "Café verde · 11 kg", "Café verde · 10 kg"),
+            e.movimientos.map { it.detalle })
     }
 
     @Test
@@ -139,7 +137,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun sublotesMasAntiguosSonLosTresConCafeQueMasLlevanEnBodega() {
+    fun sublotesMasAntiguosIncluyeTodosLosDisponiblesYOrdenaPorFechaYCodigo() {
         val lote = Lote(1, TipoCafe.SECO, Calidad.REGULAR)
         fun s(id: Long, fecha: Fecha, kg: Double) = Sublote(id, 1, 1, null, 50.0, kg, 1_000, fecha)
         val lotes = listOf(LoteConSublotes(lote, listOf(
@@ -150,7 +148,7 @@ class HomeViewModelTest {
             s(5, hoy, 40.0),
         )))
         val r = sublotesMasAntiguos(lotes, hoy)
-        assertEquals(listOf(3L, 2L, 4L), r.map { it.id })
+        assertEquals(listOf(3L, 2L, 4L, 5L), r.map { it.id })
         assertEquals(52, r.first().diasEnBodega)
         assertEquals(TipoCafe.SECO, r.first().tipo)
     }

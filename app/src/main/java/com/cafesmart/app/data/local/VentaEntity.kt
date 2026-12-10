@@ -11,7 +11,7 @@ import androidx.room.PrimaryKey
 /**
  * - clienteId: null = venta "Sin registrar" (no hay cliente ficticio). Si hay cliente, no se
  *   puede borrar mientras tenga ventas (RESTRICT) para no perder el historial.
- * - fecha: milisegundos en UTC a medianoche. Se convierte con fechaAMilis / milisAFecha.
+ * - fecha: día elegido en UTC. Los registros nuevos incluyen la hora local de registro.
  * - totalRecibido: pesos enteros, "foto" de lo recibido al confirmar.
  */
 @Entity(

@@ -19,6 +19,7 @@ import com.cafesmart.app.data.model.TipoCafe
 import com.cafesmart.app.data.model.TipoDocumento
 import com.cafesmart.app.data.model.aPesos
 import com.cafesmart.app.viewmodel.purchase.fechaAMilis
+import com.cafesmart.app.viewmodel.purchase.fechaDeOperacionAMilis
 import com.cafesmart.app.viewmodel.purchase.totalDe
 
 // Acceso a los productores y a las compras guardadas. Es una interfaz para probar con JUnit sin Room
@@ -152,7 +153,7 @@ class RoomPurchaseRepository(
             val compraId = compraDao.insertar(
                 CompraEntity(
                     productorId = productorId,
-                    fecha = fechaMilis,
+                    fecha = fechaDeOperacionAMilis(fecha),
                     totalPagado = cafes.sumOf { totalDe(it) }.aPesos(),
                     operacionId = operacionId,
                 ),

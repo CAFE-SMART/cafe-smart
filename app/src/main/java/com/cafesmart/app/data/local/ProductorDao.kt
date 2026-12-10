@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ProductorDao {
@@ -14,6 +15,9 @@ interface ProductorDao {
     /** Todas las filas, de la más antigua a la más nueva. */
     @Query("SELECT * FROM productor ORDER BY id")
     suspend fun listar(): List<ProductorEntity>
+
+    @Query("SELECT * FROM productor ORDER BY id")
+    fun observarTodos(): Flow<List<ProductorEntity>>
 
     /** La fila con ese id, o null si no existe. */
     @Query("SELECT * FROM productor WHERE id = :id LIMIT 1")

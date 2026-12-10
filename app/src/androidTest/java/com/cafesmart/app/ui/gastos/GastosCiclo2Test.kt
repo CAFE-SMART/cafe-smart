@@ -57,7 +57,8 @@ class GastosCiclo2Test {
 
     @Test fun inicioListaVaciaEjemplosFiltrosYRegistro() {
         iniciar()
-        pulsar("Ver gastos")
+        compose.onNodeWithText("Ajustes").performClick()
+        pulsar("Ver\ngastos")
         compose.runOnIdle { assertEquals(Routes.EXPENSES, nav.currentDestination?.route) }
         compose.onNodeWithTag("gastos_lista").performScrollToNode(hasText("Aún no has registrado gastos"))
         compose.onNodeWithText("Aún no has registrado gastos").assertExists()
@@ -82,7 +83,8 @@ class GastosCiclo2Test {
 
     @Test fun seleccionMultipleGuardarYVolverConservaBorradorYReparto() {
         iniciar()
-        pulsar("Registrar gasto")
+        compose.onNodeWithText("Ajustes").performClick()
+        pulsar("Registrar\ngasto")
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("Transporte compartido")
         compose.onAllNodes(hasSetTextAction())[2].performTextInput("12000")
         pulsar("Asociar a sublotes")
@@ -115,7 +117,8 @@ class GastosCiclo2Test {
         }
         // Salir a Inicio y volver al formulario tampoco debe borrar el borrador.
         compose.runOnIdle { nav.popBackStack(Routes.HOME, false) }
-        pulsar("Registrar gasto")
+        compose.onNodeWithText("Ajustes").performClick()
+        pulsar("Registrar\ngasto")
         compose.onAllNodes(hasSetTextAction())[0].assertTextEquals("Transporte compartido")
         compose.runOnIdle {
             modelo().solicitarConfirmacion()

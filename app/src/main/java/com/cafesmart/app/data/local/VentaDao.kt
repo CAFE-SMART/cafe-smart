@@ -3,6 +3,16 @@ package com.cafesmart.app.data.local
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+data class VentaInicioFila(
+    val ventaId: Long,
+    val fecha: Long,
+    val cliente: String?,
+    val total: Long,
+    val pesoKg: Double,
+    val tipoCafe: String,
+)
 
 @Dao
 interface VentaDao {
@@ -21,6 +31,18 @@ interface VentaDao {
     /** Todos los renglones vendidos (sublote, kg y precio), para el Resumen financiero y el Inicio. */
     @Query("SELECT * FROM venta_sublote ORDER BY venta_id")
     suspend fun listarDetalles(): List<VentaSubloteEntity>
+
+    @Query("""
+        SELECT venta.id AS ventaId, venta.fecha, cliente.nombre AS cliente,
+               venta.total_recibido AS total, detalle.peso_kg AS pesoKg, lote.tipo_cafe AS tipoCafe
+        FROM venta
+        JOIN venta_sublote AS detalle ON detalle.venta_id = venta.id
+        JOIN sublote ON sublote.id = detalle.sublote_id
+        JOIN lote ON lote.id = sublote.lote_id
+        LEFT JOIN cliente ON cliente.id = venta.cliente_id
+        ORDER BY venta.fecha DESC, venta.id DESC, detalle.sublote_id
+    """)
+    fun observarParaInicio(): Flow<List<VentaInicioFila>>
 
     /** Cuántas ventas tiene registradas el cliente (para no borrar a quien tiene historial). */
     @Query("SELECT COUNT(*) FROM venta WHERE cliente_id = :clienteId")

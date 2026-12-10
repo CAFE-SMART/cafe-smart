@@ -18,7 +18,7 @@ import com.cafesmart.app.data.model.Cliente
 import com.cafesmart.app.data.model.Fecha
 import com.cafesmart.app.data.model.TipoDocumento
 import com.cafesmart.app.data.model.kgDeCompra
-import com.cafesmart.app.viewmodel.purchase.fechaAMilis
+import com.cafesmart.app.viewmodel.purchase.fechaDeOperacionAMilis
 import com.cafesmart.app.viewmodel.sale.subtotal
 
 // Acceso a los clientes y a las ventas guardadas. Es una interfaz para probar con JUnit sin Room
@@ -155,7 +155,7 @@ class RoomVentaRepository(
             val ventaId = ventaDao.insertar(
                 VentaEntity(
                     clienteId = clienteId,
-                    fecha = fechaAMilis(fecha),
+                    fecha = fechaDeOperacionAMilis(fecha),
                     totalRecibido = items.sumOf { subtotal(it.pesoKg, it.precioKg.toDouble()) },
                     operacionId = operacionId,
                 ),

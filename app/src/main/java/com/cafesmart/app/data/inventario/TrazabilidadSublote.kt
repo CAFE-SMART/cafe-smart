@@ -12,6 +12,7 @@ import com.cafesmart.app.data.model.SubloteConLote
 import com.cafesmart.app.data.model.TipoMovimientoSublote
 import com.cafesmart.app.viewmodel.inventory.redondearKg
 import com.cafesmart.app.viewmodel.purchase.fechaAMilis
+import com.cafesmart.app.viewmodel.purchase.fechaDeOperacionAMilis
 import com.cafesmart.app.viewmodel.purchase.milisAFecha
 import java.util.Calendar
 import java.util.TimeZone
@@ -83,16 +84,19 @@ fun armarMovimientos(
     val deAjustes = ajustes
         .filter { it.mermaKg > 0.0 }
         .map {
+            val fecha = milisLocalAFecha(it.fechaMillis, zona)
+            // El ajuste guarda el instante real; se pasa a "día + hora local", como compras, ventas y gastos.
+            val reloj = Calendar.getInstance(zona).apply { timeInMillis = it.fechaMillis }
             MovimientoSublote(
-                tipo = TipoMovimientoSublote.AJUSTE_PESO, fecha = milisLocalAFecha(it.fechaMillis, zona),
-                instanteMillis = it.fechaMillis, kg = it.mermaKg, tipoAjuste = it.tipo,
+                tipo = TipoMovimientoSublote.AJUSTE_PESO, fecha = fecha,
+                instanteMillis = fechaDeOperacionAMilis(fecha, reloj), kg = it.mermaKg, tipoAjuste = it.tipo,
                 // Un motivo sin letras ni números (".", "-") no dice nada: no se muestra.
                 nota = it.motivo?.trim()?.takeIf { motivo -> motivo.any(Char::isLetterOrDigit) },
             )
         }
     val deGastos = gastos.map {
         MovimientoSublote(
-            tipo = TipoMovimientoSublote.GASTO, fecha = it.gasto.fecha, instanteMillis = fechaAMilis(it.gasto.fecha),
+            tipo = TipoMovimientoSublote.GASTO, fecha = it.gasto.fecha, instanteMillis = it.instanteMillis ?: fechaAMilis(it.gasto.fecha),
             montoPesos = it.montoAsignado, nota = it.gasto.tipo.etiqueta,
         )
     }

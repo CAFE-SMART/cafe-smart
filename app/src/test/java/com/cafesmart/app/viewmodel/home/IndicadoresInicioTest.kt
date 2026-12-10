@@ -1,9 +1,10 @@
 package com.cafesmart.app.viewmodel.home
 
 import com.cafesmart.app.data.finanzas.TipoMovimiento
-import com.cafesmart.app.data.finanzas.VentaRegistrada
 import com.cafesmart.app.data.inventario.RoomInventoryRepository
 import com.cafesmart.app.data.local.CompraEntity
+import com.cafesmart.app.data.local.GastoEntity
+import com.cafesmart.app.data.local.VentaInicioFila
 import com.cafesmart.app.data.model.Calidad
 import com.cafesmart.app.data.model.Fecha
 import com.cafesmart.app.data.model.Productor
@@ -11,20 +12,24 @@ import com.cafesmart.app.data.purchase.BaseFalsa
 import com.cafesmart.app.data.purchase.CafeValidado
 import com.cafesmart.app.data.purchase.ResultadoProductor
 import com.cafesmart.app.viewmodel.purchase.fechaAMilis
+import com.cafesmart.app.viewmodel.purchase.fechaDeOperacionAMilis
+import com.cafesmart.app.viewmodel.purchase.milisAFecha
+import java.util.Calendar
+import java.util.TimeZone
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-// Inicio (ciclo 3, orden 11): indicadores del día y movimientos recientes con datos de Room (base falsa en memoria).
 class IndicadoresInicioTest {
     @Before fun antes() { Dispatchers.setMain(UnconfinedTestDispatcher()) }
     @After fun despues() { Dispatchers.resetMain() }
@@ -35,108 +40,91 @@ class IndicadoresInicioTest {
     private val repo = base.repositorio()
     private val inventario = RoomInventoryRepository(base.lotes, base.sublotes)
 
-    private fun cafe(tipo: String, kg: Double, precio: Double = 10_000.0) = CafeValidado(tipo, Calidad.BUENA, kg, precio)
-    private fun comprar(productorId: Long?, fecha: Fecha, vararg cafes: CafeValidado) =
-        runBlocking { repo.registrarCompra(productorId, fecha, cafes.toList()) }
-    private fun productor(nombre: String, doc: String) =
-        (runBlocking { repo.guardarProductor(Productor(nombre = nombre, documento = doc)) } as ResultadoProductor.Guardado).productor
-    private fun lotes() = runBlocking { inventario.observarLotes().first() }
-    private fun compras(): List<CompraEntity> = runBlocking { base.compras.listar() }
+    @Test fun soloCuentaLasComprasDeHoyYNoRepiteUnaCompra() = runBlocking {
+        val ana = (repo.guardarProductor(Productor(nombre = "Ana Ruiz", documento = "1234567")) as
+            ResultadoProductor.Guardado).productor
+        repo.registrarCompra(ana.id, ayer, listOf(CafeValidado("Verde", Calidad.BUENA, 500.0, 10_000.0)))
+        repo.registrarCompra(ana.id, hoy, listOf(
+            CafeValidado("Verde", Calidad.BUENA, 100.0, 10_000.0),
+            CafeValidado("Seco", Calidad.BUENA, 20.5, 10_000.0),
+        ))
+        repo.registrarCompra(null, hoy, listOf(CafeValidado("Verde", Calidad.BUENA, 10.0, 12_000.0)))
+        val compras = base.compras.listar()
+        val lotes = inventario.observarLotes().first()
 
-    @Test fun soloCuentaLasComprasDeHoy() {
-        val ana = productor("Ana Ruiz", "1234567")
-        comprar(ana.id, hoy, cafe("Verde", 100.0), cafe("Seco", 20.5))
-        comprar(null, hoy, cafe("Verde", 10.0, 12_000.0))
-        comprar(ana.id, ayer, cafe("Verde", 500.0))
-        val i = indicadoresDelDia(lotes(), compras(), ventas = null, hoy = hoy)
-        assertEquals(2, i.compras.compras)
-        assertEquals(130.5, i.compras.kgComprados, 0.0005)
-        assertEquals(1, i.compras.productores)            // "Sin registrar" no cuenta como productor
-        assertEquals(1_000_000L + 205_000L + 120_000L, i.pagadoComprasPesos)
+        assertEquals(ComprasDelDia(2, 130.5, 1), resumirDia(lotes, compras + compras.last(), hoy))
+        assertEquals(ComprasDelDia(1, 500.0, 1), resumirDia(lotes, compras, ayer))
+        val registradas = comprasRegistradas(compras + compras.last(), lotes, mapOf(ana.id to ana.nombre))
+        assertEquals(listOf("Sin registrar", "Ana Ruiz", "Ana Ruiz"), registradas.map { it.productor })
+        assertEquals(listOf("Café verde · 10 kg", "2 cafés · 120,5 kg", "Café verde · 500 kg"), registradas.map { it.detalle })
     }
 
-    @Test fun elLimiteDelDiaUsaLaFechaDeLaCompra() {
-        comprar(null, ayer, cafe("Verde", 5.0))
-        assertEquals(0, indicadoresDelDia(lotes(), compras(), null, hoy).compras.compras)
-        assertEquals(1, indicadoresDelDia(lotes(), compras(), null, ayer).compras.compras)
-    }
-
-    @Test fun sinFuenteDeVentasNoSeInventaUnCero() {
-        assertNull(indicadoresDelDia(lotes(), compras(), ventas = null, hoy = hoy).ventas)
-        // Conectada y sin ventas hoy: ahí sí es 0.
-        assertEquals(VentasDelDia(0, 0.0, 0), indicadoresDelDia(lotes(), compras(), emptyList(), hoy).ventas)
-    }
-
-    @Test fun ventasDeHoyConKgEIngresos() {
-        val ventas = listOf(
-            VentaRegistrada(hoy, 50.0, 15_000.0, 10_000.0, 0.0),
-            VentaRegistrada(hoy, 25.5, 16_000.0, 10_000.0, 5_000.0),
-            VentaRegistrada(ayer, 999.0, 15_000.0, 10_000.0, 0.0),
+    @Test fun mezclaSoloOperacionesDeHoyPorHoraYActualizaGastosAlEmitirRoom() {
+        val fecha = fechaAMilis(hoy)
+        val fechaAnterior = fechaAMilis(ayer)
+        val compras = MutableStateFlow(listOf(CompraEntity(1, null, fecha + 300L, 8_000L)))
+        val ventas = MutableStateFlow(listOf(
+            VentaInicioFila(1, fecha + 200L, "María", 7_500L, 3.5, "SECO"),
+            VentaInicioFila(1, fecha + 200L, "María", 7_500L, 2.0, "VERDE"),
+            VentaInicioFila(2, fechaAnterior + 900L, null, 9_000L, 8.0, "SECO"),
+        ))
+        fun gasto(id: Long, momento: Long, monto: Long, concepto: String = "") = GastoEntity(
+            id = id, concepto = concepto, tipo = "TRANSPORTE", monto = monto, fecha = momento,
+            estadoPago = "PAGADO", aplicaA = "GENERAL",
         )
-        val v = indicadoresDelDia(lotes(), compras(), ventas, hoy).ventas!!
-        assertEquals(2, v.ventas)
-        assertEquals(75.5, v.kgVendidos, 0.0005)
-        assertEquals(750_000L + 408_000L, v.ingresosPesos)
+        val gastos = MutableStateFlow(listOf(gasto(1, fechaAnterior, 89_000L), gasto(2, fecha + 100, 2_000L)))
+        val vm = HomeViewModel(inventario, compras, null, null, hoy = { hoy }, ventas = ventas, gastos = gastos)
+
+        assertEquals(5.5, vm.uiState.value.kgVendidos, 0.0)
+        assertEquals(2_000L, vm.uiState.value.gastosDeHoy)
+        assertEquals(listOf(TipoMovimiento.COMPRA, TipoMovimiento.VENTA, TipoMovimiento.GASTO),
+            vm.uiState.value.movimientos.map { it.tipo })
+        assertEquals("2 sublotes · 5,5 kg", vm.uiState.value.movimientos[1].detalle)
+        assertEquals(7_500L, vm.uiState.value.movimientos[1].montoPesos)
+        assertEquals("Gasto general", vm.uiState.value.movimientos.last().detalle)
+
+        gastos.value += gasto(3, fecha + 400, 25_000L, "Flete de bodega")
+        assertEquals(27_000L, vm.uiState.value.gastosDeHoy)
+        val movimientos = vm.uiState.value.movimientos
+        assertEquals(4, movimientos.size)
+        assertEquals(listOf("Flete de bodega", "0 kg"), movimientos.take(MOVIMIENTOS_EN_INICIO).map { it.detalle })
+        assertEquals("Transporte", movimientos.first().titulo)
     }
 
-    @Test fun movimientosRecientesOrdenadosSinRepetirYConLimite() {
-        val ana = productor("Ana Ruiz", "1234567")
-        comprar(ana.id, ayer, cafe("Verde", 100.0))
-        comprar(null, hoy, cafe("Seco", 20.0), cafe("Verde", 5.0))
-        comprar(ana.id, hoy, cafe("Trillado", 23.0))
-        val lista = compras()
-        val movs = movimientosRecientes(comprasRegistradas(lista + lista.first(), lotes(), mapOf(ana.id to ana.nombre)), null)
-        assertEquals(3, movs.size)                                   // la compra repetida no se duplica
-        assertEquals(listOf("Compra · Ana Ruiz", "Compra · Sin registrar", "Compra · Ana Ruiz"), movs.map { it.titulo })
-        assertEquals(listOf("Café trillado · 23 kg", "2 cafés · 25 kg", "Café verde · 100 kg"), movs.map { it.detalle })
-        assertEquals(listOf(hoy, hoy, ayer), movs.map { it.fecha })
-        assertTrue(movs.all { it.tipo == TipoMovimiento.COMPRA && it.montoPesos < 0 })
-        assertEquals(2, movimientosRecientes(comprasRegistradas(lista, lotes(), emptyMap()), null, cuantos = 2).size)
+    @Test fun cambioDeDiaConservaLaCompraHistoricaPeroVaciaLosMovimientos() {
+        var dia = hoy
+        val compras = MutableStateFlow(listOf(CompraEntity(1, null, fechaAMilis(hoy), 12_000L)))
+        val vm = HomeViewModel(inventario, compras, null, null, hoy = { dia })
+
+        assertEquals(1, vm.uiState.value.movimientos.size)
+        dia = Fecha(28, 11, 2026)
+        vm.revisarDia()
+
+        assertTrue(vm.uiState.value.movimientos.isEmpty())
+        assertTrue(vm.uiState.value.tieneCompras)
     }
 
-    @Test fun inicioMuestraSoloLosTresMasRecientesMezclandoComprasYVentasPorHora() {
-        val c = { h: Long, n: String -> com.cafesmart.app.data.finanzas.CompraRegistrada(hoy, 1_000, n, instante = h) }
-        val v = { h: Long, n: String -> com.cafesmart.app.data.finanzas.VentaRegistrada(hoy, 1.0, 20_000.0, 10_000.0, 0.0, n, instante = h) }
-        val movs = movimientosRecientes(
-            listOf(c(4, "C4"), c(1, "C1"), com.cafesmart.app.data.finanzas.CompraRegistrada(ayer, 1_000, "Ayer", instante = 9)),
-            listOf(v(2, "V2"), v(5, "V5"), v(3, "V3")),
+    @Test fun editarElProductorOSuCompraActualizaInicioSinBotonManual() = runBlocking {
+        val ana = (repo.guardarProductor(Productor(nombre = "Ana Ruiz", documento = "1234567")) as
+            ResultadoProductor.Guardado).productor
+        val vm = HomeViewModel(
+            inventario, base.compras.observarTodas(), null, null, hoy = { hoy },
+            nombresProductores = base.productores.observarTodos().map { lista -> lista.associate { it.id to it.nombre } },
         )
-        // El límite se aplica al conjunto ya ordenado: la venta 5, la compra 4 y la venta 3 (no 3 por tipo).
-        assertEquals(listOf("Venta · V5", "Compra · C4", "Venta · V3"), movs.map { it.titulo })
+        repo.registrarCompra(ana.id, hoy, listOf(CafeValidado("Seco", Calidad.BUENA, 60.0, 12_000.0)))
+        assertEquals("Ana Ruiz", vm.uiState.value.movimientos.single().titulo)
+        repo.actualizarProductor(ana.copy(nombre = "Ana María"))
+        assertEquals("Ana María", vm.uiState.value.movimientos.single().titulo)
+        assertEquals(60.0, vm.uiState.value.delDia.kgComprados, 0.0)
     }
 
-    @Test fun sinOperacionesTodoQuedaVacio() {
-        val i = indicadoresDelDia(emptyList(), emptyList(), null, hoy)
-        assertEquals(0, i.compras.compras); assertEquals(0L, i.pagadoComprasPesos)
-        assertTrue(movimientosRecientes(emptyList(), null).isEmpty())
-    }
-
-    @Test fun productorNoDisponibleNoSeConfundeConCompraSinRegistrar() {
-        val ana = productor("Ana Ruiz", "1234567")
-        comprar(ana.id, hoy, cafe("Verde", 5.0))
-        val compra = comprasRegistradas(compras(), lotes(), emptyMap()).single()
-        assertEquals("Productor no disponible", compra.productor)
-    }
-
-    @Test fun inicioMuestraIndicadoresYActualizarVuelveALeerLosNombres() {
-        var lecturas = 0
-        var nombre = "Ana"
-        val ana = productor("Ana", "1234567")
-        comprar(ana.id, hoy, cafe("Verde", 60.0))
-        val vm = HomeViewModel(inventario, base.compras.observarTodas(), null, null, hoy = { hoy },
-            nombresProductores = { lecturas++; mapOf(ana.id to nombre) })
-        assertEquals(1, vm.uiState.value.indicadores.compras.compras)
-        assertNull(vm.uiState.value.indicadores.ventas)
-        assertEquals("Compra · Ana", vm.uiState.value.movimientos.single().titulo)
-        // Se edita el nombre del productor; "Actualizar" lo vuelve a leer.
-        nombre = "Ana María"
-        val antes = lecturas
-        vm.actualizar()
-        assertTrue(lecturas > antes)
-        assertEquals("Compra · Ana María", vm.uiState.value.movimientos.single().titulo)
-        // Una compra nueva actualiza Inicio sola.
-        comprar(null, hoy, cafe("Seco", 10.0))
-        assertEquals(2, vm.uiState.value.indicadores.compras.compras)
-        assertEquals(fechaAMilis(hoy), compras().last().fecha)
+    @Test fun laHoraDeRegistroNoMueveLaFechaSeleccionadaAunqueEnUtcYaSeaElDiaSiguiente() {
+        val reloj = Calendar.getInstance(TimeZone.getTimeZone("America/Bogota")).apply {
+            clear()
+            set(2026, Calendar.NOVEMBER, 27, 23, 59, 59)
+        }
+        val registrado = fechaDeOperacionAMilis(ayer, reloj)
+        assertEquals(ayer, milisAFecha(registrado))
+        assertEquals(fechaAMilis(ayer) + 86_399_000, registrado)
     }
 }

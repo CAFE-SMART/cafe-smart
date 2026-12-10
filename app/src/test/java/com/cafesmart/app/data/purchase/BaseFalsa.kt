@@ -18,12 +18,14 @@ import com.cafesmart.app.data.local.SubloteEntity
 import com.cafesmart.app.data.local.Transaccion
 import com.cafesmart.app.data.local.VentaDao
 import com.cafesmart.app.data.local.VentaEntity
+import com.cafesmart.app.data.local.VentaInicioFila
 import com.cafesmart.app.data.local.VentaSubloteEntity
 import com.cafesmart.app.data.sale.RoomVentaRepository
 import com.cafesmart.app.data.secado.RoomSecadoRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 // DAOs falsos en memoria para probar los repositorios con JUnit, sin Room ni emulador.
@@ -34,7 +36,10 @@ import kotlinx.coroutines.flow.map
 // como hace Room tras guardar, para probar que Inventario se actualiza solo.
 
 class ProductorDaoFalso : ProductorDao {
-    var filas = listOf<ProductorEntity>()
+    private val flujo = MutableStateFlow(listOf<ProductorEntity>())
+    var filas: List<ProductorEntity>
+        get() = flujo.value
+        set(valor) { flujo.value = valor }
     private var siguienteId = 1L
 
     fun copiarEstado() = filas to siguienteId
@@ -47,6 +52,7 @@ class ProductorDaoFalso : ProductorDao {
         return id
     }
     override suspend fun listar() = filas.sortedBy { it.id }
+    override fun observarTodos() = flujo
     override suspend fun buscarPorId(id: Long) = filas.firstOrNull { it.id == id }
     override suspend fun buscarPorDocumento(documento: String) = filas.firstOrNull { it.documento == documento }
     override suspend fun actualizar(productor: ProductorEntity) {
@@ -221,6 +227,7 @@ class VentaDaoFalso : VentaDao {
     }
     override suspend fun listar() = filas.sortedBy { it.id }
     override suspend fun listarDetalles() = detalles.sortedBy { it.ventaId }
+    override fun observarParaInicio(): Flow<List<VentaInicioFila>> = flowOf(emptyList())
 }
 
 // Imita SecadoDao: ids que asigna la base, la llave primaria (secado_id, sublote_id), la llave foránea del sublote

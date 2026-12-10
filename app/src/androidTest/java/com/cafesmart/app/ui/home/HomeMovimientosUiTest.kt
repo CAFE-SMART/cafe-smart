@@ -1,82 +1,132 @@
 package com.cafesmart.app.ui.home
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
-import com.cafesmart.app.data.finanzas.MovimientoFinanciero
+import androidx.compose.ui.unit.dp
 import com.cafesmart.app.data.finanzas.TipoMovimiento
-import com.cafesmart.app.data.model.Fecha
+import com.cafesmart.app.data.model.Calidad
+import com.cafesmart.app.data.model.TipoCafe
 import com.cafesmart.app.ui.theme.CafesmartTheme
-import com.cafesmart.app.viewmodel.home.AVISO_SIN_MOVIMIENTOS_HOY
 import com.cafesmart.app.viewmodel.home.HomeUiState
-import com.cafesmart.app.viewmodel.home.TEXTO_SIN_MOVIMIENTOS
-import com.cafesmart.app.viewmodel.home.TITULO_SIN_MOVIMIENTOS
+import com.cafesmart.app.viewmodel.home.MovimientoHoy
+import com.cafesmart.app.viewmodel.home.SubloteInicio
 import com.cafesmart.app.viewmodel.inventory.resumirInventario
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
-// "Movimientos recientes" en Inicio: cada estado se ve distinto y nunca con datos de ejemplo.
 class HomeMovimientosUiTest {
     @get:Rule val compose = createComposeRule()
-    private val hoy = Fecha(28, 11, 2026)
-    private val ayer = Fecha(27, 11, 2026)
 
-    private fun compra(n: Int, fecha: Fecha) =
-        MovimientoFinanciero(TipoMovimiento.COMPRA, fecha, "Compra · Productor $n", "Café verde · $n kg", -1000L * n)
+    private val estado = HomeUiState(resumirInventario(emptyList(), 5_000.0), cargando = false)
+    private val movimientos = listOf(
+        MovimientoHoy(TipoMovimiento.GASTO, "Transporte", "Flete de bodega", 25_000, 30),
+        MovimientoHoy(TipoMovimiento.COMPRA, "Sin registrar", "Café seco · 200 kg", 2_800_000, 20),
+        MovimientoHoy(TipoMovimiento.VENTA, "María", "Café verde · 5 kg", 50_000, 10),
+    )
+    private val cafe = listOf(
+        SubloteInicio(2, TipoCafe.VERDE, Calidad.REGULAR, 1, 120.0),
+        SubloteInicio(1, TipoCafe.SECO, Calidad.BUENA, 0, 200.0),
+        SubloteInicio(3, TipoCafe.TRILLADO, Calidad.MALA, 0, 23.0),
+    )
 
-    private fun base(cargando: Boolean = false, error: String? = null, movimientos: List<MovimientoFinanciero> = emptyList()) =
-        HomeUiState(resumirInventario(emptyList(), 0.0), movimientos = movimientos, cargando = cargando, error = error, hoy = hoy)
-
-    private fun mostrar(estado: HomeUiState, onReintentar: () -> Unit = {}) {
-        compose.setContent { CafesmartTheme { HomeScreen(estado = estado, onReintentar = onReintentar) } }
-        compose.onNodeWithTag("inicio_lista").performScrollToNode(hasTestTag("inicio_movimientos"))
-    }
-
-    @Test fun muestraMovimientosRealesYSenalaVentasNoConectadas() {
-        mostrar(base(movimientos = listOf(MovimientoFinanciero(TipoMovimiento.COMPRA, hoy, "Compra · Sin registrar", "Café verde · 12 kg", -168000))))
-        compose.onNodeWithText("Compra · Sin registrar").assertIsDisplayed()
-        compose.onNodeWithText("Café verde · 12 kg · 28/11/2026").assertExists()
-        compose.onNodeWithText("Las ventas aparecerán cuando estén conectadas.").assertExists()
-        compose.onNodeWithTag("movimientos_ninguno_hoy").assertDoesNotExist()
-    }
-
-    @Test fun baseVaciaMuestraElEstadoVacioConSuExplicacion() {
-        mostrar(base())
-        compose.onNodeWithText(TITULO_SIN_MOVIMIENTOS).assertExists()
-        compose.onNodeWithText(TEXTO_SIN_MOVIMIENTOS).assertExists()
-        compose.onAllNodesWithTag("movimiento_inicio").assertCountEquals(0)
-    }
-
-    @Test fun sinMovimientosDeHoyAvisaYSigueMostrandoLosAnteriores() {
-        mostrar(base(movimientos = listOf(compra(1, ayer), compra(2, ayer))))
-        compose.onNodeWithText(AVISO_SIN_MOVIMIENTOS_HOY).assertExists()
-        compose.onAllNodesWithTag("movimiento_inicio").assertCountEquals(2)
-    }
-
-    @Test fun unoDosTresYCuatroMovimientosMuestranComoMaximoTres() {
-        var estado by mutableStateOf(base())
-        compose.setContent { CafesmartTheme { HomeScreen(estado = estado) } }
-        for ((cuantos, esperados) in listOf(1 to 1, 2 to 2, 3 to 3, 4 to 3)) {
-            compose.runOnIdle { estado = base(movimientos = (1..cuantos).map { compra(it, hoy) }) }
-            compose.onNodeWithTag("inicio_lista").performScrollToNode(hasTestTag("inicio_movimientos"))
-            compose.onAllNodesWithTag("movimiento_inicio").assertCountEquals(esperados)
+    @Test fun inicioMuestraSoloDosMovimientosYDosSublotesSinScroll() {
+        compose.setContent {
+            CafesmartTheme {
+                // El viewport excluye las barras del sistema, como el contenido que recibe Home desde MainActivity.
+                Box(Modifier.size(390.dp, 766.dp).consumeWindowInsets(WindowInsets.systemBars)) {
+                    HomeScreen(estado.copy(tieneCompras = true, movimientos = movimientos, sublotesAntiguos = cafe))
+                }
+            }
         }
+        compose.onNodeWithText("Gasto").assertIsDisplayed()
+        compose.onNodeWithText("Flete de bodega").assertIsDisplayed()
+        compose.onNodeWithText("Café seco · 200 kg").assertIsDisplayed()
+        compose.onNodeWithText("Café verde · 5 kg").assertDoesNotExist()
+        compose.onAllNodesWithTag("movimiento_inicio").assertCountEquals(2)
+        compose.onNodeWithTag("inicio_sublote_2").assertIsDisplayed()
+        compose.onNodeWithTag("inicio_sublote_1").assertIsDisplayed()
+        compose.onNodeWithTag("inicio_sublote_3").assertDoesNotExist()
+        val ultimo = compose.onNodeWithTag("inicio_sublote_1")
+        val posicion = ultimo.fetchSemanticsNode().boundsInRoot.top
+        compose.onNodeWithTag("inicio_lista").performTouchInput { swipeUp() }
+        assertEquals(posicion, ultimo.fetchSemanticsNode().boundsInRoot.top, 0.5f)
     }
 
-    @Test fun cargandoNoSeConfundeConVacio() {
-        mostrar(base(cargando = true))
-        compose.onNodeWithTag("movimientos_cargando").assertExists()
-        compose.onNodeWithText(TITULO_SIN_MOVIMIENTOS).assertDoesNotExist()
+    @Test fun compraHistoricaSinMovimientosDeHoyMuestraResumenYSuEstadoVacio() {
+        compose.setContent { CafesmartTheme { HomeScreen(estado.copy(tieneCompras = true)) } }
+        compose.onNodeWithText("Sin movimientos hoy").assertIsDisplayed()
+        compose.onNodeWithText("Registra tu primera compra").assertDoesNotExist()
     }
 
-    @Test fun conErrorSeMuestraElMensajeYReintentar() {
+    @Test fun cuentaVaciaAbreLaPrimeraCompra() {
+        var compras = 0
+        compose.setContent {
+            CafesmartTheme { HomeScreen(estado, onRegistrarCompra = { compras++ }) }
+        }
+        compose.onNodeWithText("Registra tu primera compra").assertIsDisplayed()
+        compose.onNodeWithText("Registrar compra").performClick()
+        compose.onNodeWithText("Salir").assertIsDisplayed()
+        compose.onNodeWithText("Inventario").assertIsDisplayed()
+        compose.onNodeWithText("Resumen de hoy").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1, compras) }
+    }
+
+    @Test fun cargaNoMuestraElEstadoVacio() {
+        compose.setContent { CafesmartTheme { HomeScreen(estado.copy(cargando = true)) } }
+        compose.onNodeWithTag("inicio_cargando").assertExists()
+        compose.onNodeWithText("Registra tu primera compra").assertDoesNotExist()
+    }
+
+    @Test fun errorTieneReintentoYNoMuestraElEstadoVacio() {
         var reintentos = 0
-        mostrar(base(error = "No se pudo cargar Inicio."), onReintentar = { reintentos++ })
-        compose.onNodeWithTag("movimientos_reintentar").performClick()
-        compose.onNodeWithText(TITULO_SIN_MOVIMIENTOS).assertDoesNotExist()
+        compose.setContent {
+            CafesmartTheme { HomeScreen(estado.copy(error = "No se pudo cargar Inicio."), onReintentar = { reintentos++ }) }
+        }
+        compose.onNodeWithText("No se pudo cargar Inicio.").assertIsDisplayed()
+        compose.onNodeWithText("Reintentar").performClick()
+        compose.onNodeWithText("Registra tu primera compra").assertDoesNotExist()
         compose.runOnIdle { assertEquals(1, reintentos) }
+    }
+
+    @Test fun hoyAgrupaSinLimiteYMuestraLosEstadosVaciosSinBarraInferior() {
+        val compras = (1..4).map { MovimientoHoy(TipoMovimiento.COMPRA, "Productor $it", "Café seco · $it kg", 15_000, it.toLong()) }
+        compose.setContent {
+            CafesmartTheme {
+                HoyScreen(estado.copy(movimientos = compras.asReversed()), onBack = {}, onReintentar = {})
+            }
+        }
+        compose.onNodeWithText("Hoy").assertIsDisplayed()
+        compose.onNodeWithText("Productor 4").assertIsDisplayed()
+        compose.onNodeWithTag("hoy_lista").performScrollToNode(hasText("Productor 1"))
+        compose.onNodeWithText("Productor 1").assertIsDisplayed()
+        compose.onNodeWithTag("hoy_lista").performScrollToNode(hasText("Sin gastos hoy"))
+        compose.onNodeWithText("Sin ventas hoy").assertIsDisplayed()
+        compose.onNodeWithText("Sin gastos hoy").assertIsDisplayed()
+        compose.onNodeWithText("Inventario").assertDoesNotExist()
+        compose.onNodeWithText("Utilidad", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun cafeMasAntiguoMuestraElTercerSubloteYLoAbre() {
+        var elegido = 0L
+        compose.setContent {
+            CafesmartTheme {
+                CafeAntiguoScreen(estado.copy(sublotesAntiguos = cafe), {}, {}) { elegido = it }
+            }
+        }
+        compose.onNodeWithText("Del más antiguo al más reciente").assertIsDisplayed()
+        compose.onNodeWithTag("inicio_sublote_3").performClick()
+        compose.runOnIdle { assertEquals(3L, elegido) }
+    }
+
+    @Test fun cafeMasAntiguoConservaElMensajeSinExistencias() {
+        compose.setContent { CafesmartTheme { CafeAntiguoScreen(estado, {}, {}, {}) } }
+        compose.onNodeWithText("Aún no tienes café en inventario").assertIsDisplayed()
     }
 }
