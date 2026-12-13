@@ -282,6 +282,9 @@ En cada pull request el workflow `CI` corre las pruebas y guarda el reporte:
 | `data/model/ReglasModeloTest.kt` | Validaciones de las entidades (sublotes, gastos, repartos)                                                                                                    | 15      |
 | `purchase/PurchaseRulesTest.kt` | Reglas del registro de compra (productores, peso con punto de miles y coma decimal, precios, total redondeado al peso)                                        | 25      |
 | `purchase/PurchaseViewModelTest.kt` | Estado y pasos del flujo de compra                                                                                                                            | 24      |
+| `purchase/Paso2MensajesTest.kt` | Paso 2 de Compras: avisos de lo que falta, campos obligatorios, límites de peso y precio, descripción de Verde y Seco y totales | 10 |
+| `purchase/Paso2NavegacionTest.kt` | Paso 2 de Compras con el ViewModel: ir al paso 1 y volver sin perder datos, dos cafés y descripción del tipo | 4 |
+| `purchase/FechaCortaTest.kt` | Paso 2 de Compras: fecha corta («Hoy, 12 dic. 2026»), los doce meses y la fecha larga sin cambios | 4 |
 | `purchase/AvisoCapacidadTest.kt` | Avisos de capacidad en Compras (90 %, más de 100 % y compra registrada)                                                                                       | 10      |
 | `purchase/LimitesDeCamposTest.kt` | Nombre del productor (persona o empresa) y topes de escritura                                                                                                 | 5       |
 | `purchase/PurchaseViewModelGuardadoTest.kt` | Compras en Room con repositorio falso: guardar la compra, avisos de bodega sin contar dos veces, productores, errores al guardar o leer, límite de reintentos | 20      |
@@ -327,9 +330,9 @@ En cada pull request el workflow `CI` corre las pruebas y guarda el reporte:
 | `viewmodel/recordatorios/RecordatorioHumedadTest.kt` | Recordatorio de humedad: programar, apagar y encender, reinicio, atajos, texto del aviso y aislamiento por cuenta | 17 |
 | `ExampleUnitTest.kt` | Prueba de ejemplo de Android Studio                                                                                                                           | 1       |
 
-Total: 633 pruebas unitarias (47 archivos). El CI del proyecto corre `./gradlew testDebugUnitTest assembleDebug`.
+Total: 651 pruebas unitarias (50 archivos). El CI del proyecto corre `./gradlew testDebugUnitTest assembleDebug`.
 
-Las pruebas instrumentadas (`androidTest`: Room real en `data/local/AppDatabaseTest`, `data/local/ComprasRoomTest` e `data/local/InventarioRoomTest`, pantallas de Gastos y selector de fecha) compilan pero no corren en el CI: necesitan emulador. Para correr una clase: clic derecho sobre ella en Android Studio → Run, o `./gradlew connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.cafesmart.app.data.local.ComprasRoomTest"` (Cubre el documento repetido que podría colarse. Aclaración:cambia la clase por la que se desea probar; `--tests` no funciona con esta tarea).
+Las pruebas instrumentadas (`androidTest`: Room real en `data/local/AppDatabaseTest`, `data/local/ComprasRoomTest` e `data/local/InventarioRoomTest`, pantallas de Gastos, selector de fecha, paso 2 de Compras en `ui/screens/purchase/Paso2UsabilidadUiTest` y el chulo de `ui/components/ChoiceButtonMarcaUiTest`) compilan pero no corren en el CI: necesitan emulador. Para correr una clase: clic derecho sobre ella en Android Studio → Run, o `./gradlew connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.cafesmart.app.data.local.ComprasRoomTest"` (Cubre el documento repetido que podría colarse. Aclaración:cambia la clase por la que se desea probar; `--tests` no funciona con esta tarea).
 Ojo: ese comando desinstala la app del emulador al terminar (borra la sesión y el negocio guardado).
 
 ## Flujo de trabajo en Git (trunk-based)

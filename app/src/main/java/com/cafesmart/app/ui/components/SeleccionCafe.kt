@@ -20,6 +20,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -158,7 +160,14 @@ fun TarjetaSeleccionarTodo(texto: String, marcada: Boolean, aMedias: Boolean, on
  * escrita y "Cambiar", que abre CalendarioCafeSmart (Compras paso 2 y Secado pasos 2 y 5).
  */
 @Composable
-fun TarjetaFecha(etiqueta: String, fecha: String, onCambiar: () -> Unit, modifier: Modifier = Modifier) {
+fun TarjetaFecha(
+    etiqueta: String,
+    fecha: String,
+    onCambiar: () -> Unit,
+    modifier: Modifier = Modifier,
+    // Lo que lee TalkBack en lugar de [fecha] (p. ej. la fecha larga cuando se muestra abreviada). null: lee [fecha].
+    descripcionFecha: String? = null
+) {
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -171,7 +180,11 @@ fun TarjetaFecha(etiqueta: String, fecha: String, onCambiar: () -> Unit, modifie
         Icon(imageVector = AppIcons.Calendar, contentDescription = null, tint = Primary, modifier = Modifier.size(22.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(text = etiqueta, style = AppTypography.caption)
-            Text(text = fecha, style = AppTypography.valueStrong)
+            Text(
+                text = fecha,
+                style = AppTypography.valueStrong,
+                modifier = if (descripcionFecha != null) Modifier.semantics { contentDescription = descripcionFecha } else Modifier
+            )
         }
         TextButton(onClick = onCambiar) {
             Text(text = "Cambiar", style = AppTypography.buttonLink)

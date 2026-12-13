@@ -55,6 +55,19 @@ fun formatoFecha(fecha: Fecha): String = "${fecha.dia} de ${meses[fecha.mes - 1]
 fun formatoFechaLarga(fecha: Fecha, hoy: Fecha): String =
     if (fecha == hoy) "Hoy, ${formatoFecha(fecha)}" else formatoFecha(fecha)
 
+// Abreviaturas de los meses en español de Colombia (con punto, como las escribe CLDR es-CO).
+private val mesesCortos = listOf(
+    "ene.", "feb.", "mar.", "abr.", "may.", "jun.",
+    "jul.", "ago.", "sept.", "oct.", "nov.", "dic."
+)
+
+// "Hoy, 12 dic. 2026" si es hoy, si no "12 dic. 2026". Cabe en una línea de la tarjeta de fecha del paso 2 de
+// Compras; TalkBack sigue leyendo la fecha larga (formatoFechaLarga).
+fun formatoFechaCorta(fecha: Fecha, hoy: Fecha): String {
+    val corta = "${fecha.dia} ${mesesCortos[fecha.mes - 1]} ${fecha.anio}"
+    return if (fecha == hoy) "Hoy, $corta" else corta
+}
+
 // El calendario (DatePicker) de Material trabaja en milisegundos en hora UTC
 
 fun fechaAMilis(fecha: Fecha): Long {
