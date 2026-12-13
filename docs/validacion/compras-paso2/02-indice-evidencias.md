@@ -64,3 +64,18 @@ Misma cuenta QA de Compraventa, sin datos personales. Subcarpeta en Drive: `opti
 | `optimizacion-final/of-04-paso3-compraventa.png` | Paso 3 con los dos cafés y fecha larga | 3,1 MB | 1f39a7cc8106 |
 | `optimizacion-final/of-05-compra-confirmada.png` | Compra registrada: 20,5 kg y $ 259.500 | 3,0 MB | f50104f4300b |
 | `optimizacion-final/of-06-inventario.png` | Inventario: 71,2 kg en bodega | 3,1 MB | eca9a39b532b |
+| `optimizacion-final/of-07-regresion-productor-nuevo.png` | Regresión: hoja Productor nuevo sin marca y con campos de 56 dp | 3,0 MB | 77e73ee3ae06 |
+| `optimizacion-final/of-08-cooperativa-inicial.png` | Cooperativa: paso 2 vacío con la versión optimizada | 3,1 MB | 782e4dbe4652 |
+| `optimizacion-final/of-09-cooperativa-seleccion.png` | Cooperativa: Verde y Buena con marca; descripción de Verde | 3,1 MB | 8f42110bdfeb |
+| `optimizacion-final/of-10-cooperativa-peso-invalido-teclado.png` | Cooperativa: peso 0 con teclado; totales ocultos y error visible | 3,1 MB | 9806fe876569 |
+| `optimizacion-final/of-11-cooperativa-precio-invalido.png` | Cooperativa: precio 500 con teclado | 3,1 MB | 17551649fb0d |
+| `optimizacion-final/of-12-cooperativa-valido-totales.png` | Cooperativa: 62,5 kg × $ 13.500; totales de vuelta ($ 843.750) | 3,1 MB | b0379d1835e6 |
+| `optimizacion-final/of-13-cooperativa-paso3.png` | Cooperativa: paso 3 tras recuperar el borrador | 3,1 MB | f0a8b0852019 |
+| `optimizacion-final/of-14-cooperativa-confirmada.png` | Cooperativa: compra registrada | 3,0 MB | 2e95a765baae |
+| `optimizacion-final/of-15-cooperativa-inventario.png` | Cooperativa: inventario 187,5 kg, 2 sublotes Verde | 3,1 MB | 14915f79e426 |
+| `optimizacion-final/of-16-regresion-ajuste-sublote.png` | Regresión: Ajustar sublote sin marca ni asteriscos | 3,1 MB | a651191164f0 |
+| `optimizacion-final/of-17-regresion-secado-paso2-fecha.png` | Regresión: Iniciar secado paso 2, TarjetaFecha con fecha larga | 3,0 MB | 308c50ca42ed |
+| `optimizacion-final/of-18-regresion-secado-finalizar-fecha.png` | Regresión: Finalizar secado, TarjetaFecha y campos sin cambios | 3,0 MB | 8a05752c84d3 |
+| `optimizacion-final/of-19-talkback-preparado.png` | Formulario preparado para la prueba con TalkBack | 3,1 MB | 35051569b9ed |
+
+Las capturas de Cooperativa y de regresión son del 13 de diciembre, con la cuenta QA de Cooperativa. En total hay 19 capturas en `optimizacion-final/` (unos 58 MB), que no van en el repositorio.

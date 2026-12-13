@@ -171,3 +171,77 @@ No se tocaron la pantalla original, «Flujos - respaldo» ni propuestas de otras
 - **TalkBack real:** no se hizo. La prueba de semántica no lo reemplaza.
 - **Regresión a mano** de Ajuste de sublote y Secado paso 5: solo cubierta por los valores por defecto y `ChoiceButtonMarcaUiTest`.
 - Flujo Cooperativa con la versión optimizada (se probó con la versión anterior).
+
+## 9. Auditoría del commit e2486e5 (13 de diciembre)
+
+- **Rama:** `feat/compras-paso2-usabilidad`, un commit sobre `origin/main` (a6d573d), sin push.
+- **Archivos:** 19, sin capturas, `google-services.json` ni `local.properties`. Son:
+  - 8 de código.
+  - 4 pruebas unitarias.
+  - 3 instrumentadas.
+  - README.
+  - Los 3 documentos.
+  - El archivo más grande pesa 32 KB.
+- **Cobertura:** no se quitó ningún `@Test` y se agregaron 31. La única aserción reemplazada es la del texto del aviso en `PurchaseRulesTest`: ahora verifica el texto nuevo y suma un caso.
+- **Reglas, cálculos y Room:** sin cambios en límites (`*_MINIMO`, `*_MAXIMO`, `DIGITOS_PESO`), en `pesoValido`, `precioValido`, `limpiarPeso` ni en los cálculos de subtotal y total. Tampoco hay cambios en entidades o DAO de Room ni en Firebase. `loQueFaltaEnCafe` y `mensajeAgregarCafe` solo cambian textos, y Agregar sigue bloqueado igual.
+- **Stashes y carpetas:** los 4 stashes siguen igual. La carpeta principal conserva los mismos 4 cambios que ya tenía, sin tocar. `main` local no cambió.
+
+### Aclaración de lint (44 frente a 46)
+
+Todas las corridas de esta rama, antes y después de la optimización, dicen «Lint found 2 errors, 44 warnings». Son **46 hallazgos en total: 2 errores y 44 advertencias**.
+
+La línea base de `main` tenía **44 hallazgos (2 errores y 42 advertencias)**. Las 2 advertencias de más son `AndroidGradlePluginVersion` y `GradleDependency` en `gradle/libs.versions.toml`. Dependen de las versiones publicadas en internet el día de la corrida; el archivo no se modificó.
+
+En un informe anterior se escribió «44 advertencias (antes 46)». Fue un error de redacción que mezcló advertencias con hallazgos. Los 2 errores (`NavAjustes.kt:53` y `NavSecado.kt:66`) se dejan como están, fuera del alcance de esta tarea.
+
+### Figma (actualización externa)
+
+La sección «Compras / Paso 2 / Mejora UX propuesta» se editó aparte para quitar los 4 teclados numéricos simulados. Se respeta esa decisión:
+- No se vuelven a dibujar teclados.
+- Quedan las vistas del formulario, los estados y la tabla de medidas.
+- El teclado real de Android sigue igual.
+
+## 10. Verificaciones pendientes completadas (13 de diciembre, Xiaomi)
+
+### Cooperativa con la versión optimizada (cuenta QA)
+
+| Paso | Resultado |
+|---|---|
+| Paso 1 «Sin registrar» → paso 2 | Paso 2 vacío con leyenda, asteriscos y ayudas |
+| Tipo y calidad | Verde y Buena con marca; aparece «Verde: café que aún requiere secado.» |
+| Peso | El campo no admite más de 5 enteros: «100000» queda en «10.000», igual que antes. Peso 0 → «Escribe un peso entre 1 y 99.999 kg.» bajo el campo y en el pie |
+| Teclado | Abierto: totales ocultos, error visible y Continuar visible. Cerrado: totales de vuelta |
+| Precio | 500 con teclado abierto; corregido a 13.500 |
+| Totales | 62,5 kg × $ 13.500 = $ 843.750 |
+| Recuperación | Se cerró la app a la fuerza y se volvió a abrir: el paso 2 conserva Verde, Buena, 62,5 kg y $ 843.750 |
+| Paso 3 y confirmación | Datos correctos y fecha larga; «Compra registrada», 62,5 kg y $ 843.750 |
+| Inventario | Verde, Calidad buena: 125 + 62,5 = 187,5 kg en 2 sublotes |
+
+### Regresión de componentes compartidos
+
+| Pantalla o componente | Qué se miró | Resultado |
+|---|---|---|
+| Productor nuevo (Compras paso 1) | Cédula/NIT, campos, ayudas y botones | Sin cambios: sin marca, sin asteriscos y campos de 56 dp |
+| Ajustar sublote | Tipo de ajuste (`ChoiceButton`) y campos (`AppTextField`) | Sin cambios: sin marca ni asteriscos; campos normales. Se salió sin guardar |
+| Iniciar secado, paso 2 (`TarjetaFecha`) | Fecha | Sigue larga: «Hoy, 13 de diciembre de 2026» |
+| Finalizar secado (`TarjetaFecha` y campos de kilos) | Fecha y campos | Sin cambios: fecha larga y campos de 56 dp |
+| `ChoiceButton` | Valor por defecto `conMarca = false` | Correcto en las pantallas anteriores y en `ChoiceButtonMarcaUiTest` |
+| `AppTextField` | Valores por defecto `obligatorio = false` y `compact = false` | Correcto en las pantallas anteriores |
+
+Para ver Finalizar secado se inició un secado de prueba de 62,5 kg y después se canceló («Sí, cancelar»). El inventario volvió a 187,5 kg.
+
+### Accesibilidad: dos verificaciones distintas
+
+- **Semántica automatizada:** `Paso2UsabilidadUiTest.semanticaParaTalkBack` pasó en el Xiaomi (15 instrumentadas OK). Comprueba los nombres «obligatorio» de los 4 campos, la leyenda, el rol de botón de opción en tipo y calidad y el encabezado «Café 1». La lectura de la fecha larga solo está en el código (`descripcionFecha`), sin prueba automática. **No reemplaza la prueba con el lector.**
+- **TalkBack real (13 de diciembre):** el formulario se dejó preparado (café 1 completo en resumen y café 2 vacío) y TalkBack se activó desde adb. Amelia recorrió los 10 puntos de la lista y confirmó que **todo funcionó**. Los 10 puntos:
+  1. Encabezado.
+  2. Resumen del café 1 con Editar y Quitar.
+  3. Encabezado y leyenda del café 2.
+  4. Tipo con su estado y la descripción de Seco.
+  5. Calidad.
+  6. Peso y precio con sus ayudas.
+  7. Error de peso.
+  8. Agregar y la fecha leída en largo.
+  9. Pie con los totales y Continuar.
+  10. Orden general.
+- Resultado: **aprobada por confirmación de Amelia**; el agente no puede escuchar el lector. Al terminar se apagó TalkBack y quedó la configuración original (letra 1,1 y rotación automática).

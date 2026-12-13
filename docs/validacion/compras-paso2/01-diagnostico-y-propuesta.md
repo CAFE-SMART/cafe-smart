@@ -223,3 +223,5 @@ Amelia tomó decisiones **preliminares** el 12 de diciembre. **No equivalen a la
 ## 10. Optimización final
 
 Después de implementar se redujeron espacios, alturas y el pie fijo, sin cambiar funciones ni textos de ayuda. Detalle, medidas reales y frames nuevos de Figma en `03-implementacion.md` §8. La justificación de la encuesta no cambia: se cuentan 13 respuestas y la diferencia con 11 sigue explicada en §2.
+
+El 13 de diciembre se completaron Cooperativa y la regresión de componentes compartidos, se auditó el commit `e2486e5` y se aclaró la cifra de lint (ver `03-implementacion.md` §9 y §10). Amelia confirmó TalkBack real en el Xiaomi. En Figma se respetó que ya no haya teclados dibujados.
