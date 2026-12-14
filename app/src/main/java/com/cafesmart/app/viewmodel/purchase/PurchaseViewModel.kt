@@ -49,7 +49,9 @@ data class CafeEnPantalla(
     val tituloTira: String,
     val detalleTira: String,
     // Vacio mientras el cafe este incompleto
-    val totalTira: String
+    val totalTira: String,
+    // Explicacion corta del tipo elegido (solo Verde y Seco); null si no tiene
+    val descripcionTipo: String? = null
 )
 
 // Un cafe en el resumen del paso 3, tal como lo muestra la vista
@@ -234,7 +236,8 @@ data class PurchaseUiState(
                 } else {
                     "Sin completar"
                 },
-                totalTira = if (sublote != null) formatoDinero(totalDe(sublote)) else ""
+                totalTira = if (sublote != null) formatoDinero(totalDe(sublote)) else "",
+                descripcionTipo = descripcionTipo(cafe.tipoCafe)
             )
         }
 
@@ -250,6 +253,10 @@ data class PurchaseUiState(
 
     val fechaTexto: String
         get() = formatoFechaLarga(fecha, fechaDeHoy())
+
+    // Lo que se ve en la tarjeta de fecha del paso 2: "Hoy, 12 dic. 2026". El paso 3 sigue con la fecha larga.
+    val fechaTextoCorto: String
+        get() = formatoFechaCorta(fecha, fechaDeHoy())
 
     // El calendario de Material trabaja en milisegundos
     val fechaMilis: Long

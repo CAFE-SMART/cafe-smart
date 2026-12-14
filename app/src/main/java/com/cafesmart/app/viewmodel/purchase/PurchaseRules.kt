@@ -292,14 +292,21 @@ fun crearSublote(cafe: CafeFormulario): CafeValidado? {
 fun cafesCompletos(cafes: List<CafeFormulario>): Boolean = cafes.all { crearSublote(it) != null }
 
 // Que le falta a una tarjeta "Café N" (RF-COM-07 a RF-COM-10)
+// Solo cambian los textos (TextosPaso2.kt); las condiciones para avanzar son las mismas de antes.
 fun loQueFaltaEnCafe(cafe: CafeFormulario): String? =
     when {
-        cafe.tipoCafe == null -> "Elige el tipo de café que comprarás."
-        cafe.calidad == null -> "Elige la calidad del café que te interesa."
+        tarjetaVacia(cafe) -> AVISO_TARJETA_VACIA
+        cafe.tipoCafe == null -> AVISO_FALTA_TIPO
+        cafe.calidad == null -> AVISO_FALTA_CALIDAD
+        cafe.peso.isBlank() -> AVISO_FALTA_PESO
         !pesoValido(cafe) -> MENSAJE_PESO
         !precioValido(cafe.precio) -> MENSAJE_PRECIO
         else -> null
     }
+
+// La tarjeta no tiene ningun dato todavia.
+fun tarjetaVacia(cafe: CafeFormulario): Boolean =
+    cafe.tipoCafe == null && cafe.calidad == null && cafe.peso.isBlank() && cafe.precio.isBlank()
 
 // Mensaje sobre "Continuar" del paso 2: lo que falta en la primera tarjeta incompleta
 fun mensajePendientePaso2(cafes: List<CafeFormulario>): String? {
@@ -313,9 +320,10 @@ fun mensajePendientePaso2(cafes: List<CafeFormulario>): String? {
 }
 
 // RF-COM-11: solo se agrega otro cafe si los anteriores estan completos
+// El boton sigue bloqueado igual; con la tarjeta vacia no se repite el aviso (el pie ya pide los datos).
 fun mensajeAgregarCafe(cafes: List<CafeFormulario>): String? {
     val indice = cafes.indexOfFirst { crearSublote(it) == null }
-    return if (indice == -1) null else "Recuerda terminar de diligenciar los datos de Café ${indice + 1} antes de agregar otro."
+    return if (indice == -1 || tarjetaVacia(cafes[indice])) null else "Recuerda terminar de diligenciar los datos de Café ${indice + 1} antes de agregar otro."
 }
 
 // Valor de un sublote: peso x precio por kg

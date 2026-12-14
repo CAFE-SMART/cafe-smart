@@ -235,15 +235,17 @@ class PurchaseRulesTest {
 
     @Test
     fun mensajesPaso2_RF_COM_07_08_11() {
-        assertEquals("Elige el tipo de café que comprarás.", mensajePendientePaso2(listOf(CafeFormulario())))
+        // Textos de la mejora de usabilidad del paso 2 (docs/validacion/compras-paso2, §6).
+        assertEquals("Completa los campos obligatorios para continuar.", mensajePendientePaso2(listOf(CafeFormulario())))
+        assertEquals("Selecciona el tipo de café.", mensajePendientePaso2(listOf(CafeFormulario(peso = "25"))))
         assertEquals(
-            "Elige la calidad del café que te interesa.",
+            "Elige la calidad del café.",
             mensajePendientePaso2(listOf(CafeFormulario(tipoCafe = "Verde")))
         )
         assertNull(mensajePendientePaso2(listOf(cafeCompleto)))
         assertEquals(
             "Recuerda terminar de diligenciar los datos de Café 2 antes de agregar otro.",
-            mensajeAgregarCafe(listOf(cafeCompleto, CafeFormulario()))
+            mensajeAgregarCafe(listOf(cafeCompleto, CafeFormulario(tipoCafe = "Seco")))
         )
     }
 
