@@ -6,11 +6,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -29,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -153,6 +155,7 @@ fun SaleStep2Screen(
                     habilitado = estado.botonContinuarPaso2Activo,
                     mensajePendiente = estado.mensajePendientePaso2,
                     mostrarTotales = mostrarTotales,
+                    enRenglones = LocalDensity.current.fontScale > 1.1f,
                     onContinuar = {
                         // Si algo falta, la lista baja a esa calidad (3 = encabezado, tipos y "Seleccionar todo").
                         val indice = estado.indiceGrupoPorCorregir
@@ -168,6 +171,7 @@ fun SaleStep2Screen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GrupoDeCalidad(
     grupo: GrupoCalidad,
@@ -180,8 +184,13 @@ private fun GrupoDeCalidad(
         modifier = Modifier.padding(horizontal = Spacing.s20),
         verticalArrangement = Arrangement.spacedBy(Spacing.s8)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            EncabezadoCalidad(grupo.calidad, grupo.etiqueta, grupo.resumen, Modifier.weight(1f))
+        // Si el subtotal no cabe al lado del encabezado, baja a la línea siguiente.
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically
+        ) {
+            EncabezadoCalidad(grupo.calidad, grupo.etiqueta, grupo.resumen)
             grupo.subtotalTexto?.let { Text(text = it, style = AppTypography.valueStrongBold.copy(color = PrimaryDark)) }
         }
         Surface(
@@ -201,7 +210,8 @@ private fun GrupoDeCalidad(
                         keyboardType = KeyboardType.Number,
                         leadingText = "$",
                         suffixText = "/kg",
-                        helper = precio.costoTexto,
+                        // Espacio que no parte la línea entre "$" y la cifra.
+                        helper = precio.costoTexto.replace("$ ", "$\u00A0"),
                         error = precio.error,
                         modifier = Modifier.padding(Spacing.s16).alSalirDelCampo(onSalirDePrecio)
                     )
@@ -285,27 +295,37 @@ private fun FilaSublote(fila: SubloteEnPantalla, onAlternar: () -> Unit, onCanti
 // Pestanas Verde / Seco / Trillado / Pasilla: la activa va en oscuro.
 @Composable
 private fun SelectorTipoCafe(tipos: List<TipoCafe>, elegido: TipoCafe, onTipoCafeChange: (TipoCafe) -> Unit) {
-    Row(
+    val escalaLetra = LocalDensity.current.fontScale
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .background(SurfaceSoft, AppShapes.medium)
             .padding(Spacing.s4)
     ) {
-        tipos.forEach { tipo ->
-            val activo = tipo == elegido
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(40.dp)
-                    .background(if (activo) TextPrimary else Color.Transparent, AppShapes.medium)
-                    // selectable: ademas del clic, avisa a TalkBack cual pestana esta activa.
-                    .selectable(selected = activo, role = Role.Tab, onClick = { onTipoCafeChange(tipo) }),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = tipo.etiqueta,
-                    style = AppTypography.labelField.copy(color = if (activo) OnPrimary else TextStrong)
-                )
+        // Con letra grande o pantalla angosta van en dos filas, para que no se corten.
+        val porFila = if (maxWidth / escalaLetra < 260.dp) 2 else 4
+        Column {
+            tipos.chunked(porFila).forEach { fila ->
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    fila.forEach { tipo ->
+                        val activo = tipo == elegido
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 44.dp)
+                                .background(if (activo) TextPrimary else Color.Transparent, AppShapes.medium)
+                                // selectable: ademas del clic, avisa a TalkBack cual pestana esta activa.
+                                .selectable(selected = activo, role = Role.Tab, onClick = { onTipoCafeChange(tipo) })
+                                .padding(vertical = Spacing.s4),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = tipo.etiqueta,
+                                style = AppTypography.labelField.copy(color = if (activo) OnPrimary else TextStrong)
+                            )
+                        }
+                    }
+                }
             }
         }
     }

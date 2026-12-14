@@ -5,6 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -66,6 +68,20 @@ fun TotalConEtiqueta(
     }
 }
 
+/** Total en un renglón: etiqueta a la izquierda y valor a la derecha (baja de línea si no cabe). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TotalEnRenglon(etiqueta: String, valor: String, color: Color) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = etiqueta, style = AppTypography.caption)
+        Text(text = valor, style = AppTypography.valueStrongBold.copy(color = color))
+    }
+}
+
 /**
  * Bloque de pago del Paso 2 (Compras y Ventas): totales y boton Continuar en una tarjeta.
  * Cada pantalla decide dónde va: dentro del scroll o fijo abajo (paso 2 de Ventas).
@@ -84,6 +100,8 @@ fun BloqueDeTotales(
     modifier: Modifier = Modifier,
     mensajePendiente: String? = null,
     mostrarTotales: Boolean = true,
+    // Con letra grande: un total por renglón, para que las cifras no se partan.
+    enRenglones: Boolean = false,
     arriba: @Composable ColumnScope.() -> Unit = {}
 ) {
     Column(
@@ -95,7 +113,12 @@ fun BloqueDeTotales(
         verticalArrangement = Arrangement.spacedBy(Spacing.s12)
     ) {
         arriba()
-        if (mostrarTotales) {
+        if (mostrarTotales && enRenglones) {
+            Column {
+                TotalEnRenglon(etiquetaIzquierda, valorIzquierdo, color)
+                TotalEnRenglon(etiquetaDerecha, valorDerecho, color)
+            }
+        } else if (mostrarTotales) {
             // weight(1f): cada total tiene la mitad del ancho y el monto se achica si es muy largo.
             Row(
                 modifier = Modifier.fillMaxWidth(),
