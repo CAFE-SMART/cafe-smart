@@ -17,6 +17,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -56,14 +58,25 @@ fun AppTextField(
     minLines: Int = 1,
     enabled: Boolean = true,
     // Variante de 48 dp del Figma de Gastos. Los errores quedan fuera de la altura fija.
-    compact: Boolean = false
+    compact: Boolean = false,
+    // true: la etiqueta lleva " *" y TalkBack dice "<etiqueta>, obligatorio". Apagado por defecto: los demas
+    // formularios se ven igual que antes.
+    obligatorio: Boolean = false
 ) {
     // Etiqueta arriba y campo debajo.
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(Spacing.s8)
     ) {
-        Text(text = label, style = AppTypography.labelField)
+        if (obligatorio) {
+            Text(
+                text = "$label *",
+                style = AppTypography.labelField,
+                modifier = Modifier.clearAndSetSemantics { contentDescription = "$label, obligatorio" }
+            )
+        } else {
+            Text(text = label, style = AppTypography.labelField)
+        }
         // El campo guarda lo escrito con la posición del cursor. Si el ViewModel devuelve otro texto (por ejemplo,
         // agrega el punto de miles: "1234" -> "1.234"), el cursor pasa al final; sin esto quedaba atrás y lo que se
         // escribía después entraba en otro lugar ("1.234,567" terminaba en "123,456").

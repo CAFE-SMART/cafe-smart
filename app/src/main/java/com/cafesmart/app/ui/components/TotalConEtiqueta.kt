@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -16,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.isSpecified
 import com.cafesmart.app.ui.theme.AppShapes
 import com.cafesmart.app.ui.theme.AppTypography
@@ -58,18 +60,24 @@ fun TotalConEtiqueta(
         horizontalAlignment = if (alineadoALaDerecha) Alignment.End else Alignment.Start
     ) {
         Text(text = etiqueta, style = AppTypography.caption)
+        // Con letra grande el monto se achica hasta caber: nunca se parte a mitad del numero.
+        val estilo = AppTypography.titleModal.ajustadoAlLargo(valor).copy(color = color)
         Text(
             text = valor,
-            style = AppTypography.titleModal.ajustadoAlLargo(valor).copy(color = color),
+            style = estilo,
+            maxLines = 1,
+            softWrap = false,
+            autoSize = TextAutoSize.StepBased(minFontSize = 4.sp, maxFontSize = estilo.fontSize),
             textAlign = if (alineadoALaDerecha) TextAlign.End else TextAlign.Start
         )
     }
 }
 
 /**
- * Bloque de pago del Paso 2 (Compras y Ventas): totales y boton Continuar en una tarjeta.
+ * Bloque de pago del Paso 2 de Ventas: totales y boton Continuar en una tarjeta.
+ * (Compras arma su propio pie en PurchaseStep2Screen.)
  * Va DENTRO del scroll, al final del contenido, y no fijo abajo: asi no le quita pantalla a la seleccion.
- * [arriba] es para avisos propios de cada flujo (capacidad de bodega en Compras, minimo de kg en Ventas).
+ * [arriba] es para avisos propios del flujo (minimo de kg en Ventas).
  */
 @Composable
 fun BloqueDeTotales(
