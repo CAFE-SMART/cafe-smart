@@ -68,7 +68,8 @@ fun TotalConEtiqueta(
 
 /**
  * Bloque de pago del Paso 2 (Compras y Ventas): totales y boton Continuar en una tarjeta.
- * Va DENTRO del scroll, al final del contenido, y no fijo abajo: asi no le quita pantalla a la seleccion.
+ * Cada pantalla decide dónde va: dentro del scroll o fijo abajo (paso 2 de Ventas).
+ * [mostrarTotales] permite ocultar las cifras cuando queda muy poco alto (teclado abierto).
  * [arriba] es para avisos propios de cada flujo (capacidad de bodega en Compras, minimo de kg en Ventas).
  */
 @Composable
@@ -82,6 +83,7 @@ fun BloqueDeTotales(
     onContinuar: () -> Unit,
     modifier: Modifier = Modifier,
     mensajePendiente: String? = null,
+    mostrarTotales: Boolean = true,
     arriba: @Composable ColumnScope.() -> Unit = {}
 ) {
     Column(
@@ -93,19 +95,21 @@ fun BloqueDeTotales(
         verticalArrangement = Arrangement.spacedBy(Spacing.s12)
     ) {
         arriba()
-        // weight(1f): cada total tiene la mitad del ancho y el monto se achica si es muy largo.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s12)
-        ) {
-            TotalConEtiqueta(
-                etiqueta = etiquetaIzquierda, valor = valorIzquierdo, color = color,
-                modifier = Modifier.weight(1f)
-            )
-            TotalConEtiqueta(
-                etiqueta = etiquetaDerecha, valor = valorDerecho, color = color,
-                modifier = Modifier.weight(1f), alineadoALaDerecha = true
-            )
+        if (mostrarTotales) {
+            // weight(1f): cada total tiene la mitad del ancho y el monto se achica si es muy largo.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s12)
+            ) {
+                TotalConEtiqueta(
+                    etiqueta = etiquetaIzquierda, valor = valorIzquierdo, color = color,
+                    modifier = Modifier.weight(1f)
+                )
+                TotalConEtiqueta(
+                    etiqueta = etiquetaDerecha, valor = valorDerecho, color = color,
+                    modifier = Modifier.weight(1f), alineadoALaDerecha = true
+                )
+            }
         }
         // Texto pequeno que dice que falta para poder seguir (no se dibuja si es null).
         if (mensajePendiente != null) {

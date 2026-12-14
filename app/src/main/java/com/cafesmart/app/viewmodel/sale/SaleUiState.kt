@@ -218,8 +218,15 @@ data class SaleUiState(
                     titulo = "Precio por kg · calidad ${calidad.etiqueta.lowercase()}",
                     texto = precioEnPantalla(textoPrecio(calidad)),
                     error = errorEnCampoPrecio(calidad),
-                    ayuda = ayudaPrecio(costoPromedio(elegidosDeCalidad))
-                )
+                    ayuda = ayudaPrecio(costoPromedio(elegidosDeCalidad)),
+                    costoTexto = "Te costó en promedio ${formatoDinero(costoPromedio(elegidosDeCalidad).toDouble())} por kg."
+                ),
+                subtotalTexto = if (elegidosDeCalidad.isNotEmpty() && cantidadesValidas && precioValido(textoPrecio(calidad))) {
+                    val precio = precioKg(textoPrecio(calidad)) ?: 0.0
+                    formatoDinero(elegidosDeCalidad.sumOf { subtotal(it.cantidadKg, precio) }.toDouble())
+                } else {
+                    null
+                }
             )
         }
 
@@ -235,8 +242,16 @@ data class SaleUiState(
             cantidadCampo = campoCantidad(id),
             ayudaCantidad = mensajeCantidad(disponible),
             errorCantidad = errorDeCantidad(id),
-            cantidadValida = cantidadValida(cantidadDesdeTexto(textoCantidad(id)), disponible)
+            cantidadValida = cantidadValida(cantidadDesdeTexto(textoCantidad(id)), disponible),
+            quedanTexto = quedanTexto(id, disponible)
         )
+    }
+
+    private fun quedanTexto(id: Long, disponibleKg: Double): String? {
+        val elegido = elegidos.firstOrNull { it.id == id } ?: return null
+        if (!cantidadValida(cantidadDesdeTexto(textoCantidad(id)), disponibleKg)) return null
+        val quedan = redondearKg(disponibleKg - elegido.cantidadKg)
+        return if (quedan > 0) "Quedan ${formatoKg(quedan)}" else null
     }
 
     // Cada calidad que hay entre los sublotes elegidos pide su propio precio por kg.
@@ -289,6 +304,24 @@ data class SaleUiState(
 
     val totalARecibirTexto: String
         get() = formatoDinero(totalARecibir.toDouble())
+
+    // Con una cantidad vacía, en cero o mayor a la disponible, el total sería el de la última cantidad válida.
+    // Para no mostrar una cifra que no coincide con los campos, el paso 2 muestra "—".
+    val hayCantidadPorCorregir: Boolean
+        get() = !cantidadesValidas
+
+    val totalKgPaso2Texto: String
+        get() = if (hayCantidadPorCorregir) "—" else totalKgTexto
+
+    val totalARecibirPaso2Texto: String
+        get() = if (hayCantidadPorCorregir) "—" else totalARecibirTexto
+
+    // Posición (en "grupos") de la primera calidad con un precio o una cantidad por corregir; -1 si no hay.
+    val indiceGrupoPorCorregir: Int
+        get() = grupos.indexOfFirst { grupo ->
+            grupo.precio != null &&
+                (!precioValido(textoPrecio(grupo.calidad)) || grupo.sublotes.any { it.elegido && !it.cantidadValida })
+        }
 
     // "Continuar" del paso 2: hay al menos un sublote, cada cantidad escrita es valida, el total llega al minimo
     // de una venta y cada calidad elegida tiene un precio valido.
