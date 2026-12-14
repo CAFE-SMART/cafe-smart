@@ -261,7 +261,8 @@ private fun FilaSublote(fila: SubloteEnPantalla, onAlternar: () -> Unit, onCanti
                 keyboardType = KeyboardType.Decimal,
                 suffixText = "kg",
                 error = fila.errorCantidad,
-                compact = true
+                compact = true,
+                seleccionarAlEnfocar = true
             )
             fila.quedanTexto?.let { Text(text = it, style = AppTypography.helper) }
         }
