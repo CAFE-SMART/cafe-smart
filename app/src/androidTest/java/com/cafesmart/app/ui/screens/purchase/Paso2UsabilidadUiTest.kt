@@ -12,6 +12,7 @@ import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -31,6 +32,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.then
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.cafesmart.app.data.model.Calidad
@@ -45,6 +47,7 @@ import com.cafesmart.app.viewmodel.purchase.PurchaseUiState
 import com.cafesmart.app.viewmodel.purchase.limpiarPeso
 import com.cafesmart.app.viewmodel.purchase.limpiarPrecio
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -171,6 +174,25 @@ class Paso2UsabilidadUiTest {
         continuarBoton().assertIsDisplayed()
     }
 
+    // Pantalla baja para su letra (letra al 200 %, o teléfono girado) y aviso de bodega: el aviso y los totales
+    // pasan al final del contenido para que no tapen el formulario.
+    @Test fun letraAl200ConAvisoDeBodegaNoTapaElFormulario() = formularioVisibleConAviso(DpSize(360.dp, 564.dp), 2f)
+
+    @Test fun apaisadoConAvisoDeBodegaNoTapaElFormulario() = formularioVisibleConAviso(DpSize(800.dp, 284.dp), 1f)
+
+    private fun formularioVisibleConAviso(tamano: DpSize, letra: Float) {
+        estado = estado.copy(capacidadKg = 1000.0, kgOcupados = 950.0)
+        cambiar(CafeFormulario(tipoCafe = "Verde", calidad = Calidad.BUENA, peso = "100", precio = "15000"))
+        pantalla(tamano = tamano, letra = letra)
+        tipo("Verde").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("compra_peso_1").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("compra_paso2_totales").performScrollTo().assertIsDisplayed()
+        continuarBoton().assertIsDisplayed()
+        // El pie fijo ocupa menos de la mitad de la pantalla.
+        val pie = compose.onNodeWithTag("compra_paso2_pie").getUnclippedBoundsInRoot()
+        assertTrue(pie.height < tamano.height / 2)
+    }
+
     // Teclado: al abrirse se ocultan los totales y el campo con foco sigue visible; al cerrarse vuelven los totales
     // y lo escrito se conserva. Si el dispositivo no muestra teclado en pantalla (p. ej. teclado fisico en el
     // emulador), la prueba se omite y se revisa a mano (CP-10).
@@ -184,7 +206,7 @@ class Paso2UsabilidadUiTest {
         val salio = runCatching {
             compose.waitUntil(5_000) { compose.onAllNodesWithTagSinMerge("compra_paso2_totales").isEmpty() }
         }.isSuccess
-        assumeTrue("El dispositivo no mostró el teclado en pantalla", salio)
+        assumeTrue("Sin teclado en pantalla, o pantalla baja: ahí los totales van en el contenido", salio)
 
         peso.performTextInput("25")
         peso.assertIsDisplayed()

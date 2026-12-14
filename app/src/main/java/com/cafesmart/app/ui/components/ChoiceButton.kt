@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -23,6 +24,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.cafesmart.app.ui.theme.AppShapes
 import com.cafesmart.app.ui.theme.AppTypography
 import com.cafesmart.app.ui.theme.BorderField
@@ -61,9 +63,9 @@ fun ChoiceButton(
         modifier = if (textoLargo) modifier.heightIn(min = 48.dp) else modifier.height(48.dp)
     ) {
         if (conMarca) {
-            // El texto queda centrado igual que sin marca; el chulo va encima, en la esquina.
+            // El texto queda centrado; el chulo va en la esquina y el texto le deja margen.
             Box(modifier = Modifier.fillMaxWidth()) {
-                TextoDeOpcion(text, selected, textoLargo)
+                TextoDeOpcion(text, selected, textoLargo, dejarSitioALaMarca = true)
                 if (selected) {
                     MarcaSeleccionado(modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.s6))
                 }
@@ -75,16 +77,26 @@ fun ChoiceButton(
 }
 
 @Composable
-private fun TextoDeOpcion(text: String, selected: Boolean, textoLargo: Boolean) {
+private fun TextoDeOpcion(text: String, selected: Boolean, textoLargo: Boolean, dejarSitioALaMarca: Boolean = false) {
     // Centra el texto dentro del boton.
     Box(
-        modifier = if (textoLargo) Modifier.padding(horizontal = Spacing.s8, vertical = 6.dp) else Modifier.fillMaxSize(),
+        modifier = when {
+            textoLargo -> Modifier.padding(horizontal = Spacing.s8, vertical = 6.dp)
+            // Mismo margen a los dos lados para que el texto siga centrado y no quede bajo el chulo.
+            dejarSitioALaMarca -> Modifier.fillMaxSize().padding(horizontal = 22.dp)
+            else -> Modifier.fillMaxSize()
+        },
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
             style = if (selected) AppTypography.titleCard.copy(color = PrimaryDark) else AppTypography.titleCard,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            // Con letra muy grande se achica un poco en vez de partirse.
+            maxLines = if (dejarSitioALaMarca) 1 else Int.MAX_VALUE,
+            autoSize = if (dejarSitioALaMarca) {
+                TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = AppTypography.titleCard.fontSize)
+            } else null
         )
     }
 }

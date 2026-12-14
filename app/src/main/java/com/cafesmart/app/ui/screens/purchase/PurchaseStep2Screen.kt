@@ -11,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -97,6 +101,8 @@ import com.cafesmart.app.viewmodel.purchase.CafeEnPantalla
 import com.cafesmart.app.viewmodel.purchase.AYUDA_PESO
 import com.cafesmart.app.viewmodel.purchase.LEYENDA_OBLIGATORIO
 import com.cafesmart.app.viewmodel.purchase.PurchaseUiState
+import com.cafesmart.app.viewmodel.purchase.cabeElPie
+import com.cafesmart.app.viewmodel.purchase.cabeElPieCompleto
 
 // Paso 2: ¿Que cafe compras?
 // Vista (MVVM): no tiene logica. Recibe el estado del ViewModel ya listo
@@ -122,97 +128,88 @@ fun PurchaseStep2Screen(
     // remember guarda el valor mientras la pantalla este visible.
     // by permite usarlo como una variable normal.
     var mostrarCalendario by remember { mutableStateOf(false) }
-    // Con el teclado abierto se ocultan los totales: queda mas espacio para el campo que se esta escribiendo.
+    // Con el teclado abierto se ocultan los totales del pie fijo: queda mas espacio para el campo que se esta escribiendo.
     // Al cerrarlo vuelven. Es solo visual: los valores y los calculos siguen en el ViewModel.
     val tecladoAbierto = WindowInsets.isImeVisible
 
-    // MarcoPasoConPie: el contenido se desplaza y el pie (totales y Continuar) queda fijo abajo, como en los
-    // pasos 1 y 3. Con imePadding la pantalla se encoge al salir el teclado y el campo con foco sube a la vista.
-    MarcoPasoConPie(
-        modifier = modifier,
-        contenido = {
-            PurchaseHeader(paso = 2, pregunta = "¿Qué café compras?", onBack = onBack, modifier = Modifier.testTag("compra_paso2_encabezado"))
-
-            Column(
-                // Las testTag de esta pantalla solo sirven a las pruebas (no cambian nada de lo que se ve).
-                modifier = Modifier.padding(horizontal = Spacing.s20, vertical = Spacing.s12).testTag("compra_paso2_contenido"),
-                verticalArrangement = Arrangement.spacedBy(Spacing.s12)
-            ) {
-                // Dibuja una tarjeta por cafe; indice dice a cual tarjeta pertenece cada cambio.
-                estado.cafesEnPantalla.forEachIndexed { indice, cafe ->
-                    // Solo el cafe abierto muestra el formulario; los demas son tiras pequenas
-                    if (cafe.abierto) {
-                        TarjetaCafe(
-                            cafe = cafe,
-                            onTipoCafeChange = { onTipoCafeChange(indice, it) },
-                            onCalidadChange = { onCalidadChange(indice, it) },
-                            onPesoChange = { onPesoChange(indice, it) },
-                            onPrecioChange = { onPrecioChange(indice, it) },
-                            onQuitar = { onQuitarCafe(indice) }
-                        )
-                    } else {
-                        TiraCafe(
-                            cafe = cafe,
-                            onEditar = { onAbrirCafe(indice) },
-                            onQuitar = { onQuitarCafe(indice) }
-                        )
-                    }
-                }
-
-                // Solo se puede agregar otro cafe si los anteriores estan completos.
-                BotonAgregarCafe(enabled = estado.cafesListos, onClick = onAgregarCafe)
-                // Explica por que no se puede agregar otro cafe todavia
-                // Se guarda en un val para que Kotlin sepa que no es null dentro del if.
-                val mensajeAgregar = estado.mensajeAgregarCafe
-                if (mensajeAgregar != null) {
-                    Text(text = mensajeAgregar, style = AppTypography.helper)
-                }
-
-                TarjetaFecha(
-                    // "Hoy, 12 dic. 2026" cabe en una línea junto a "Cambiar"; TalkBack lee la fecha completa.
-                    etiqueta = "Fecha de compra", fecha = estado.fechaTextoCorto, onCambiar = { mostrarCalendario = true },
-                    modifier = Modifier.testTag("compra_fecha"), descripcionFecha = estado.fechaTexto
-                )
-            }
-        },
-        pie = {
-            // Relleno compacto (12 arriba y abajo): el formulario de este paso es largo y el pie le roba menos alto.
-            // Los márgenes de la barra de navegación de Android se suman aparte.
-            PurchaseBottomBar(compacto = true, modifier = Modifier.testTag("compra_paso2_pie")) {
-                AnimatedVisibility(visible = !tecladoAbierto) {
-                    Column(
-                        modifier = Modifier.testTag("compra_paso2_totales"),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.s8)
-                    ) {
-                        // Avisa antes del paso 3 si la compra deja la bodega casi llena o la supera (no bloquea).
-                        estado.avisoCapacidad?.let {
-                            AvisoCapacidadCard(
-                                titulo = it.titulo, mensaje = it.mensajePaso2, estilo = EstiloAviso.ALERTA,
-                                porcentaje = it.porcentajeDespues, compacto = true
-                            )
-                        }
-                        // Gris mientras no hay totales; azul cuando ya hay valores.
-                        val color = if (estado.hayTotales) PrimaryDark else TextMuted
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.s12)
-                        ) {
-                            TotalConEtiqueta(
-                                etiqueta = "Total kg", valor = estado.totalKgTexto, color = color,
-                                modifier = Modifier.weight(1f)
-                            )
-                            TotalConEtiqueta(
-                                etiqueta = "Total estimado", valor = estado.totalEstimadoTexto, color = color,
-                                modifier = Modifier.weight(1f), alineadoALaDerecha = true
-                            )
-                        }
-                    }
-                }
-                PendingMessage(mensaje = estado.mensajePendientePaso2)
-                ContinueButton(text = "Continuar", enabled = estado.cafesListos, onClick = onContinuar)
-            }
+    // BoxWithConstraints da el alto de la pantalla, para decidir cuanto pie fijo cabe (ver PieDelPaso2.kt).
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val densidad = LocalDensity.current
+        // imeAnimationTarget: el alto que tendra el teclado al terminar de abrirse, asi el pie no salta a media animacion.
+        val altoTeclado = with(densidad) {
+            WindowInsets.imeAnimationTarget.exclude(WindowInsets.navigationBars).getBottom(this).toDp()
         }
-    )
+        // Aviso de bodega y totales fijos abajo solo si la pantalla es alta para el tamano de letra.
+        val pieCompleto = cabeElPieCompleto(maxHeight.value, densidad.fontScale)
+        // Con el teclado abierto y muy poco alto (telefono girado) el pie se oculta hasta cerrarlo, como en Secado.
+        val hayPie = !tecladoAbierto || cabeElPie((maxHeight - altoTeclado).value, densidad.fontScale)
+
+        // MarcoPasoConPie: el contenido se desplaza y el pie queda fijo abajo, como en los pasos 1 y 3.
+        // Con imePadding la pantalla se encoge al salir el teclado y el campo con foco sube a la vista.
+        MarcoPasoConPie(
+            contenido = {
+                PurchaseHeader(paso = 2, pregunta = "¿Qué café compras?", onBack = onBack, modifier = Modifier.testTag("compra_paso2_encabezado"))
+
+                Column(
+                    // Las testTag de esta pantalla solo sirven a las pruebas (no cambian nada de lo que se ve).
+                    modifier = Modifier.padding(horizontal = Spacing.s20, vertical = Spacing.s12).testTag("compra_paso2_contenido"),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.s12)
+                ) {
+                    // Dibuja una tarjeta por cafe; indice dice a cual tarjeta pertenece cada cambio.
+                    estado.cafesEnPantalla.forEachIndexed { indice, cafe ->
+                        // Solo el cafe abierto muestra el formulario; los demas son tiras pequenas
+                        if (cafe.abierto) {
+                            TarjetaCafe(
+                                cafe = cafe,
+                                onTipoCafeChange = { onTipoCafeChange(indice, it) },
+                                onCalidadChange = { onCalidadChange(indice, it) },
+                                onPesoChange = { onPesoChange(indice, it) },
+                                onPrecioChange = { onPrecioChange(indice, it) },
+                                onQuitar = { onQuitarCafe(indice) }
+                            )
+                        } else {
+                            TiraCafe(
+                                cafe = cafe,
+                                onEditar = { onAbrirCafe(indice) },
+                                onQuitar = { onQuitarCafe(indice) }
+                            )
+                        }
+                    }
+
+                    // Solo se puede agregar otro cafe si los anteriores estan completos.
+                    BotonAgregarCafe(enabled = estado.cafesListos, onClick = onAgregarCafe)
+                    // Explica por que no se puede agregar otro cafe todavia
+                    // Se guarda en un val para que Kotlin sepa que no es null dentro del if.
+                    val mensajeAgregar = estado.mensajeAgregarCafe
+                    if (mensajeAgregar != null) {
+                        Text(text = mensajeAgregar, style = AppTypography.helper)
+                    }
+
+                    TarjetaFecha(
+                        // "Hoy, 12 dic. 2026" cabe en una línea junto a "Cambiar"; TalkBack lee la fecha completa.
+                        etiqueta = "Fecha de compra", fecha = estado.fechaTextoCorto, onCambiar = { mostrarCalendario = true },
+                        modifier = Modifier.testTag("compra_fecha"), descripcionFecha = estado.fechaTexto
+                    )
+
+                    // Si no caben en el pie fijo, el aviso de bodega y los totales van al final del contenido.
+                    if (!pieCompleto) TotalesPaso2(estado)
+                }
+            },
+            pie = {
+                // Relleno compacto (12 arriba y abajo): el formulario de este paso es largo y el pie le roba menos alto.
+                // Los márgenes de la barra de navegación de Android se suman aparte.
+                if (hayPie) {
+                    PurchaseBottomBar(compacto = true, modifier = Modifier.testTag("compra_paso2_pie")) {
+                        if (pieCompleto) {
+                            AnimatedVisibility(visible = !tecladoAbierto) { TotalesPaso2(estado) }
+                        }
+                        PendingMessage(mensaje = estado.mensajePendientePaso2)
+                        ContinueButton(text = "Continuar", enabled = estado.cafesListos, onClick = onContinuar)
+                    }
+                }
+            }
+        )
+    }
 
     // El calendario solo existe en pantalla mientras esta abierto.
     if (mostrarCalendario) {
@@ -221,6 +218,38 @@ fun PurchaseStep2Screen(
             onFechaChange = onFechaChange,
             onCerrar = { mostrarCalendario = false }
         )
+    }
+}
+
+// Aviso de bodega y totales del paso 2. Van en el pie fijo si cabe; si no, al final del contenido.
+@Composable
+private fun TotalesPaso2(estado: PurchaseUiState) {
+    Column(
+        modifier = Modifier.testTag("compra_paso2_totales"),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s8)
+    ) {
+        // Avisa antes del paso 3 si la compra deja la bodega casi llena o la supera (no bloquea).
+        estado.avisoCapacidad?.let {
+            AvisoCapacidadCard(
+                titulo = it.titulo, mensaje = it.mensajePaso2, estilo = EstiloAviso.ALERTA,
+                porcentaje = it.porcentajeDespues, compacto = true
+            )
+        }
+        // Gris mientras no hay totales; azul cuando ya hay valores.
+        val color = if (estado.hayTotales) PrimaryDark else TextMuted
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s12)
+        ) {
+            TotalConEtiqueta(
+                etiqueta = "Total kg", valor = estado.totalKgTexto, color = color,
+                modifier = Modifier.weight(1f)
+            )
+            TotalConEtiqueta(
+                etiqueta = "Total estimado", valor = estado.totalEstimadoTexto, color = color,
+                modifier = Modifier.weight(1f), alineadoALaDerecha = true
+            )
+        }
     }
 }
 
