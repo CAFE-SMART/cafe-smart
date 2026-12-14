@@ -245,3 +245,16 @@ Para ver Finalizar secado se inició un secado de prueba de 62,5 kg y después s
   9. Pie con los totales y Continuar.
   10. Orden general.
 - Resultado: **aprobada por confirmación de Amelia**; el agente no puede escuchar el lector. Al terminar se apagó TalkBack y quedó la configuración original (letra 1,1 y rotación automática).
+
+## 11. Correcciones de la revisión (13 dic)
+
+La revisión encontró que el pie fijo tapaba el formulario en pantallas bajas para su letra. Ahora depende del alto disponible (`viewmodel/purchase/PieDelPaso2.kt`):
+
+- **Pantalla alta:** igual que antes (aviso de bodega, totales, mensaje y Continuar fijos).
+- **Teléfono girado o letra grande en pantalla pequeña:** el aviso y los totales van al final del contenido; abajo quedan solo el mensaje y Continuar.
+- **Además, con el teclado abierto y sin alto suficiente:** el pie se oculta hasta cerrar el teclado, como en Secado.
+- El total en dinero se achica en vez de partirse en varias líneas.
+- El chulo de "Tipo de café" ya no se monta sobre el texto con letra grande.
+
+Las medidas de §8 para 320×568 con letra al 130 % son anteriores a este cambio: allí ahora el pie solo lleva el mensaje y Continuar.
+

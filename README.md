@@ -330,7 +330,7 @@ En cada pull request el workflow `CI` corre las pruebas y guarda el reporte:
 | `viewmodel/recordatorios/RecordatorioHumedadTest.kt` | Recordatorio de humedad: programar, apagar y encender, reinicio, atajos, texto del aviso y aislamiento por cuenta | 17 |
 | `ExampleUnitTest.kt` | Prueba de ejemplo de Android Studio                                                                                                                           | 1       |
 
-Total: 651 pruebas unitarias (50 archivos). El CI del proyecto corre `./gradlew testDebugUnitTest assembleDebug`.
+La tabla muestra las pruebas principales. En total `./gradlew testDebugUnitTest` corre 1.736 pruebas unitarias. El CI del proyecto corre `./gradlew testDebugUnitTest assembleDebug`.
 
 Las pruebas instrumentadas (`androidTest`: Room real en `data/local/AppDatabaseTest`, `data/local/ComprasRoomTest` e `data/local/InventarioRoomTest`, pantallas de Gastos, selector de fecha, paso 2 de Compras en `ui/screens/purchase/Paso2UsabilidadUiTest` y el chulo de `ui/components/ChoiceButtonMarcaUiTest`) compilan pero no corren en el CI: necesitan emulador. Para correr una clase: clic derecho sobre ella en Android Studio → Run, o `./gradlew connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.cafesmart.app.data.local.ComprasRoomTest"` (Cubre el documento repetido que podría colarse. Aclaración:cambia la clase por la que se desea probar; `--tests` no funciona con esta tarea).
 Ojo: ese comando desinstala la app del emulador al terminar (borra la sesión y el negocio guardado).
