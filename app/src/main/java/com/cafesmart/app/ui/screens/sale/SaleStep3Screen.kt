@@ -1,5 +1,7 @@
 package com.cafesmart.app.ui.screens.sale
 
+import com.cafesmart.app.data.model.TipoCafe
+import com.cafesmart.app.viewmodel.sale.ClavePrecio
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Arrangement
@@ -198,7 +200,7 @@ private fun SaleStep3Preview() {
                 modo = ModoCliente.REGISTRADO,
                 cliente = Cliente(nombre = "Exportadora del Sur S.A.", documento = "9003421215"),
                 elegidos = listOf(SubloteElegido(sublote5, 150.0)),
-                precios = mapOf(Calidad.BUENA to "20000")
+                precios = mapOf(ClavePrecio(TipoCafe.SECO, Calidad.BUENA) to "20000")
             ),
             onCambiarCliente = {},
             onFechaChange = {},

@@ -1,5 +1,7 @@
 package com.cafesmart.app.sale
 
+import com.cafesmart.app.viewmodel.sale.ClavePrecio
+import com.cafesmart.app.data.model.TipoCafe
 import com.cafesmart.app.data.model.Calidad
 import com.cafesmart.app.viewmodel.sale.SaleViewModel
 import org.junit.Assert.assertEquals
@@ -19,7 +21,7 @@ class PrecioAlDeseleccionarVentasTest {
         vm.elegir(5)
         vm.cambiarPrecio(Calidad.BUENA, "5000")
         vm.alternarSublote(vm.sublote(5))
-        assertNull(vm.uiState.value.precios[Calidad.BUENA])
+        assertNull(vm.uiState.value.precios[ClavePrecio(TipoCafe.SECO, Calidad.BUENA)])
     }
 
     @Test
@@ -28,7 +30,7 @@ class PrecioAlDeseleccionarVentasTest {
         vm.elegir(5, 6)
         vm.cambiarPrecio(Calidad.BUENA, "5000")
         vm.alternarSublote(vm.sublote(5))
-        assertEquals("5000", vm.uiState.value.precios[Calidad.BUENA])
+        assertEquals("5000", vm.uiState.value.precios[ClavePrecio(TipoCafe.SECO, Calidad.BUENA)])
     }
 
     @Test
@@ -38,8 +40,8 @@ class PrecioAlDeseleccionarVentasTest {
         vm.cambiarPrecio(Calidad.BUENA, "5000")
         vm.cambiarPrecio(Calidad.REGULAR, "4000")
         vm.alternarSublote(vm.sublote(5))
-        assertNull(vm.uiState.value.precios[Calidad.BUENA])
-        assertEquals("4000", vm.uiState.value.precios[Calidad.REGULAR])
+        assertNull(vm.uiState.value.precios[ClavePrecio(TipoCafe.SECO, Calidad.BUENA)])
+        assertEquals("4000", vm.uiState.value.precios[ClavePrecio(TipoCafe.SECO, Calidad.REGULAR)])
     }
 
     @Test
@@ -49,6 +51,6 @@ class PrecioAlDeseleccionarVentasTest {
         vm.cambiarPrecio(Calidad.BUENA, "5000")
         vm.cambiarPrecio(Calidad.REGULAR, "4000")
         vm.alternarTodos()
-        assertEquals(emptyMap<Calidad, String>(), vm.uiState.value.precios)
+        assertEquals(emptyMap<ClavePrecio, String>(), vm.uiState.value.precios)
     }
 }

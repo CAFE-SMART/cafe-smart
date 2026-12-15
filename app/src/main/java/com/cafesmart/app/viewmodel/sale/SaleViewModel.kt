@@ -451,23 +451,42 @@ class SaleViewModel(
 
     // ---------------- Paso 2: cafe ----------------
 
-    // Cambia la pestana de tipo de cafe. La venta es de un solo tipo: lo elegido antes se borra.
-    // Con la misma pestana no cambia nada.
+    // Cambia la pestana de tipo de cafe. La pestana solo filtra lo que se ve: una venta puede llevar sublotes de
+    // varios tipos, asi que lo elegido y los precios escritos se conservan.
     fun elegirTipoCafe(tipo: TipoCafe) {
         val estado = _uiState.value
         if (tipo == estado.tipoCafe) return
-        _uiState.value = estado.copy(tipoCafe = tipo, elegidos = emptyList(), precios = emptyMap(), textosCantidad = emptyMap()).sinPreciosSueltos()
+        _uiState.value = estado.copy(tipoCafe = tipo)
     }
 
-    // "Seleccionar todo": si ya estan todos elegidos los quita; si no, elige todos (a los ya elegidos
-    // les respeta la cantidad que tenian).
+    // "Venta parcial" / "Venta total". Total: elige todo el cafe disponible, de todos los tipos y calidades, con su
+    // cantidad completa; los precios ya escritos se conservan. Volver a parcial conserva lo elegido, para quitar
+    // sublotes o bajar cantidades.
+    fun elegirModoVenta(modo: ModoVenta) {
+        val estado = _uiState.value
+        if (estado.guardando || modo == estado.modoVenta) return
+        _uiState.value = if (modo == ModoVenta.TOTAL) {
+            estado.copy(
+                modoVenta = modo,
+                elegidos = estado.sublotesVendibles.map { SubloteElegido(it, it.sublote.pesoDisponibleKg) },
+                textosCantidad = emptyMap(),
+            ).sinPreciosSueltos()
+        } else {
+            estado.copy(modoVenta = modo)
+        }
+    }
+
+    // "Seleccionar todo": solo de la pestana activa. Si ya estan todos elegidos los quita; si no, elige todos (a los ya
+    // elegidos les respeta la cantidad que tenian). Lo elegido en otras pestanas no se toca.
     fun alternarTodos() {
         val estado = _uiState.value
         val delTipo = sublotesDelTipo(estado.inventario, estado.tipoCafe)
+        val idsDelTipo = delTipo.map { it.sublote.id }.toSet()
+        val deOtrosTipos = estado.elegidos.filter { it.id !in idsDelTipo }
         _uiState.value = if (estado.todosElegidos) {
-            estado.copy(elegidos = emptyList(), textosCantidad = emptyMap()).sinPreciosSueltos()
+            estado.copy(elegidos = deOtrosTipos, textosCantidad = estado.textosCantidad - idsDelTipo).sinPreciosSueltos()
         } else {
-            estado.copy(elegidos = delTipo.map { item ->
+            estado.copy(elegidos = deOtrosTipos + delTipo.map { item ->
                 estado.elegidos.firstOrNull { it.id == item.sublote.id } ?: SubloteElegido(item, item.sublote.pesoDisponibleKg)
             })
         }
@@ -487,11 +506,11 @@ class SaleViewModel(
         _uiState.value = _uiState.value.copy(elegidos = nuevos, textosCantidad = _uiState.value.textosCantidad - id).sinPreciosSueltos()
     }
 
-    // El precio es por calidad: si ya no queda un sublote elegido de esa calidad, su precio se borra.
+    // El precio es por tipo y calidad: si ya no queda un sublote elegido de ese tipo y calidad, su precio se borra.
     private fun SaleUiState.sinPreciosSueltos(): SaleUiState =
         copy(
-            precios = precios.filterKeys { it in calidadesElegidas },
-            preciosVisitados = preciosVisitados.filter { it in calidadesElegidas }.toSet(),
+            precios = precios.filterKeys { it in clavesElegidas },
+            preciosVisitados = preciosVisitados.filter { it in clavesElegidas }.toSet(),
             intentoContinuarPaso2 = intentoContinuarPaso2 && elegidos.isNotEmpty(),
         )
 
@@ -531,17 +550,26 @@ class SaleViewModel(
     }
 
     // Se guarda solo con digitos ("20000"); la vista recibe "20.000"
-    fun cambiarPrecio(calidad: Calidad, texto: String) {
+    fun cambiarPrecio(clave: ClavePrecio, texto: String) {
         if (_uiState.value.guardando) return
-        val precios = _uiState.value.precios + (calidad to limpiarPrecio(texto))
+        val precios = _uiState.value.precios + (clave to limpiarPrecio(texto))
         _uiState.value = _uiState.value.copy(precios = precios)
     }
 
-    // Se salio del campo de precio de una calidad: desde ahora, si quedo sin llenar, se marca.
-    fun salirDePrecio(calidad: Calidad) {
+    // Forma corta: la calidad es de la pestana activa.
+    fun cambiarPrecio(calidad: Calidad, texto: String) {
+        cambiarPrecio(ClavePrecio(_uiState.value.tipoCafe, calidad), texto)
+    }
+
+    // Se salio del campo de precio de un tipo y calidad: desde ahora, si quedo sin llenar, se marca.
+    fun salirDePrecio(clave: ClavePrecio) {
         val estado = _uiState.value
-        if (calidad !in estado.calidadesElegidas) return
-        _uiState.value = estado.copy(preciosVisitados = estado.preciosVisitados + calidad)
+        if (clave !in estado.clavesElegidas) return
+        _uiState.value = estado.copy(preciosVisitados = estado.preciosVisitados + clave)
+    }
+
+    fun salirDePrecio(calidad: Calidad) {
+        salirDePrecio(ClavePrecio(_uiState.value.tipoCafe, calidad))
     }
 
     // "Continuar" del paso 2. true si se puede avanzar; si no, marca los precios que faltan y muestra el aviso.
@@ -549,9 +577,12 @@ class SaleViewModel(
         val estado = _uiState.value
         if (estado.guardando || estado.elegidos.isEmpty()) return false
         if (estado.puedeContinuar) return true
+        // Si lo que falta esta en otra pestana, se pasa a ella para que la persona lo vea.
+        val tipoPendiente = estado.tipoConPendiente
         _uiState.value = estado.copy(
-            preciosVisitados = estado.preciosVisitados + estado.calidadesElegidas,
+            preciosVisitados = estado.preciosVisitados + estado.clavesElegidas,
             intentoContinuarPaso2 = true,
+            tipoCafe = if (estado.modoVenta == ModoVenta.PARCIAL && tipoPendiente != null) tipoPendiente else estado.tipoCafe,
         )
         return false
     }
@@ -583,7 +614,7 @@ class SaleViewModel(
         if (!estado.puedeConfirmar || estado.guardando || estado.ventaRegistrada) return
         // Cada sublote se vende al precio de su calidad, en pesos enteros.
         val items = estado.elegidos.map {
-            ItemVenta(it.id, it.cantidadKg, (precioKg(estado.precios[it.calidad].orEmpty()) ?: 0.0).toLong())
+            ItemVenta(it.id, it.cantidadKg, (precioKg(estado.precios[it.clave].orEmpty()) ?: 0.0).toLong())
         }
         _uiState.value = estado.copy(guardando = true, errorAlGuardar = null)
         viewModelScope.launch {

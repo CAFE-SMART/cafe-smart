@@ -2,6 +2,7 @@ package com.cafesmart.app.sale
 
 import com.cafesmart.app.data.model.Calidad
 import com.cafesmart.app.data.model.TipoCafe
+import com.cafesmart.app.viewmodel.sale.ClavePrecio
 import com.cafesmart.app.viewmodel.sale.GrupoCalidad
 import com.cafesmart.app.viewmodel.sale.MENSAJE_REVISA_CAMPOS
 import com.cafesmart.app.viewmodel.sale.SaleViewModel
@@ -186,7 +187,7 @@ class Paso2VentasFinalTest {
         assertFalse(vm.uiState.value.todosElegidos)
     }
 
-    @Test fun cambiarDeTipoDeCafeBorraLoElegidoYLosPrecios() {
+    @Test fun cambiarDeTipoDeCafeConservaLoElegidoYLosPrecios() {
         val vm = viewModelDeVentasDePrueba().apply {
             elegir(5, 8)
             cambiarPrecio(Calidad.BUENA, "20000")
@@ -194,9 +195,9 @@ class Paso2VentasFinalTest {
         }
         vm.elegirTipoCafe(TipoCafe.VERDE)
         val estado = vm.uiState.value
-        assertTrue(estado.elegidos.isEmpty())
-        assertTrue(estado.precios.isEmpty())
-        assertTrue(estado.textosCantidad.isEmpty())
+        assertEquals(listOf(5L, 8L), estado.elegidos.map { it.id })
+        assertEquals("20000", estado.precios[ClavePrecio(TipoCafe.SECO, Calidad.BUENA)])
+        assertEquals("150", estado.textosCantidad[5L])
     }
 
     @Test fun alMarcarUnSubloteSeVendeTodoLoDisponible() {

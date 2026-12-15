@@ -1,5 +1,7 @@
 package com.cafesmart.app.sale
 
+import com.cafesmart.app.viewmodel.sale.ClavePrecio
+import com.cafesmart.app.data.model.TipoCafe
 import com.cafesmart.app.data.borradores.AlmacenBorradoresMemoria
 import com.cafesmart.app.data.borradores.BorradorDeOperacion
 import com.cafesmart.app.data.borradores.TipoOperacion
@@ -62,7 +64,7 @@ class VentaDesdeSubloteBorradorTest {
         assertEquals(sublote, e.subloteDeInventarioId)
         assertEquals(2, e.irAPaso)                                   // vuelve al paso 2 de 2, no al flujo normal
         assertEquals(carlos, e.cliente)
-        assertEquals("20000", e.precios[Calidad.BUENA])
+        assertEquals("20000", e.precios[ClavePrecio(TipoCafe.SECO, Calidad.BUENA)])
         assertEquals(AVISO_BORRADOR_RECUPERADO, e.avisoRecuperacion)
         assertTrue(repositorio.ventas.isEmpty())                     // nunca se confirma sola
     }
@@ -129,11 +131,15 @@ class VentaDesdeSubloteBorradorTest {
 
     @Test fun unBorradorV1SeSigueLeyendoComoVentaNormal() {
         abrir().ventaDesdeSublote()
-        val v2 = telefono.guardados[clave]!!
+        val v3 = telefono.guardados[clave]!!
+        // v2 = sin modo de venta y con el precio solo por calidad; v1 = v2 sin el sublote de origen.
+        val v2 = "v2" + v3.removePrefix("v3").substringBeforeLast("|").replace("SECO:", "")
         val v1 = "v1" + v2.removePrefix("v2").substringBeforeLast("|")
         val b = decodificarBorradorVenta(v1)
         assertNull(b?.subloteDeInventarioId)
         assertEquals(carlos.id, b?.clienteId)
+        assertEquals("20000", b?.precios?.get(ClavePrecio(TipoCafe.SECO, Calidad.BUENA)))
+        assertEquals(sublote, decodificarBorradorVenta(v2)?.subloteDeInventarioId)
     }
 
     @Test fun desdeLaRutaSinBorradorEmpiezaConTodoElSubloteDisponible() {
@@ -152,7 +158,7 @@ class VentaDesdeSubloteBorradorTest {
         assertEquals(CargaSubloteVenta.DISPONIBLE, e.cargaSublote)
         assertEquals(2, e.irAPaso)
         assertEquals(carlos, e.cliente)
-        assertEquals("20000", e.precios[Calidad.BUENA])
+        assertEquals("20000", e.precios[ClavePrecio(TipoCafe.SECO, Calidad.BUENA)])
     }
 
     @Test fun desdeLaRutaConUnaVentaNormalSinTerminarPreguntaSinPisarla() {

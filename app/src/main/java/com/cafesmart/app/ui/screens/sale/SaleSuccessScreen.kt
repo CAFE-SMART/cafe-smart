@@ -1,5 +1,7 @@
 package com.cafesmart.app.ui.screens.sale
 
+import com.cafesmart.app.data.model.TipoCafe
+import com.cafesmart.app.viewmodel.sale.ClavePrecio
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -49,7 +51,7 @@ private fun SaleSuccessPreview() {
             estado = base.copy(
                 modo = ModoCliente.SIN_REGISTRAR,
                 elegidos = listOf(SubloteElegido(sublote5, 150.0)),
-                precios = mapOf(Calidad.BUENA to "20000"),
+                precios = mapOf(ClavePrecio(TipoCafe.SECO, Calidad.BUENA) to "20000"),
                 ventaRegistrada = true
             ),
             onRegistrarNueva = {},

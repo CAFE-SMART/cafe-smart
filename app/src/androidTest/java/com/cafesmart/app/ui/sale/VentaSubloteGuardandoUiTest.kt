@@ -1,5 +1,7 @@
 package com.cafesmart.app.ui.sale
 
+import com.cafesmart.app.viewmodel.sale.ClavePrecio
+import com.cafesmart.app.data.model.TipoCafe
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -28,7 +30,7 @@ class VentaSubloteGuardandoUiTest {
             subloteDeInventarioId = sublote.sublote.id,
             cargaSublote = CargaSubloteVenta.DISPONIBLE,
             elegidos = listOf(SubloteElegido(sublote, 100.0)),
-            precios = mapOf(Calidad.BUENA to "15000"),
+            precios = mapOf(ClavePrecio(TipoCafe.SECO, Calidad.BUENA) to "15000"),
             guardando = true,
         )
         lateinit var volver: () -> Unit

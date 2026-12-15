@@ -48,9 +48,9 @@ data class SaleUiState(
     val cliente: Cliente? = null,
     val elegidos: List<SubloteElegido> = emptyList(),
     // Precio por kg de cada calidad, solo con digitos ("20000"); la vista lo muestra como "20.000"
-    val precios: Map<Calidad, String> = emptyMap(),
+    val precios: Map<ClavePrecio, String> = emptyMap(),
     // Calidades cuyo campo de precio ya puede marcarse como pendiente: se salio de el o se pulso "Continuar".
-    val preciosVisitados: Set<Calidad> = emptySet(),
+    val preciosVisitados: Set<ClavePrecio> = emptySet(),
     // true desde que se pulsa "Continuar" del paso 2 faltando algo: solo entonces se avisa sobre el boton.
     val intentoContinuarPaso2: Boolean = false,
     // Lo que se escribio en el campo "Cantidad a vender" de cada sublote (por id). Se guarda aunque sea invalido,
@@ -60,6 +60,8 @@ data class SaleUiState(
     val inventario: List<SubloteConLote> = emptyList(),
     // Pestana del paso 2 ("Verde", "Seco"...)
     val tipoCafe: TipoCafe = TipoCafe.SECO,
+    // Venta parcial (se eligen sublotes) o venta total (todo el cafe de la bodega)
+    val modoVenta: ModoVenta = ModoVenta.PARCIAL,
     // Hoy y la fecha de la venta (por defecto hoy); "Cambiar" en el paso 3 la modifica
     val hoy: Fecha = fechaDeHoy(),
     val fecha: Fecha = hoy,
@@ -208,7 +210,8 @@ data class SaleUiState(
 
     val grupos: List<GrupoCalidad>
         get() = sublotesDelTipo.groupBy { it.calidad }.map { (calidad, sublotes) ->
-            val elegidosDeCalidad = elegidos.filter { it.calidad == calidad }
+            val clave = ClavePrecio(tipoCafe, calidad)
+            val elegidosDeCalidad = elegidos.filter { it.clave == clave }
             GrupoCalidad(
                 calidad = calidad,
                 etiqueta = "Calidad ${calidad.etiqueta.lowercase()}",
@@ -216,13 +219,13 @@ data class SaleUiState(
                 sublotes = sublotes.map { aPantalla(it) },
                 precio = if (elegidosDeCalidad.isEmpty()) null else PrecioEnPantalla(
                     titulo = "Precio por kg · calidad ${calidad.etiqueta.lowercase()}",
-                    texto = precioEnPantalla(textoPrecio(calidad)),
-                    error = errorEnCampoPrecio(calidad),
+                    texto = precioEnPantalla(textoPrecio(clave)),
+                    error = errorEnCampoPrecio(clave),
                     ayuda = ayudaPrecio(costoPromedio(elegidosDeCalidad)),
                     costoTexto = "Te costó en promedio ${formatoDinero(costoPromedio(elegidosDeCalidad).toDouble())} por kg."
                 ),
-                subtotalTexto = if (elegidosDeCalidad.isNotEmpty() && cantidadesValidas && precioValido(textoPrecio(calidad))) {
-                    val precio = precioKg(textoPrecio(calidad)) ?: 0.0
+                subtotalTexto = if (elegidosDeCalidad.isNotEmpty() && cantidadesValidas && precioValido(textoPrecio(clave))) {
+                    val precio = precioKg(textoPrecio(clave)) ?: 0.0
                     formatoDinero(elegidosDeCalidad.sumOf { subtotal(it.cantidadKg, precio) }.toDouble())
                 } else {
                     null
@@ -254,20 +257,35 @@ data class SaleUiState(
         return if (quedan > 0) "Quedan ${formatoKg(quedan)}" else null
     }
 
-    // Cada calidad que hay entre los sublotes elegidos pide su propio precio por kg.
+    // Cada tipo y calidad que hay entre los sublotes elegidos pide su propio precio por kg.
+    val clavesElegidas: List<ClavePrecio>
+        get() = elegidos.map { it.clave }.distinct()
+            .sortedWith(compareBy({ it.tipo.ordinal }, { it.calidad.ordinal }))
+
+    // Las calidades de lo elegido (sin repetir), para los textos que no distinguen el tipo.
     val calidadesElegidas: List<Calidad>
         get() = Calidad.entries.filter { calidad -> elegidos.any { it.calidad == calidad } }
 
-    // orEmpty(): si todavia no se escribio el precio de esa calidad devuelve texto vacio.
-    private fun textoPrecio(calidad: Calidad): String = precios[calidad].orEmpty()
+    // Cuantos sublotes hay elegidos en cada pestana (la pestana "Seco (2)").
+    fun elegidosDelTipo(tipo: TipoCafe): Int = elegidos.count { it.sublote.tipoCafe == tipo }
 
-    fun errorDePrecio(calidad: Calidad): String? = errorPrecio(textoPrecio(calidad))
+    // Tipos de cafe que hay en la venta
+    val tiposElegidos: List<TipoCafe>
+        get() = elegidos.map { it.sublote.tipoCafe }.distinct().sortedBy { it.ordinal }
+
+    // orEmpty(): si todavia no se escribio el precio de ese tipo y calidad devuelve texto vacio.
+    private fun textoPrecio(clave: ClavePrecio): String = precios[clave].orEmpty()
+
+    fun errorDePrecio(clave: ClavePrecio): String? = errorPrecio(textoPrecio(clave))
+
+    // La calidad de la pestana activa (la forma corta que usan la pantalla y las pruebas de un solo tipo).
+    fun errorDePrecio(calidad: Calidad): String? = errorDePrecio(ClavePrecio(tipoCafe, calidad))
 
     // Error del campo de precio: lo escrito mal se marca enseguida; lo que falta (o quedo corto), solo despues
     // de salir del campo o de pulsar "Continuar".
-    private fun errorEnCampoPrecio(calidad: Calidad): String? =
-        errorDePrecio(calidad)
-            ?: if (calidad in preciosVisitados) mensajePrecioPendiente(calidad, textoPrecio(calidad)) else null
+    private fun errorEnCampoPrecio(clave: ClavePrecio): String? =
+        errorDePrecio(clave)
+            ?: if (clave in preciosVisitados) mensajePrecioPendiente(clave.calidad, textoPrecio(clave)) else null
 
     // Texto del campo "Cantidad a vender" de un sublote: lo escrito, o la cantidad elegida si no se ha tocado.
     fun textoCantidad(subloteId: Long): String =
@@ -286,9 +304,18 @@ data class SaleUiState(
 
     // Cada cantidad escrita debe ser valida (mayor a 0 y sin pasar de lo disponible); lo no escrito ya es valido.
     private val cantidadesValidas: Boolean
-        get() = elegidos.all { elegido ->
-            textosCantidad[elegido.id]?.let { cantidadValida(cantidadDesdeTexto(it), elegido.disponibleKg) }
-                ?: (subloteDeInventarioId != elegido.id || cantidadValida(elegido.cantidadKg, elegido.disponibleKg))
+        get() = elegidos.all { cantidadValidaDe(it) }
+
+    private fun cantidadValidaDe(elegido: SubloteElegido): Boolean =
+        textosCantidad[elegido.id]?.let { cantidadValida(cantidadDesdeTexto(it), elegido.disponibleKg) }
+            ?: (subloteDeInventarioId != elegido.id || cantidadValida(elegido.cantidadKg, elegido.disponibleKg))
+
+    // El primer tipo de cafe (empezando por la pestana activa) con un precio o una cantidad por corregir; null si no hay.
+    // "Continuar" pasa a esa pestana para que la persona vea lo que falta.
+    val tipoConPendiente: TipoCafe?
+        get() = (listOf(tipoCafe) + tiposElegidos.filter { it != tipoCafe }).firstOrNull { tipo ->
+            clavesElegidas.any { it.tipo == tipo && !precioValido(textoPrecio(it)) } ||
+                elegidos.any { it.sublote.tipoCafe == tipo && !cantidadValidaDe(it) }
         }
 
     // Redondeado a gramos: sumar decimales puede dar 4.999999 cuando son 5 kg y rechazaria una venta valida.
@@ -297,7 +324,7 @@ data class SaleUiState(
 
     // Cada sublote vale su cantidad por el precio de su calidad (0 mientras no se escribe el precio).
     val totalARecibir: Long
-        get() = elegidos.sumOf { subtotal(it.cantidadKg, precioKg(textoPrecio(it.calidad)) ?: 0.0) }
+        get() = elegidos.sumOf { subtotal(it.cantidadKg, precioKg(textoPrecio(it.clave)) ?: 0.0) }
 
     val totalKgTexto: String
         get() = formatoKg(totalKg)
@@ -320,7 +347,7 @@ data class SaleUiState(
     val indiceGrupoPorCorregir: Int
         get() = grupos.indexOfFirst { grupo ->
             grupo.precio != null &&
-                (!precioValido(textoPrecio(grupo.calidad)) || grupo.sublotes.any { it.elegido && !it.cantidadValida })
+                (!precioValido(textoPrecio(ClavePrecio(tipoCafe, grupo.calidad))) || grupo.sublotes.any { it.elegido && !it.cantidadValida })
         }
 
     // "Continuar" del paso 2: hay al menos un sublote, cada cantidad escrita es valida, el total llega al minimo
@@ -331,7 +358,7 @@ data class SaleUiState(
 
     val puedeContinuar: Boolean
         get() = elegidos.isNotEmpty() && cantidadesValidas && errorDeTotal == null &&
-            calidadesElegidas.all { precioValido(textoPrecio(it)) }
+            clavesElegidas.all { precioValido(textoPrecio(it)) }
 
     // "Continuar" del paso 2 se puede pulsar apenas hay un sublote; si falta algo, al pulsarlo se marca.
     val botonContinuarPaso2Activo: Boolean
@@ -349,8 +376,51 @@ data class SaleUiState(
                 "Escribe la cantidad a vender de cada sublote elegido."
             }
             errorDeTotal != null -> null
-            intentoContinuarPaso2 && calidadesElegidas.any { errorEnCampoPrecio(it) != null } -> MENSAJE_REVISA_CAMPOS
+            intentoContinuarPaso2 && clavesElegidas.any { errorEnCampoPrecio(it) != null } -> MENSAJE_REVISA_CAMPOS
             else -> null
+        }
+
+    // ---------- Venta total ----------
+
+    val modoTotal: Boolean
+        get() = modoVenta == ModoVenta.TOTAL
+
+    // Mensaje cuando no hay nada de cafe para una venta total (null si si hay)
+    val mensajeSinCafeTotal: String?
+        get() = if (sublotesVendibles.isEmpty()) "No tienes café disponible para vender." else null
+
+    // Posicion (en "resumenTotal") del primer precio por escribir o corregir; -1 si no hay.
+    val indiceResumenPorCorregir: Int
+        get() = clavesElegidas.indexOfFirst { !precioValido(textoPrecio(it)) }
+
+    // Todo el cafe que se puede vender (de todos los tipos y calidades); sin agotados.
+    val sublotesVendibles: List<SubloteConLote>
+        get() = tiposParaVender.flatMap { sublotesDelTipo(inventario, it) }
+
+    // En "Venta total": un resumen por tipo y calidad, con su precio. Sale de lo elegido (que es todo el cafe).
+    val resumenTotal: List<ResumenTipoCalidad>
+        get() = clavesElegidas.map { clave ->
+            val delGrupo = elegidos.filter { it.clave == clave }
+            val texto = textoPrecio(clave)
+            val costo = costoPromedio(delGrupo)
+            ResumenTipoCalidad(
+                clave = clave,
+                titulo = "Café ${clave.tipo.etiqueta.lowercase()} · calidad ${clave.calidad.etiqueta.lowercase()}",
+                resumen = resumenGrupo(delGrupo.size, delGrupo.sumOf { it.cantidadKg }),
+                precio = PrecioEnPantalla(
+                    titulo = "Precio por kg · ${clave.tipo.etiqueta.lowercase()} · calidad ${clave.calidad.etiqueta.lowercase()}",
+                    texto = precioEnPantalla(texto),
+                    error = errorEnCampoPrecio(clave),
+                    ayuda = ayudaPrecio(costo),
+                    costoTexto = "Te costó en promedio ${formatoDinero(costo.toDouble())} por kg."
+                ),
+                subtotalTexto = if (precioValido(texto)) {
+                    val precio = precioKg(texto) ?: 0.0
+                    formatoDinero(delGrupo.sumOf { subtotal(it.cantidadKg, precio) }.toDouble())
+                } else {
+                    null
+                }
+            )
         }
 
     // ---------- Venta desde un sublote (Paso 2 de 2) ----------
@@ -362,7 +432,7 @@ data class SaleUiState(
             if (subloteDeInventarioId != elegido.id) return null
             if (cargaSublote != CargaSubloteVenta.DISPONIBLE && !guardando && !ventaRegistrada) return null
             val id = elegido.id
-            val textoDelPrecio = textoPrecio(elegido.calidad)
+            val textoDelPrecio = textoPrecio(elegido.clave)
             return VentaDesdeSubloteEnPantalla(
                 titulo = "Sublote $id",
                 detalle = "${elegido.sublote.tipoCafe.etiqueta} · ${elegido.calidad.etiqueta}",
@@ -370,7 +440,7 @@ data class SaleUiState(
                 cantidadCampo = campoCantidad(id),
                 errorCantidad = errorDeCantidad(id) ?: errorDeTotal,
                 precioCampo = precioEnPantalla(textoDelPrecio),
-                errorPrecio = errorEnCampoPrecio(elegido.calidad)
+                errorPrecio = errorEnCampoPrecio(elegido.clave)
             )
         }
 
@@ -396,7 +466,7 @@ data class SaleUiState(
     // Un cafe del resumen por cada sublote vendido: "Seco · Sublote 5", "150 kg × $ 20.000" y su total.
     val cafesEnResumen: List<CafeEnResumen>
         get() = elegidos.map {
-            val precio = precioKg(textoPrecio(it.calidad)) ?: 0.0
+            val precio = precioKg(textoPrecio(it.clave)) ?: 0.0
             CafeEnResumen(
                 tipoCafe = it.sublote.tipoCafe.etiqueta,
                 titulo = "${it.sublote.tipoCafe.etiqueta} · Sublote ${it.id}",
@@ -406,9 +476,13 @@ data class SaleUiState(
             )
         }
 
-    // Linea "Café" de la pantalla final: el sublote, o cuantos sublotes si fueron varios.
+    // Linea "Café" de la pantalla final: el sublote, o cuantos sublotes si fueron varios (y de cuantos tipos).
     val cafeResumenTexto: String
-        get() = if (elegidos.size == 1) cafesEnResumen.first().titulo else "${tipoCafe.etiqueta} · ${elegidos.size} sublotes"
+        get() = when {
+            elegidos.size == 1 -> cafesEnResumen.first().titulo
+            tiposElegidos.size == 1 -> "${tiposElegidos.first().etiqueta} · ${elegidos.size} sublotes"
+            else -> "${tiposElegidos.size} tipos de café · ${elegidos.size} sublotes"
+        }
 
     // "Confirmar venta" desde un sublote: igual que "Continuar", se puede pulsar aunque falte el precio o la cantidad.
     // La fecha mala o el sublote no disponible si lo apagan.

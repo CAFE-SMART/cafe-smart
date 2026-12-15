@@ -1,5 +1,7 @@
 package com.cafesmart.app.sale
 
+import com.cafesmart.app.viewmodel.sale.ClavePrecio
+import com.cafesmart.app.data.model.TipoCafe
 import com.cafesmart.app.data.model.Calidad
 import com.cafesmart.app.data.sale.SubloteElegido
 import com.cafesmart.app.data.sale.sublotesParaVenderEjemplo
@@ -16,7 +18,7 @@ class TotalesPaso2VentasTest {
         inventario = inventario,
         elegidos = listOf(SubloteElegido(sublote, kg)),
         textosCantidad = mapOf(5L to escrito),
-        precios = mapOf(Calidad.BUENA to "20000"),
+        precios = mapOf(ClavePrecio(TipoCafe.SECO, Calidad.BUENA) to "20000"),
     )
 
     private fun SaleUiState.grupoBuena() = grupos.first { it.calidad == Calidad.BUENA }

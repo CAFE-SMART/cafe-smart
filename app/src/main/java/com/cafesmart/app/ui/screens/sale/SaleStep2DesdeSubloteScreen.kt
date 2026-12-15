@@ -1,5 +1,6 @@
 package com.cafesmart.app.ui.screens.sale
 
+import com.cafesmart.app.viewmodel.sale.ClavePrecio
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,6 +59,7 @@ import com.cafesmart.app.viewmodel.sale.CargaSubloteVenta
 import com.cafesmart.app.viewmodel.sale.SaleUiState
 import com.cafesmart.app.viewmodel.sale.SaleViewModel
 import com.cafesmart.app.viewmodel.sale.VentaDesdeSubloteEnPantalla
+import com.cafesmart.app.viewmodel.sale.clave
 
 // Paso 2 de 2 de la venta desde el detalle de un sublote (Figma "Ventas · Desde inventario · Paso 2 · Confirmar").
 // El sublote viene fijo y no se edita: solo la cantidad y el precio. Usa el mismo SaleViewModel y las mismas reglas
@@ -112,8 +114,8 @@ fun SaleBatchStep2Flow(
         onCambiarCliente = { if (!viewModel.uiState.value.guardando) onCambiarCliente() },
         onFechaChange = { viewModel.cambiarFecha(it) },
         onCantidadChange = { texto -> estado.elegidos.firstOrNull()?.let { viewModel.escribirCantidad(it.id, texto) } },
-        onPrecioChange = { texto -> estado.elegidos.firstOrNull()?.let { viewModel.cambiarPrecio(it.calidad, texto) } },
-        onSalirDePrecio = { estado.elegidos.firstOrNull()?.let { viewModel.salirDePrecio(it.calidad) } },
+        onPrecioChange = { texto -> estado.elegidos.firstOrNull()?.let { viewModel.cambiarPrecio(it.clave, texto) } },
+        onSalirDePrecio = { estado.elegidos.firstOrNull()?.let { viewModel.salirDePrecio(it.clave) } },
         // Un segundo toque mientras se guarda no hace nada (lo ignora el ViewModel).
         onConfirmar = { viewModel.confirmarDesdeSublote() },
         onDescartarError = { viewModel.descartarErrorAlGuardar() },
@@ -316,7 +318,7 @@ private fun SaleStep2DesdeSublotePreview() {
         cargaSublote = CargaSubloteVenta.DISPONIBLE,
         tipoCafe = sublote5.tipoCafe,
         elegidos = listOf(SubloteElegido(sublote5, 100.0)),
-        precios = mapOf(sublote5.calidad to "15000")
+        precios = mapOf(ClavePrecio(sublote5.tipoCafe, sublote5.calidad) to "15000")
     )
     CafesmartTheme {
         SaleStep2DesdeSubloteScreen(

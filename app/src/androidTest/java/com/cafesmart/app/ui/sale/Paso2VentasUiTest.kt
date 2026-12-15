@@ -1,5 +1,8 @@
 package com.cafesmart.app.ui.sale
 
+import com.cafesmart.app.viewmodel.sale.ClavePrecio
+import com.cafesmart.app.viewmodel.sale.ModoVenta
+import com.cafesmart.app.data.model.TipoCafe
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,13 +49,14 @@ class Paso2VentasUiTest {
     private var estado by mutableStateOf(SaleUiState(inventario = inventario))
     private var continuar = 0
     private var alternarTodos = 0
+    private val modos = mutableListOf<ModoVenta>()
     private val alternados = mutableListOf<Long>()
 
     private fun conTodoElegido() {
         estado = SaleUiState(
             inventario = inventario,
             elegidos = listOf(5L, 6L, 8L, 9L).map { SubloteElegido(sublote(it), sublote(it).sublote.pesoDisponibleKg) },
-            precios = mapOf(Calidad.BUENA to "20000", Calidad.REGULAR to "18000", Calidad.MALA to "14000"),
+            precios = mapOf(ClavePrecio(TipoCafe.SECO, Calidad.BUENA) to "20000", ClavePrecio(TipoCafe.SECO, Calidad.REGULAR) to "18000", ClavePrecio(TipoCafe.SECO, Calidad.MALA) to "14000"),
         )
     }
 
@@ -70,7 +74,8 @@ class Paso2VentasUiTest {
                         onCantidadChange = { _, _ -> },
                         onPrecioChange = { _, _ -> },
                         onContinuar = { continuar++ },
-                        onBack = {}
+                        onBack = {},
+                        onModoVentaChange = { modos += it }
                     )
                 }
             }
@@ -129,7 +134,7 @@ class Paso2VentasUiTest {
             inventario = inventario,
             elegidos = listOf(SubloteElegido(sublote(5), 150.0)),
             textosCantidad = mapOf(5L to "150"),
-            precios = mapOf(Calidad.BUENA to "20000"),
+            precios = mapOf(ClavePrecio(TipoCafe.SECO, Calidad.BUENA) to "20000"),
         )
         pantalla()
         compose.onNodeWithText("Quedan 50 kg").assertExists()
@@ -143,7 +148,7 @@ class Paso2VentasUiTest {
             inventario = inventario,
             elegidos = listOf(SubloteElegido(sublote(5), 25.0)),
             textosCantidad = mapOf(5L to "250"),
-            precios = mapOf(Calidad.BUENA to "20000"),
+            precios = mapOf(ClavePrecio(TipoCafe.SECO, Calidad.BUENA) to "20000"),
         )
         pantalla()
         compose.onNodeWithText("Debe ser menor o igual a 200 kg.").assertExists()
@@ -201,5 +206,30 @@ class Paso2VentasUiTest {
         pantalla(tamano = DpSize(320.dp, 640.dp))
         compose.onNodeWithText("Total a vender").assertIsDisplayed()
         continuarBoton().assertIsDisplayed()
+    }
+
+    // ---------- Venta parcial / total y varios tipos ----------
+
+    @Test fun elSelectorDeVentaLlamaALaAccion() {
+        pantalla()
+        compose.onNodeWithText("Venta total").performClick()
+        assertEquals(listOf(ModoVenta.TOTAL), modos)
+    }
+
+    @Test fun enVentaTotalSeMuestraUnPrecioPorTipoYCalidad() {
+        estado = SaleUiState(inventario = inventario)
+            .copy(
+                modoVenta = ModoVenta.TOTAL,
+                elegidos = inventario.map { SubloteElegido(it, it.sublote.pesoDisponibleKg) },
+            )
+        pantalla()
+        compose.onNodeWithText("Quitar o cambiar sublotes").assertIsDisplayed()
+        compose.onNodeWithText("Café verde · calidad buena").assertExists()
+    }
+
+    @Test fun laPestanaMuestraCuantosSublotesHayElegidos() {
+        estado = SaleUiState(inventario = inventario, elegidos = listOf(SubloteElegido(sublote(5), 100.0)))
+        pantalla()
+        compose.onNodeWithText("Seco (1)").assertExists()
     }
 }

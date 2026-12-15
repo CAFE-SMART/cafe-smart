@@ -1,5 +1,6 @@
 package com.cafesmart.app.sale
 
+import com.cafesmart.app.viewmodel.sale.ClavePrecio
 import com.cafesmart.app.data.model.Calidad
 import com.cafesmart.app.data.model.Cliente
 import com.cafesmart.app.data.model.Fecha
@@ -93,7 +94,7 @@ class SaleViewModelTest {
         // El campo muestra "20.000" y se guarda solo con digitos
         viewModel.cambiarPrecio(Calidad.BUENA, "20.000")
         val estado = viewModel.uiState.value
-        assertEquals("20000", estado.precios[Calidad.BUENA])
+        assertEquals("20000", estado.precios[ClavePrecio(TipoCafe.SECO, Calidad.BUENA)])
         assertEquals("150 kg", estado.totalKgTexto)
         assertEquals("$ 3.000.000", estado.totalARecibirTexto)
     }

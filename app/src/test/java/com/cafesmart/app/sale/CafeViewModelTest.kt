@@ -1,5 +1,6 @@
 package com.cafesmart.app.sale
 
+import com.cafesmart.app.viewmodel.sale.ClavePrecio
 import com.cafesmart.app.data.model.Calidad
 import com.cafesmart.app.data.model.Fecha
 import com.cafesmart.app.data.sale.sublotesParaVenderEjemplo
@@ -90,17 +91,18 @@ class CafeViewModelTest {
     }
 
     @Test
-    fun cambiarDePestana_borraLoElegidoYLosPrecios() {
+    fun cambiarDePestana_conservaLoElegidoYLosPrecios() {
+        // La pestana solo filtra: una venta puede llevar varios tipos de cafe.
         val viewModel = viewModelDeVentasDePrueba()
         viewModel.elegir(5)
         viewModel.cambiarPrecio(Calidad.BUENA, "20000")
         viewModel.escribirCantidad(5, "150")
         viewModel.elegirTipoCafe(TipoCafe.VERDE)
         val estado = viewModel.uiState.value
-        assertTrue(estado.elegidos.isEmpty())
-        assertTrue(estado.precios.isEmpty())
-        assertTrue(estado.textosCantidad.isEmpty())
-        assertFalse(estado.puedeContinuar)
+        assertEquals(listOf(5L), estado.elegidos.map { it.id })
+        assertEquals("20000", estado.precios[ClavePrecio(TipoCafe.SECO, Calidad.BUENA)])
+        assertEquals("150", estado.textosCantidad[5L])
+        assertTrue(estado.puedeContinuar)
     }
 
     @Test
@@ -110,7 +112,7 @@ class CafeViewModelTest {
         viewModel.cambiarPrecio(Calidad.BUENA, "20000")
         viewModel.elegirTipoCafe(TipoCafe.SECO)
         assertEquals(1, viewModel.uiState.value.elegidos.size)
-        assertEquals("20000", viewModel.uiState.value.precios[Calidad.BUENA])
+        assertEquals("20000", viewModel.uiState.value.precios[ClavePrecio(TipoCafe.SECO, Calidad.BUENA)])
     }
 
     @Test
@@ -440,7 +442,7 @@ class CafeViewModelTest {
         val viewModel = viewModelDeVentasDePrueba()
         viewModel.elegir(5)
         viewModel.cambiarPrecio(Calidad.BUENA, "2a0.0,0$0")
-        assertEquals("20000", viewModel.uiState.value.precios[Calidad.BUENA])
+        assertEquals("20000", viewModel.uiState.value.precios[ClavePrecio(TipoCafe.SECO, Calidad.BUENA)])
     }
 
     @Test
@@ -448,7 +450,7 @@ class CafeViewModelTest {
         val viewModel = viewModelDeVentasDePrueba()
         viewModel.elegir(5)
         viewModel.cambiarPrecio(Calidad.BUENA, "12345678")
-        assertEquals("123456", viewModel.uiState.value.precios[Calidad.BUENA])
+        assertEquals("123456", viewModel.uiState.value.precios[ClavePrecio(TipoCafe.SECO, Calidad.BUENA)])
     }
 
     @Test

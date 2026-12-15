@@ -3,6 +3,29 @@ package com.cafesmart.app.viewmodel.sale
 import com.cafesmart.app.data.model.Calidad
 import com.cafesmart.app.data.model.Cliente
 import com.cafesmart.app.data.model.SubloteConLote
+import com.cafesmart.app.data.model.TipoCafe
+import com.cafesmart.app.data.sale.SubloteElegido
+
+// El precio por kg es de un tipo de cafe y una calidad ("Seco · buena"): una venta puede llevar varios tipos.
+data class ClavePrecio(val tipo: TipoCafe, val calidad: Calidad)
+
+val SubloteElegido.clave: ClavePrecio
+    get() = ClavePrecio(sublote.tipoCafe, calidad)
+
+// "Venta parcial": se eligen los sublotes y las cantidades. "Venta total": se vende todo el cafe de la bodega
+// (solo falta el precio de cada tipo y calidad); se puede volver a "parcial" para quitar sublotes o bajar cantidades.
+enum class ModoVenta { PARCIAL, TOTAL }
+
+// Resumen por tipo y calidad de la "Venta total": cuantos sublotes y kg, su precio y lo que suma.
+data class ResumenTipoCalidad(
+    val clave: ClavePrecio,
+    // "Café seco · calidad buena"
+    val titulo: String,
+    // "2 sublotes · 280 kg"
+    val resumen: String,
+    val precio: PrecioEnPantalla,
+    val subtotalTexto: String?
+)
 
 // Modelos que la vista de Ventas muestra, ya con los textos listos (se sacaron de SaleViewModel.kt para no pasar
 // del limite de lineas por archivo).

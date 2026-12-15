@@ -1,5 +1,7 @@
 package com.cafesmart.app.sale
 
+import com.cafesmart.app.viewmodel.sale.ClavePrecio
+import com.cafesmart.app.data.model.TipoCafe
 import androidx.lifecycle.SavedStateHandle
 import com.cafesmart.app.data.borradores.AlmacenBorradoresMemoria
 import com.cafesmart.app.data.borradores.BorradorDeOperacion
@@ -69,7 +71,7 @@ class RecuperarVentaTest {
         assertEquals(carlos, e.cliente)
         assertEquals(listOf(5L), e.elegidos.map { it.id })
         assertEquals(150.0, e.elegidos.single().cantidadKg, 0.0)
-        assertEquals("20000", e.precios[Calidad.BUENA])
+        assertEquals("20000", e.precios[ClavePrecio(TipoCafe.SECO, Calidad.BUENA)])
         assertEquals(3, e.irAPaso)                          // todo sigue válido: vuelve al paso 3
         assertEquals(AVISO_BORRADOR_RECUPERADO, e.avisoRecuperacion)
         assertFalse(e.ventaRegistrada)                      // nunca se confirma sola
@@ -140,7 +142,7 @@ class RecuperarVentaTest {
     @Test fun textoDanadoSeIgnoraYCodificarConservaSeparadores() {
         assertNull(decodificarBorradorVenta("v9|basura"))
         val b = BorradorVenta(2, ModoCliente.NUEVO, null, com.cafesmart.app.data.sale.NuevoCliente(nombre = "Ana | Ruiz; S.A., 50%"),
-            com.cafesmart.app.data.model.TipoCafe.SECO, listOf(5L to 12.5), mapOf(5L to "12,5"), mapOf(Calidad.BUENA to "20000"),
+            com.cafesmart.app.data.model.TipoCafe.SECO, listOf(5L to 12.5), mapOf(5L to "12,5"), mapOf(ClavePrecio(com.cafesmart.app.data.model.TipoCafe.SECO, Calidad.BUENA) to "20000"),
             Fecha(28, 11, 2026), "op-1")
         assertEquals(b, decodificarBorradorVenta(b.codificar()))
     }
