@@ -90,7 +90,7 @@ fun SaleStep2Screen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onSalirDePrecio: (ClavePrecio) -> Unit = {},
-    onModoVentaChange: (ModoVenta) -> Unit = {}
+    onModoVentaChange: (ModoVenta, Boolean) -> Unit = { _, _ -> }
 ) {
     // LazyColumn: cantidades y precios viven en el ViewModel, así que nada se pierde al desplazar.
     val lista = rememberLazyListState()
@@ -120,7 +120,7 @@ fun SaleStep2Screen(
                 }
                 item(key = "modo") {
                     Box(Modifier.padding(start = Spacing.s20, end = Spacing.s20, top = Spacing.s4)) {
-                        SelectorModoVenta(modo = estado.modoVenta, onModoVentaChange = onModoVentaChange)
+                        SelectorModoVenta(modo = estado.modoVenta, onModoVentaChange = { onModoVentaChange(it, false) })
                     }
                 }
                 if (estado.modoTotal) {
@@ -142,7 +142,7 @@ fun SaleStep2Screen(
                                     style = AppTypography.labelField.copy(color = PrimaryDark),
                                     modifier = Modifier
                                         .heightIn(min = 48.dp)
-                                        .clickable(role = Role.Button) { onModoVentaChange(ModoVenta.PARCIAL) }
+                                        .clickable(role = Role.Button) { onModoVentaChange(ModoVenta.PARCIAL, true) }
                                         .padding(vertical = Spacing.s12)
                                 )
                             }

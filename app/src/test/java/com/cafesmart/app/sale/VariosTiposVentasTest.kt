@@ -159,13 +159,23 @@ class VariosTiposVentasTest {
         assertTrue(vm.uiState.value.textosCantidad.isEmpty())
     }
 
-    @Test fun volverAParcialConservaLoElegidoParaQuitarSublotes() {
+    @Test fun volverAParcialDesdeElEnlaceConservaLoElegidoParaQuitarSublotes() {
         val vm = viewModelDeVentasDePrueba()
         vm.elegirModoVenta(ModoVenta.TOTAL)
-        vm.elegirModoVenta(ModoVenta.PARCIAL)
+        vm.elegirModoVenta(ModoVenta.PARCIAL, conservarSeleccion = true)
         assertEquals(9, vm.uiState.value.elegidos.size)
         vm.alternarSublote(vm.sublote(10))
         assertEquals(8, vm.uiState.value.elegidos.size)
+        assertFalse(vm.uiState.value.modoTotal)
+    }
+
+    @Test fun volverAParcialDesdeElBotonDejaLaSeleccionYLosPreciosVacios() {
+        val vm = viewModelDeVentasDePrueba()
+        vm.elegirModoVenta(ModoVenta.TOTAL)
+        vm.uiState.value.clavesElegidas.forEach { vm.cambiarPrecio(it, "10000") }
+        vm.elegirModoVenta(ModoVenta.PARCIAL)
+        assertTrue(vm.uiState.value.elegidos.isEmpty())
+        assertTrue(vm.uiState.value.precios.isEmpty())
         assertFalse(vm.uiState.value.modoTotal)
     }
 

@@ -49,7 +49,7 @@ class Paso2VentasUiTest {
     private var estado by mutableStateOf(SaleUiState(inventario = inventario))
     private var continuar = 0
     private var alternarTodos = 0
-    private val modos = mutableListOf<ModoVenta>()
+    private val modos = mutableListOf<Pair<ModoVenta, Boolean>>()
     private val alternados = mutableListOf<Long>()
 
     private fun conTodoElegido() {
@@ -75,7 +75,7 @@ class Paso2VentasUiTest {
                         onPrecioChange = { _, _ -> },
                         onContinuar = { continuar++ },
                         onBack = {},
-                        onModoVentaChange = { modos += it }
+                        onModoVentaChange = { modo, conservar -> modos += (modo to conservar) }
                     )
                 }
             }
@@ -162,7 +162,7 @@ class Paso2VentasUiTest {
         estado = SaleUiState(
             inventario = inventario,
             elegidos = listOf(SubloteElegido(sublote(5), 200.0)),
-            preciosVisitados = setOf(Calidad.BUENA),
+            preciosVisitados = setOf(ClavePrecio(TipoCafe.SECO, Calidad.BUENA)),
             intentoContinuarPaso2 = true,
         )
         pantalla()
@@ -213,7 +213,7 @@ class Paso2VentasUiTest {
     @Test fun elSelectorDeVentaLlamaALaAccion() {
         pantalla()
         compose.onNodeWithText("Venta total").performClick()
-        assertEquals(listOf(ModoVenta.TOTAL), modos)
+        assertEquals(listOf(ModoVenta.TOTAL to false), modos)
     }
 
     @Test fun enVentaTotalSeMuestraUnPrecioPorTipoYCalidad() {

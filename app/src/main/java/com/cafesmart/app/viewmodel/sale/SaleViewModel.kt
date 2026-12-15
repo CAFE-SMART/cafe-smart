@@ -460,9 +460,9 @@ class SaleViewModel(
     }
 
     // "Venta parcial" / "Venta total". Total: elige todo el cafe disponible, de todos los tipos y calidades, con su
-    // cantidad completa; los precios ya escritos se conservan. Volver a parcial conserva lo elegido, para quitar
-    // sublotes o bajar cantidades.
-    fun elegirModoVenta(modo: ModoVenta) {
+    // cantidad completa; los precios ya escritos se conservan. Volver a parcial empieza limpio por defecto; solo
+    // "Quitar o cambiar sublotes" pasa conservarSeleccion = true para ajustar la venta total.
+    fun elegirModoVenta(modo: ModoVenta, conservarSeleccion: Boolean = false) {
         val estado = _uiState.value
         if (estado.guardando || modo == estado.modoVenta) return
         _uiState.value = if (modo == ModoVenta.TOTAL) {
@@ -471,8 +471,14 @@ class SaleViewModel(
                 elegidos = estado.sublotesVendibles.map { SubloteElegido(it, it.sublote.pesoDisponibleKg) },
                 textosCantidad = emptyMap(),
             ).sinPreciosSueltos()
-        } else {
+        } else if (conservarSeleccion) {
             estado.copy(modoVenta = modo)
+        } else {
+            estado.copy(
+                modoVenta = modo,
+                elegidos = emptyList(),
+                textosCantidad = emptyMap(),
+            ).sinPreciosSueltos()
         }
     }
 
