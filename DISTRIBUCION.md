@@ -49,6 +49,15 @@ Comprobar el sitio sin sesión en móvil y escritorio, la navegación, el select
 ```sh
 curl -fL https://cafe-smart-android.vercel.app/CafeSmart.apk -o CafeSmart.apk
 curl -fL https://github.com/CAFE-SMART/cafe-smart/releases/latest/download/CafeSmart.apk.sha256 -o checksum
-sha256sum -c checksum
+tr -d '\r' < checksum | sha256sum -c -
 apksigner verify --verbose --print-certs CafeSmart.apk
 ```
+
+El archivo de suma de la v1.0 tiene fin de línea CRLF. Por eso se quita `\r` antes de `sha256sum -c`: así funciona igual en Linux y en Git Bash. Las versiones nuevas se publican con fin LF. En Windows con PowerShell:
+
+```powershell
+$esperado = ((Get-Content checksum -Raw).Trim() -split '\s+')[0]
+(Get-FileHash CafeSmart.apk -Algorithm SHA256).Hash.ToLower() -eq $esperado
+```
+
+Debe responder `True`.

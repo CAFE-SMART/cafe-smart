@@ -70,7 +70,9 @@ jobs:
           signer="$ANDROID_HOME/build-tools/37.0.0/apksigner"
           "$signer" sign --ks "$RUNNER_TEMP/release.p12" --ks-pass env:KS_PASS --out CafeSmart.apk app/build/outputs/apk/release/app-release-unsigned.apk
           "$signer" verify --print-certs CafeSmart.apk | grep -Fi a0d15c88eb63752976b00f58e0a9151e5f8927a4fa5fdab0e2d44e48b4ec20f2
-          sha256sum CafeSmart.apk > CafeSmart.apk.sha256
+          # Una línea con fin LF y sin marca de binario, legible en Linux y Windows.
+          printf '%s  CafeSmart.apk\n' "$(sha256sum CafeSmart.apk | cut -d' ' -f1)" > CafeSmart.apk.sha256
+          grep -Eqx '[0-9a-f]{64}  CafeSmart\.apk' CafeSmart.apk.sha256
       - name: Publicar en GitHub Releases y actualizar la descarga de Vercel
         if: steps.version.outputs.publish == 'true'
         env:
@@ -98,4 +100,6 @@ jobs:
           grep -q 'href="/CafeSmart.apk"' landing.html
           curl --retry 3 -fsSL "$release/CafeSmart.apk.sha256" -o checksum
           curl --retry 3 -fsSL "$site/CafeSmart.apk" -o CafeSmart.apk
-          sha256sum -c checksum
+          # La v1.0 publicó la suma con fin CRLF; se normaliza antes de comparar.
+          tr -d '\r' < checksum > checksum.lf
+          sha256sum -c checksum.lf
