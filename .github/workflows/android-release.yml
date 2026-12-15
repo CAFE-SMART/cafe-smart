@@ -2,7 +2,7 @@ name: Distribuir Café Smart
 on:
   workflow_dispatch:
   push:
-    branches: [main, codex/distribucion-android]
+    branches: [main, feat/distribucion-android]
     paths: [app/build.gradle.kts, 'site/**', '.github/workflows/android-release.yml']
 permissions:
   contents: read
@@ -86,7 +86,7 @@ jobs:
 
   verify-public:
     needs: android
-    if: always() && (needs.android.result == 'success' || github.ref == 'refs/heads/codex/distribucion-android')
+    if: always() && (needs.android.result == 'success' || github.ref == 'refs/heads/feat/distribucion-android')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
