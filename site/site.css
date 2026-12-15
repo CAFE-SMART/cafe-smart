@@ -1,0 +1,118 @@
+@font-face{font-family:Inter;src:url(assets/inter_regular.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:Inter;src:url(assets/inter_medium.ttf);font-weight:500;font-display:swap}
+@font-face{font-family:Inter;src:url(assets/inter_semibold.ttf);font-weight:600;font-display:swap}
+@font-face{font-family:Inter;src:url(assets/inter_bold.ttf);font-weight:700;font-display:swap}
+body{font-family:Inter,sans-serif;color:#0f172a}
+main>div{height:auto!important;overflow:clip}
+main>div:not(#inicio),[data-name="Barra superior"]{padding-inline:max(24px,calc((100% - 1200px)/2))}
+#inicio{height:1190px!important}
+#inicio>.absolute,#pantallas>.absolute,#asistente>.absolute,#pie>.absolute,[data-name=Panel]>.absolute{pointer-events:none}
+#inicio>.absolute{margin-left:calc(50% - 720px)}
+#instalar{padding:54px max(24px,calc((100% - 850px)/2));background:#faf6f0;line-height:1.65}
+#instalar h2{font-size:clamp(28px,4vw,44px);font-weight:700}
+#instalar ol{list-style:decimal;margin:24px 0 24px 22px}
+#instalar a{color:#1c4ed8;text-decoration:underline;font-weight:600}
+#instalar p{margin-top:12px}
+a,button{transition:filter .18s,transform .18s}
+a:hover,button:hover{filter:brightness(.87);transform:translateY(-2px)}
+a:focus-visible,button:focus-visible{outline:3px solid #e59134;outline-offset:4px}
+#planes button{text-align:left}
+#planes button[aria-pressed=true]{border:2px solid #1c4ed8}
+#planes button[aria-pressed=false]{border:1px solid #e2e8f0}
+#planes button[aria-pressed=false] [data-name=Selector]{background:white;border-radius:50%;border:2px solid #cbd5e1}
+#planes button[aria-pressed=false] [data-name=Selector] img{visibility:hidden}
+#planes button[aria-pressed=true] [data-name=Selector]{border:6px solid #1c4ed8;border-radius:50%;background:white}
+#planes button:first-of-type[aria-pressed=true] [data-name=Selector]{border:none}
+@media(max-width:1250px){
+ #inicio nav{gap:10px;padding:10px}
+ #inicio nav a{padding-inline:6px}
+ #modulos{flex-wrap:wrap;justify-content:center;gap:22px;padding-block:24px}
+ [data-name=Celulares]{zoom:.79}
+ [data-id="4238:190"],[data-id="4238:272"]{width:62%}
+ #pie [data-name=Enlaces]{gap:28px}
+}
+@media(max-width:1040px){
+ main>div:not(#inicio){padding-block:60px;gap:38px}
+ #inicio{height:auto!important}
+ #inicio>.absolute:not(:nth-child(-n+2)){display:none}
+ [data-name="Barra superior"]{flex-wrap:wrap;height:auto;padding-block:20px;gap:20px}
+ #inicio nav{order:3;justify-content:space-around;width:100%;flex-wrap:wrap}
+ [data-name=Contenido]{width:100%;padding:32px 16px 0}
+ #inicio h1{font-size:clamp(34px,6.4vw,64px);text-align:center;white-space:normal}
+ main :is(p,h2,[data-name=Encabezado]){max-width:100%;white-space:normal}
+ [data-name=Encabezado] h2,#asistente h2,#descargar h2{font-size:clamp(30px,5vw,44px);text-align:center}
+ [data-name=Tarjetas],[data-name=Cuadrícula]>div,#asistente,[data-name=Checkout],[data-name="Marca y enlaces"],[data-name=Pasos],[data-name=Preguntas]>div,[data-name=Legal]{flex-direction:column;align-items:center;width:100%}
+ [data-name=Tarjetas]>div,[data-name=Cuadrícula]>div>div,#asistente>.relative,[data-name=Checkout]>div,[data-name=Preguntas]>div>div,[data-name=Pasos]>div{width:100%;flex:auto;max-width:760px;align-self:center}
+ [data-name=Celulares]{zoom:.74;flex-wrap:wrap;justify-content:center;width:100%}
+ #pie [data-name=Enlaces],#asistente [data-name=Sugerencias]{flex-wrap:wrap;width:100%}
+ [data-name=Panel]>.absolute,#pantallas>.absolute,#asistente>.absolute{display:none}
+ [data-name=Panel]{padding:46px 20px}
+}
+@media(max-width:700px){
+ main>div:not(#inicio),[data-name="Barra superior"]{padding-inline:16px}
+ [data-name="Barra superior"]{gap:14px}
+ #inicio [data-name=Logo] p{font-size:20px}
+ #inicio nav{gap:2px;padding:6px}
+ #inicio nav a{padding:7px 4px}
+ #inicio nav p{font-size:12px}
+ [data-id="4237:100"]{display:none}
+ [data-id="4237:102"]{padding:12px}
+ [data-id="4237:102"] p{font-size:14px}
+ [data-name=Etiqueta]{max-width:100%;text-align:center}
+ [data-name=Etiqueta] p{font-size:13px}
+ [data-name=Botones],[data-name=Garantías],[data-id="4238:190"],[data-id="4238:272"]{flex-direction:column;gap:14px}
+ [data-name=Botones] a{padding:16px 22px}
+ #inicio [data-name=Contenido]{gap:20px}
+ [data-id="4237:110"]{font-size:11px;letter-spacing:1.4px}
+ [data-id="4237:111"],[data-name=Encabezado]>p:last-child{font-size:17px}
+ [data-name="Vitrina iPhone"]{zoom:.66}
+ [data-name=Celulares]{zoom:.7}
+ [data-name=Cuadrícula]>div>div,[data-name=Tarjetas]>div,#planes button,[data-name=Resumen],[data-name="Consulta de ejemplo"],[data-name=Preguntas]>div>div{padding:18px}
+ #planes button{flex-wrap:wrap;gap:10px}
+ #planes button>[data-name=Texto]{flex:auto;width:100%}
+ #planes button>[data-name=Precio]{position:absolute;right:16px;top:18px}
+ #planes [data-name=Resumen] .flex,#asistente .flex,#funciones .flex,#pie .flex{max-width:100%}
+ #pie [data-name=Enlaces]{display:grid;grid-template-columns:1fr 1fr;gap:32px 8px}
+ #pie [data-name=Legal]{gap:16px}
+ #pie [data-name=Marca]{max-width:100%}
+ #instalar{padding:38px 20px}
+}
+.rotate-24{rotate:24deg}
+.-rotate-40{rotate:-40deg}
+.rotate-60{rotate:60deg}
+.-rotate-28{rotate:-28deg}
+.rotate-35{rotate:35deg}
+.-rotate-50{rotate:-50deg}
+.-rotate-38{rotate:-38deg}
+.rotate-30{rotate:30deg}
+.rotate-20{rotate:20deg}
+.-rotate-30{rotate:-30deg}
+.-rotate-25{rotate:-25deg}
+.rotate-22{rotate:22deg}
+.-rotate-35{rotate:-35deg}
+.-rotate-24{rotate:-24deg}
+.rotate-50{rotate:50deg}
+@media(max-width:1040px){
+ [data-name=Panel]{background:linear-gradient(145deg,#1e3a8a,#1c4ed8 55%,#396ce1)}
+ [data-id="4238:834"]{width:100%;flex-shrink:1}
+ [data-id="4238:836"]{flex:1}
+ [data-id="4240:372"]{flex-direction:column;gap:12px;text-align:center}
+ #pie [data-name=Enlaces]>div{min-width:0;white-space:normal}
+ #pie [data-name="Marca y enlaces"]{gap:36px}
+ #pie [data-name=Enlaces] a{white-space:normal;max-width:100%}
+ #pie [data-id="4240:467"]{display:none}
+}
+@media(max-width:700px){
+ #planes button>[data-name^="Ícono"]{flex:0 0 56px;width:56px}
+ #planes button>[data-name=Texto]{flex:0 0 100%;width:100%}
+ #planes button>[data-name=Precio]{top:20px}
+ #modulos>p{width:100%;text-align:center}
+ [data-name="Vitrina iPhone"]{zoom:.6}
+ #inicio h1{text-wrap:balance}
+}
+@media(max-width:1040px){
+ #inicio [data-name="Garantías"]{max-width:100%;flex-wrap:wrap;justify-content:center}
+ #planes :is(button,[data-name="Resumen"]) p{flex-shrink:1;min-width:0}
+ #planes [data-name=Resumen] [data-name=Texto]{flex:1;min-width:0}
+ #planes [data-name=Incluye]>div{gap:10px}
+}

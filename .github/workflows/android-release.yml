@@ -1,0 +1,101 @@
+name: Distribuir Café Smart
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, codex/distribucion-android]
+    paths: [app/build.gradle.kts, 'site/**', '.github/workflows/android-release.yml']
+permissions:
+  contents: read
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  android:
+    if: github.ref == 'refs/heads/main' && github.repository == 'CAFE-SMART/cafe-smart'
+    environment: android-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
+      - name: Restaurar configuración de Firebase
+        env:
+          CONFIG: ${{ secrets.GOOGLE_SERVICES_B64 }}
+        run: |
+          umask 077
+          printf '%s' "$CONFIG" | base64 -d > app/google-services.json
+          jq -e '.project_info.project_id == "cafesmart-a5cdc" and
+            any(.client[]; .client_info.android_client_info.package_name == "com.cafesmart.app" and
+              any(.oauth_client[]; .client_type == 3 and (.client_id | endswith(".apps.googleusercontent.com"))))' app/google-services.json >/dev/null
+      - name: Ejecutar pruebas y generar release sin datos de demostración
+        run: bash gradlew test assembleRelease --no-daemon
+      - name: Verificar versión
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          meta=app/build/outputs/apk/release/output-metadata.json
+          version=$(jq -er '.elements[0].versionName' "$meta")
+          code=$(jq -er '.elements[0].versionCode' "$meta")
+          [[ "$version" =~ ^[0-9]+(\.[0-9]+)+$ && "$code" =~ ^[0-9]+$ ]]
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [[ "$latest" == "v$version" ]]; then
+            echo "Esta versión ya está publicada."
+            exit 0
+          fi
+          previous=$(gh release download "$latest" -p version.json -O - | jq -er .versionCode)
+          (( code > previous ))
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+      - name: Firmar y validar el certificado
+        if: steps.version.outputs.publish == 'true'
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: |
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/release.p12"' EXIT
+          printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.p12"
+          signer="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          "$signer" sign --ks "$RUNNER_TEMP/release.p12" --ks-pass env:KS_PASS --out CafeSmart.apk app/build/outputs/apk/release/app-release-unsigned.apk
+          "$signer" verify --print-certs CafeSmart.apk | grep -Fi a0d15c88eb63752976b00f58e0a9151e5f8927a4fa5fdab0e2d44e48b4ec20f2
+          sha256sum CafeSmart.apk > CafeSmart.apk.sha256
+      - name: Publicar en GitHub Releases y actualizar la descarga de Vercel
+        if: steps.version.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          CODE: ${{ steps.version.outputs.code }}
+        run: |
+          jq -n --argjson versionCode "$CODE" --arg versionName "${TAG#v}" '{versionCode:$versionCode,versionName:$versionName}' > version.json
+          gh release create "$TAG" CafeSmart.apk CafeSmart.apk.sha256 version.json --target "$GITHUB_SHA" --title "Café Smart $TAG" --generate-notes --latest
+      - name: Limpiar configuración
+        if: always()
+        run: rm -f app/google-services.json
+
+  verify-public:
+    needs: android
+    if: always() && (needs.android.result == 'success' || github.ref == 'refs/heads/codex/distribucion-android')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Comprobar página y APK públicos sin credenciales
+        run: |
+          site=https://cafe-smart-android.vercel.app
+          release=https://github.com/CAFE-SMART/cafe-smart/releases/latest/download
+          curl --retry 3 -fsSL "$site/" -o landing.html
+          grep -q 'href="/CafeSmart.apk"' landing.html
+          curl --retry 3 -fsSL "$release/CafeSmart.apk.sha256" -o checksum
+          curl --retry 3 -fsSL "$site/CafeSmart.apk" -o CafeSmart.apk
+          sha256sum -c checksum
