@@ -32,28 +32,59 @@ El entorno de GitHub Actions `android-release` admite solo la rama main. Sus sec
 
 ## Publicación automática
 
-No hay que tocar la versión a mano. Cada vez que un PR aprobado llega a main, el workflow `Distribuir Café Smart` hace esto:
+No hay que tocar la versión a mano. Cuando un PR aprobado llega a main, el workflow `Distribuir Café Smart` hace esto:
 
-1. **Plan** (`scripts/distribucion/planificar.sh`). Lee la última release y su `version.json`, y compara su commit con el de main. Solo publica si cambió algo que forma parte del APK.
-2. **Versión**. Sube el último número: 1.0 → 1.0.1 → 1.0.2… `versionCode` suma 1 a la última release. Los valores llegan a Gradle con `-PcafeSmartVersionCode` y `-PcafeSmartVersionName`, sin commits en main. Sin esas propiedades, una compilación local queda en 1 / "1.0".
-3. **Pruebas y APK**. Ejecuta `test assembleRelease` y comprueba que el APK tenga la versión calculada y el id `com.cafesmart.app`.
-4. **Firma**. Firma con la llave del entorno `android-release` y exige el certificado `a0d15c88…20f2`. Así los celulares con la app instalada pueden actualizar.
-5. **Release**. Antes de publicar comprueba que la última release no haya cambiado y que la etiqueta nueva no exista. Luego crea la release con `CafeSmart.apk`, `CafeSmart.apk.sha256` (fin LF) y `version.json`.
-6. **Comprobación pública**. Descarga el APK desde Vercel hasta que coincida con la suma de la release nueva.
+1. **Plan** (`scripts/distribucion/planificar.sh`). Lee la última release y su `version.json` y separa tres grupos de cambios del APK:
+   - **actuales:** los de esta integración;
+   - **acumulados:** todo lo que cambió desde la última release;
+   - **pendientes:** las integraciones desde la release que cambian el APK y no están excluidas.
 
-Si fallan las pruebas, la compilación o la firma, no se publica nada y la versión anterior sigue disponible.
+   Están excluidas las que llevan `[sin-apk]` y las anteriores a la llegada de este sistema (arranque).
+2. **Decisión.** Un push a main publica solo si:
+   - esta integración cambia el APK;
+   - hay algo pendiente;
+   - el commit contiene la última release;
+   - sigue en main;
+   - no hay en main otra integración más reciente con cambios del APK (en ese caso publica esa).
+3. **Versión.** Sube el último número: 1.0 → 1.0.1 → 1.0.2… `versionCode` suma 1 a la última release. Los valores llegan a Gradle con `-PcafeSmartVersionCode` y `-PcafeSmartVersionName`, sin commits en main. Sin esas propiedades, una compilación local queda en 1 / "1.0".
+4. **Pruebas y APK.** Ejecuta `test assembleRelease` y comprueba que el APK tenga la versión calculada y el id `com.cafesmart.app`.
+5. **Firma.** Firma con la llave del entorno `android-release` y exige el certificado `a0d15c88…20f2`. Así los celulares con la app instalada pueden actualizar.
+6. **Release** (`scripts/distribucion/publicar.sh`).
+   - Repite el plan con los datos actuales de GitHub. Si salió otra release, la etiqueta ya existe o llegó una integración más reciente, no publica.
+   - Si todo sigue igual, crea la release con `CafeSmart.apk`, `CafeSmart.apk.sha256` (fin LF) y `version.json`.
+   - Si la subida falla a medias, borra el borrador. Nunca borra una release publicada.
+7. **Comprobación pública.** Descarga el APK desde Vercel hasta que coincida con la suma de la release nueva.
 
-**Publican** los cambios en `app/` (Kotlin, Compose, ViewModels, repositorios, navegación, recursos, `AndroidManifest.xml`, `build.gradle.kts`, reglas de ProGuard), `gradle/` (dependencias y wrapper), `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties` y `gradlew`.
+Si fallan las pruebas, la compilación, la firma o la publicación, no queda ninguna release nueva y la anterior sigue disponible.
 
-**No publican** los cambios en `app/src/test`, `app/src/androidTest`, archivos `.md`, `docs/` (capturas incluidas), `site/`, `.github/` ni `app/google-services.json.example`.
+**Publican** los cambios en:
+- `app/`: Kotlin, Compose, ViewModels, repositorios, navegación, recursos, `AndroidManifest.xml`, `build.gradle.kts` y ProGuard;
+- `gradle/`: dependencias y wrapper;
+- `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties` y `gradlew`.
 
-Para elegir otra versión:
+**No publican** los cambios en:
+- `app/src/test` y `app/src/androidTest`;
+- archivos `.md` y `docs/` (capturas incluidas);
+- `site/`, `.github/` y `scripts/`;
+- `app/google-services.json.example`.
 
-- Poner `[version:menor]` (1.0.3 → 1.1) o `[version:mayor]` (1.4 → 2.0) en el título del PR o en el mensaje del commit que llega a main.
-- Poner `[sin-apk]` para integrar un cambio sin publicar. El siguiente cambio de la app sí publicará, e incluirá también ese.
-- Ejecutar el workflow a mano desde main (Actions → Distribuir Café Smart → Run workflow) con `parche`, `menor` o `mayor`. `parche` solo publica si hay cambios sin publicar; `menor` y `mayor` publican siempre.
+Esto vale aunque haya cambios Android acumulados por un `[sin-apk]` anterior.
 
-Las ejecuciones se encolan de una en una (`concurrency`), así que dos integraciones seguidas generan versiones consecutivas sin chocar. Repetir una ejecución sobre el mismo código no crea otra release. Nunca se sobrescriben etiquetas: para revertir algo, se publica la corrección con un código superior.
+Opciones:
+
+- `[version:menor]` (1.0.3 → 1.1) o `[version:mayor]` (1.4 → 2.0) en el título del PR o en el mensaje del commit que llega a main.
+- `[sin-apk]` para integrar un cambio sin publicar. Ese cambio sale en la siguiente publicación.
+- Ejecución manual desde main (Actions → Distribuir Café Smart → Run workflow):
+  - `parche` publica si hay cambios acumulados desde la última release, incluidos los marcados con `[sin-apk]`;
+  - `menor` y `mayor` publican siempre.
+
+  Sirve también para reintentar una publicación que falló.
+
+**Arranque.** La integración que trae este sistema a main nunca publica, con cualquier método de merge. El PR lleva además `[sin-apk]` en el título.
+
+**Concurrencia.** Un grupo por rama (`distribucion-<rama>`): las verificaciones de ramas de trabajo no esperan a las publicaciones de main. En cada grupo las ejecuciones corren de una en una, sin cancelar la que está en curso. Con `queue: max` quedan hasta 100 en espera; con el valor por defecto solo quedaría la última. Si se acumulan varias integraciones, publica solo la más reciente, con todos los cambios.
+
+**Reejecuciones.** Reejecutar un workflow antiguo no publica si su commit es anterior a la última release o ya no está en main. Tampoco si después llegó otra integración con cambios del APK. Nunca se sobrescriben etiquetas: para revertir algo, se publica la corrección con un código superior.
 
 ## Vercel y comprobación
 

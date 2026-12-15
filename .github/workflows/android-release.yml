@@ -26,11 +26,15 @@ on:
       - '!**/*.md'
 permissions:
   contents: read
-# Una ejecución a la vez y sin cancelar la que está publicando. Cada plan se
-# calcula después de que termina la ejecución anterior.
+# Un grupo por rama: las verificaciones de ramas de trabajo no esperan a las
+# publicaciones de main. Dentro de cada grupo las ejecuciones van de una en una,
+# sin cancelar la que está en curso, y queue: max conserva hasta 100 pendientes
+# (con el valor por defecto solo quedaría la última). Cada plan se calcula
+# cuando termina la ejecución anterior.
 concurrency:
-  group: android-release
+  group: distribucion-${{ github.ref }}
   cancel-in-progress: false
+  queue: max
 
 jobs:
   plan:
@@ -42,6 +46,7 @@ jobs:
       etiqueta: ${{ steps.plan.outputs.etiqueta }}
       nombre: ${{ steps.plan.outputs.nombre }}
       codigo: ${{ steps.plan.outputs.codigo }}
+      cabeza: ${{ steps.plan.outputs.cabeza }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -54,6 +59,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           EVENTO: ${{ github.event_name }}
+          RAMA: ${{ github.ref_name }}
+          ANTES: ${{ github.event.before }}
           INCREMENTO: ${{ inputs.incremento }}
           MENSAJE: ${{ github.event.head_commit.message }}
         run: bash scripts/distribucion/planificar.sh
@@ -64,16 +71,16 @@ jobs:
           ANTERIOR: ${{ steps.plan.outputs.anterior }}
           ETIQUETA: ${{ steps.plan.outputs.etiqueta }}
           CODIGO: ${{ steps.plan.outputs.codigo }}
+          ACTUALES: ${{ steps.plan.outputs.actuales }}
+          ACUMULADOS: ${{ steps.plan.outputs.acumulados }}
+          PENDIENTES: ${{ steps.plan.outputs.pendientes }}
         run: |
           {
             echo "## Plan de distribución"
             echo "- Rama: \`$GITHUB_REF_NAME\`"
-            echo "- Release pública: \`$ANTERIOR\`"
-            echo "- Siguiente versión: \`$ETIQUETA\` (código $CODIGO)"
-            echo "- ¿Hay cambios para publicar?: $PUBLICAR. $MOTIVO"
-            if [[ $GITHUB_REF != refs/heads/main ]]; then
-              echo "- Esta rama no es main: nunca publica."
-            fi
+            echo "- Release pública: \`$ANTERIOR\`. Siguiente versión posible: \`$ETIQUETA\` (código $CODIGO)"
+            echo "- Archivos del APK en esta integración: $ACTUALES. Acumulados desde la release: $ACUMULADOS. Integraciones pendientes: $PENDIENTES"
+            echo "- Publicar: **$PUBLICAR**. $MOTIVO"
           } >> "$GITHUB_STEP_SUMMARY"
 
   android:
@@ -89,6 +96,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.plan.outputs.cabeza }}
+          fetch-depth: 0
+          fetch-tags: true
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -136,21 +146,19 @@ jobs:
         id: publicar
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.plan.outputs.etiqueta }}
+          REPO: ${{ github.repository }}
+          CABEZA: ${{ needs.plan.outputs.cabeza }}
+          ETIQUETA: ${{ needs.plan.outputs.etiqueta }}
           ANTERIOR: ${{ needs.plan.outputs.anterior }}
           NOMBRE: ${{ needs.plan.outputs.nombre }}
           CODIGO: ${{ needs.plan.outputs.codigo }}
-        run: |
-          # Última comprobación: nadie publicó entre el plan y este paso.
-          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
-          [[ "$latest" == "$ANTERIOR" ]] || { echo "La última release cambió a $latest; no se publica."; exit 1; }
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
-            echo "La etiqueta $TAG ya existe; no se sobrescribe."; exit 1
-          fi
-          jq -n --argjson versionCode "$CODIGO" --arg versionName "$NOMBRE" '{versionCode:$versionCode,versionName:$versionName}' > version.json
-          gh release create "$TAG" CafeSmart.apk CafeSmart.apk.sha256 version.json \
-            --target "$GITHUB_SHA" --title "Café Smart $TAG" --generate-notes --notes-start-tag "$ANTERIOR" --latest
-          echo "etiqueta=$TAG" >> "$GITHUB_OUTPUT"
+          EVENTO: ${{ github.event_name }}
+          RAMA: ${{ github.ref_name }}
+          ANTES: ${{ github.event.before }}
+          INCREMENTO: ${{ inputs.incremento }}
+          MENSAJE: ${{ github.event.head_commit.message }}
+        # Repite el plan con los datos actuales de GitHub y borra un borrador incompleto si falla.
+        run: bash scripts/distribucion/publicar.sh
       - name: Limpiar configuración
         if: always()
         run: rm -f app/google-services.json
