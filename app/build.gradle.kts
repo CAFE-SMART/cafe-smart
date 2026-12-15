@@ -10,6 +10,19 @@ plugins {
 // Sin la propiedad (o en release) la app nunca crea datos de ejemplo. Ver README, "Modo demostración".
 val cafeSmartDemo = (findProperty("cafeSmartDemo") as String?)?.trim().equals("true", ignoreCase = true)
 
+// Versión del APK. La calcula el workflow de distribución a partir de la última
+// release y la pasa con -PcafeSmartVersionCode y -PcafeSmartVersionName.
+// Sin propiedades (compilación local) queda 1 / "1.0".
+val cafeSmartVersionCode = (findProperty("cafeSmartVersionCode") as String?)?.let { valor ->
+    valor.trim().toIntOrNull()?.takeIf { it > 0 }
+        ?: throw GradleException("cafeSmartVersionCode debe ser un entero positivo: $valor")
+} ?: 1
+val cafeSmartVersionName = (findProperty("cafeSmartVersionName") as String?)?.trim()?.also { valor ->
+    if (!Regex("[0-9]+(\\.[0-9]+)+").matches(valor)) {
+        throw GradleException("cafeSmartVersionName debe ser numérica, por ejemplo 1.0.1: $valor")
+    }
+} ?: "1.0"
+
 android {
     namespace = "com.cafesmart.app"
     compileSdk {
@@ -20,8 +33,8 @@ android {
         applicationId = "com.cafesmart.app"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = cafeSmartVersionCode
+        versionName = cafeSmartVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

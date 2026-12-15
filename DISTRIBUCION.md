@@ -30,11 +30,34 @@ La primera versión 1.0 (código 1) procede de `57a8e0891ac1f8e246c40701cd08f012
 
 El entorno de GitHub Actions `android-release` admite solo la rama main. Sus secretos son GOOGLE_SERVICES_B64 (JSON Android), ANDROID_KEYSTORE_B64 (PKCS12) y ANDROID_STORE_PASSWORD. El formato Base64 es transporte. Mantener siempre los valores en el almacén de secretos y una copia cifrada de recuperación bajo custodia del equipo. Conservar la misma clave para actualizar instalaciones previas. No borrar los datos de una instalación con firma incompatible.
 
-Una vez aprobado e integrado el workflow, incrementar versionCode y versionName (numérica, por ejemplo 1.1) en app/build.gradle.kts. Al llegar el cambio a main, Actions ejecuta las pruebas y compila. También admite ejecución manual desde main. Rechaza códigos no crecientes en nuevas versiones y omite versiones ya publicadas. Verifica la identidad de firma y publica CafeSmart.apk, CafeSmart.apk.sha256 y version.json en una nueva GitHub Release. No sobrescribe etiquetas. Si hay que revertir una versión de Android, publicar la corrección con un código superior.
+## Publicación automática
+
+No hay que tocar la versión a mano. Cada vez que un PR aprobado llega a main, el workflow `Distribuir Café Smart` hace esto:
+
+1. **Plan** (`scripts/distribucion/planificar.sh`). Lee la última release y su `version.json`, y compara su commit con el de main. Solo publica si cambió algo que forma parte del APK.
+2. **Versión**. Sube el último número: 1.0 → 1.0.1 → 1.0.2… `versionCode` suma 1 a la última release. Los valores llegan a Gradle con `-PcafeSmartVersionCode` y `-PcafeSmartVersionName`, sin commits en main. Sin esas propiedades, una compilación local queda en 1 / "1.0".
+3. **Pruebas y APK**. Ejecuta `test assembleRelease` y comprueba que el APK tenga la versión calculada y el id `com.cafesmart.app`.
+4. **Firma**. Firma con la llave del entorno `android-release` y exige el certificado `a0d15c88…20f2`. Así los celulares con la app instalada pueden actualizar.
+5. **Release**. Antes de publicar comprueba que la última release no haya cambiado y que la etiqueta nueva no exista. Luego crea la release con `CafeSmart.apk`, `CafeSmart.apk.sha256` (fin LF) y `version.json`.
+6. **Comprobación pública**. Descarga el APK desde Vercel hasta que coincida con la suma de la release nueva.
+
+Si fallan las pruebas, la compilación o la firma, no se publica nada y la versión anterior sigue disponible.
+
+**Publican** los cambios en `app/` (Kotlin, Compose, ViewModels, repositorios, navegación, recursos, `AndroidManifest.xml`, `build.gradle.kts`, reglas de ProGuard), `gradle/` (dependencias y wrapper), `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties` y `gradlew`.
+
+**No publican** los cambios en `app/src/test`, `app/src/androidTest`, archivos `.md`, `docs/` (capturas incluidas), `site/`, `.github/` ni `app/google-services.json.example`.
+
+Para elegir otra versión:
+
+- Poner `[version:menor]` (1.0.3 → 1.1) o `[version:mayor]` (1.4 → 2.0) en el título del PR o en el mensaje del commit que llega a main.
+- Poner `[sin-apk]` para integrar un cambio sin publicar. El siguiente cambio de la app sí publicará, e incluirá también ese.
+- Ejecutar el workflow a mano desde main (Actions → Distribuir Café Smart → Run workflow) con `parche`, `menor` o `mayor`. `parche` solo publica si hay cambios sin publicar; `menor` y `mayor` publican siempre.
+
+Las ejecuciones se encolan de una en una (`concurrency`), así que dos integraciones seguidas generan versiones consecutivas sin chocar. Repetir una ejecución sobre el mismo código no crea otra release. Nunca se sobrescriben etiquetas: para revertir algo, se publica la corrección con un código superior.
 
 ## Vercel y comprobación
 
-El proyecto `cafe-smart-android` sirve `site/` sin compilación. El enlace /CafeSmart.apk redirige a GitHub Releases/latest/download. El sitio consulta la versión pública en la API de GitHub. Si la consulta falla, el enlace de descarga se mantiene y el usuario puede abrir Versiones. Actions compara el APK obtenido desde Vercel con la suma de la publicación. La rama de distribución ejecuta únicamente esta comprobación pública.
+El proyecto `cafe-smart-android` sirve `site/` sin compilación. El enlace /CafeSmart.apk redirige a GitHub Releases/latest/download. El sitio consulta la versión pública en la API de GitHub. Si la consulta falla, el enlace de descarga se mantiene y el usuario puede abrir Versiones. Actions compara el APK obtenido desde Vercel con la suma de la publicación. Fuera de main, el workflow solo calcula el plan (sin secretos) y hace la comprobación pública: nunca firma ni publica. Una release nueva no requiere desplegar Vercel; el enlace cambia solo.
 
 La entrega de nuevos APK no requiere token de Vercel. Para cambiar HTML, CSS o recursos, desplegar de nuevo solo `site/` mediante la API de Vercel o desde una sesión autenticada de la CLI con el proyecto correcto.
 

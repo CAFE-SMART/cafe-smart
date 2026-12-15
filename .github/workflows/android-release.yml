@@ -1,23 +1,91 @@
 name: Distribuir Café Smart
 on:
   workflow_dispatch:
+    inputs:
+      incremento:
+        description: 'Tipo de versión. parche solo publica si hay cambios en el APK; menor y mayor publican siempre.'
+        type: choice
+        options: [parche, menor, mayor]
+        default: parche
   push:
     branches: [main, feat/distribucion-android]
-    paths: [app/build.gradle.kts, 'site/**', '.github/workflows/android-release.yml']
+    # Filtro rápido. La decisión final la toma scripts/distribucion/planificar.sh
+    # comparando con la última release.
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - 'site/**'
+      - 'scripts/distribucion/**'
+      - '.github/workflows/android-release.yml'
+      - '!app/src/test/**'
+      - '!app/src/androidTest/**'
+      - '!**/*.md'
 permissions:
   contents: read
+# Una ejecución a la vez y sin cancelar la que está publicando. Cada plan se
+# calcula después de que termina la ejecución anterior.
 concurrency:
   group: android-release
   cancel-in-progress: false
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      publicar: ${{ steps.plan.outputs.publicar }}
+      anterior: ${{ steps.plan.outputs.anterior }}
+      etiqueta: ${{ steps.plan.outputs.etiqueta }}
+      nombre: ${{ steps.plan.outputs.nombre }}
+      codigo: ${{ steps.plan.outputs.codigo }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Decidir publicación y versión
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENTO: ${{ github.event_name }}
+          INCREMENTO: ${{ inputs.incremento }}
+          MENSAJE: ${{ github.event.head_commit.message }}
+        run: bash scripts/distribucion/planificar.sh
+      - name: Resumen
+        env:
+          PUBLICAR: ${{ steps.plan.outputs.publicar }}
+          MOTIVO: ${{ steps.plan.outputs.motivo }}
+          ANTERIOR: ${{ steps.plan.outputs.anterior }}
+          ETIQUETA: ${{ steps.plan.outputs.etiqueta }}
+          CODIGO: ${{ steps.plan.outputs.codigo }}
+        run: |
+          {
+            echo "## Plan de distribución"
+            echo "- Rama: \`$GITHUB_REF_NAME\`"
+            echo "- Release pública: \`$ANTERIOR\`"
+            echo "- Siguiente versión: \`$ETIQUETA\` (código $CODIGO)"
+            echo "- ¿Hay cambios para publicar?: $PUBLICAR. $MOTIVO"
+            if [[ $GITHUB_REF != refs/heads/main ]]; then
+              echo "- Esta rama no es main: nunca publica."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
   android:
-    if: github.ref == 'refs/heads/main' && github.repository == 'CAFE-SMART/cafe-smart'
+    needs: plan
+    if: github.ref == 'refs/heads/main' && github.repository == 'CAFE-SMART/cafe-smart' && needs.plan.outputs.publicar == 'true'
     environment: android-release
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
       contents: write
+    outputs:
+      etiqueta: ${{ steps.publicar.outputs.etiqueta }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,28 +106,19 @@ jobs:
             any(.client[]; .client_info.android_client_info.package_name == "com.cafesmart.app" and
               any(.oauth_client[]; .client_type == 3 and (.client_id | endswith(".apps.googleusercontent.com"))))' app/google-services.json >/dev/null
       - name: Ejecutar pruebas y generar release sin datos de demostración
-        run: bash gradlew test assembleRelease --no-daemon
-      - name: Verificar versión
-        id: version
         env:
-          GH_TOKEN: ${{ github.token }}
+          NOMBRE: ${{ needs.plan.outputs.nombre }}
+          CODIGO: ${{ needs.plan.outputs.codigo }}
+        run: bash gradlew test assembleRelease --no-daemon -PcafeSmartVersionCode="$CODIGO" -PcafeSmartVersionName="$NOMBRE"
+      - name: Verificar versión compilada
+        env:
+          NOMBRE: ${{ needs.plan.outputs.nombre }}
+          CODIGO: ${{ needs.plan.outputs.codigo }}
         run: |
           meta=app/build/outputs/apk/release/output-metadata.json
-          version=$(jq -er '.elements[0].versionName' "$meta")
-          code=$(jq -er '.elements[0].versionCode' "$meta")
-          [[ "$version" =~ ^[0-9]+(\.[0-9]+)+$ && "$code" =~ ^[0-9]+$ ]]
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
-          if [[ "$latest" == "v$version" ]]; then
-            echo "Esta versión ya está publicada."
-            exit 0
-          fi
-          previous=$(gh release download "$latest" -p version.json -O - | jq -er .versionCode)
-          (( code > previous ))
-          echo "publish=true" >> "$GITHUB_OUTPUT"
+          jq -e --arg n "$NOMBRE" --argjson c "$CODIGO" \
+            '.elements[0].versionName == $n and .elements[0].versionCode == $c and .applicationId == "com.cafesmart.app"' "$meta"
       - name: Firmar y validar el certificado
-        if: steps.version.outputs.publish == 'true'
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           KS_PASS: ${{ secrets.ANDROID_STORE_PASSWORD }}
@@ -73,33 +132,59 @@ jobs:
           # Una línea con fin LF y sin marca de binario, legible en Linux y Windows.
           printf '%s  CafeSmart.apk\n' "$(sha256sum CafeSmart.apk | cut -d' ' -f1)" > CafeSmart.apk.sha256
           grep -Eqx '[0-9a-f]{64}  CafeSmart\.apk' CafeSmart.apk.sha256
-      - name: Publicar en GitHub Releases y actualizar la descarga de Vercel
-        if: steps.version.outputs.publish == 'true'
+      - name: Publicar en GitHub Releases
+        id: publicar
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.version.outputs.tag }}
-          CODE: ${{ steps.version.outputs.code }}
+          TAG: ${{ needs.plan.outputs.etiqueta }}
+          ANTERIOR: ${{ needs.plan.outputs.anterior }}
+          NOMBRE: ${{ needs.plan.outputs.nombre }}
+          CODIGO: ${{ needs.plan.outputs.codigo }}
         run: |
-          jq -n --argjson versionCode "$CODE" --arg versionName "${TAG#v}" '{versionCode:$versionCode,versionName:$versionName}' > version.json
-          gh release create "$TAG" CafeSmart.apk CafeSmart.apk.sha256 version.json --target "$GITHUB_SHA" --title "Café Smart $TAG" --generate-notes --latest
+          # Última comprobación: nadie publicó entre el plan y este paso.
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          [[ "$latest" == "$ANTERIOR" ]] || { echo "La última release cambió a $latest; no se publica."; exit 1; }
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "La etiqueta $TAG ya existe; no se sobrescribe."; exit 1
+          fi
+          jq -n --argjson versionCode "$CODIGO" --arg versionName "$NOMBRE" '{versionCode:$versionCode,versionName:$versionName}' > version.json
+          gh release create "$TAG" CafeSmart.apk CafeSmart.apk.sha256 version.json \
+            --target "$GITHUB_SHA" --title "Café Smart $TAG" --generate-notes --notes-start-tag "$ANTERIOR" --latest
+          echo "etiqueta=$TAG" >> "$GITHUB_OUTPUT"
       - name: Limpiar configuración
         if: always()
         run: rm -f app/google-services.json
 
   verify-public:
-    needs: android
-    if: always() && (needs.android.result == 'success' || github.ref == 'refs/heads/feat/distribucion-android')
+    needs: [plan, android]
+    # Corre también si android falla, para confirmar que la versión anterior sigue disponible.
+    if: always() && needs.plan.result == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Comprobar página y APK públicos sin credenciales
+        env:
+          NUEVA: ${{ needs.android.outputs.etiqueta }}
         run: |
           site=https://cafe-smart-android.vercel.app
-          release=https://github.com/CAFE-SMART/cafe-smart/releases/latest/download
+          github=https://github.com/CAFE-SMART/cafe-smart/releases
           curl --retry 3 -fsSL "$site/" -o landing.html
           grep -q 'href="/CafeSmart.apk"' landing.html
-          curl --retry 3 -fsSL "$release/CafeSmart.apk.sha256" -o checksum
-          curl --retry 3 -fsSL "$site/CafeSmart.apk" -o CafeSmart.apk
+          if [[ -n "$NUEVA" ]]; then
+            fuente="$github/download/$NUEVA"
+          else
+            fuente="$github/latest/download"
+          fi
+          curl --retry 3 -fsSL "$fuente/CafeSmart.apk.sha256" -o checksum
           # La v1.0 publicó la suma con fin CRLF; se normaliza antes de comparar.
           tr -d '\r' < checksum > checksum.lf
-          sha256sum -c checksum.lf
+          # El enlace de Vercel apunta a latest; se reintenta mientras GitHub lo actualiza.
+          for intento in 1 2 3 4 5 6 7 8 9 10; do
+            if curl --retry 3 -fsSL "$site/CafeSmart.apk" -o CafeSmart.apk && sha256sum -c checksum.lf; then
+              echo "Vercel entrega el APK de ${NUEVA:-la última release}."
+              exit 0
+            fi
+            echo "Intento $intento: Vercel aún no entrega el APK esperado."
+            sleep 15
+          done
+          exit 1
