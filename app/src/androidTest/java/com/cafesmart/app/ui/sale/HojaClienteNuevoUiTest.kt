@@ -222,10 +222,13 @@ class HojaClienteNuevoUiTest {
         assertTrue(runBlocking { db.ventaDao().listar().isEmpty() })
         tocar("Seleccionar todo")
         val lista = compose.onNode(hasScrollToIndexAction())
-        lista.performScrollToNode(hasSetTextAction())
-        compose.onNode(hasSetTextAction()).performTextReplacement("17000")
+        // Desde #71 el paso 2 tiene dos campos editables: el precio por kg y la cantidad de cada sublote.
+        // El precio es el único con el sufijo "/kg" (la cantidad solo dice "kg").
+        val campoPrecio = hasSetTextAction() and hasText("/kg", substring = true)
+        lista.performScrollToNode(campoPrecio)
+        compose.onNode(campoPrecio).performTextReplacement("17000")
         compose.waitUntil(10000) { vm.uiState.value.puedeContinuar }
-        lista.performScrollToNode(hasText("Continuar"))
+        // Desde #71 "Continuar" está en el pie fijo, fuera de la lista: se ve sin desplazarla.
         compose.onNodeWithText("Continuar").assertIsDisplayed().assertIsEnabled()
             .performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(10000) { paso.intValue == 3 }

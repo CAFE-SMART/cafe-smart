@@ -5,9 +5,13 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.cafesmart.app.data.finanzas.TipoMovimiento
 import com.cafesmart.app.data.model.Calidad
@@ -36,8 +40,13 @@ class HomeMovimientosUiTest {
         SubloteInicio(3, TipoCafe.TRILLADO, Calidad.MALA, 0, 23.0),
     )
 
-    @Test fun inicioMuestraSoloDosMovimientosYDosSublotesSinScroll() {
-        compose.setContent {
+    // Inicio de referencia del diseño: 390 x 766 dp (sin las barras del sistema) y con la letra en el tamaño
+    // normal (1.0). La escala de letra se fija igual que el tamaño: si no, el resultado dependía de la letra
+    // del teléfono (con 1.1 el contenido ya no cabe sin desplazar y la prueba fallaba en un teléfono real).
+    @Composable
+    private fun InicioDeReferencia(escalaLetra: Float) {
+        val real = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(real.density, fontScale = escalaLetra)) {
             CafesmartTheme {
                 // El viewport excluye las barras del sistema, como el contenido que recibe Home desde MainActivity.
                 Box(Modifier.size(390.dp, 766.dp).consumeWindowInsets(WindowInsets.systemBars)) {
@@ -45,6 +54,10 @@ class HomeMovimientosUiTest {
                 }
             }
         }
+    }
+
+    @Test fun inicioMuestraSoloDosMovimientosYDosSublotesSinScroll() {
+        compose.setContent { InicioDeReferencia(escalaLetra = 1f) }
         compose.onNodeWithText("Gasto").assertIsDisplayed()
         compose.onNodeWithText("Flete de bodega").assertIsDisplayed()
         compose.onNodeWithText("Café seco · 200 kg").assertIsDisplayed()
@@ -57,6 +70,20 @@ class HomeMovimientosUiTest {
         val posicion = ultimo.fetchSemanticsNode().boundsInRoot.top
         compose.onNodeWithTag("inicio_lista").performTouchInput { swipeUp() }
         assertEquals(posicion, ultimo.fetchSemanticsNode().boundsInRoot.top, 0.5f)
+    }
+
+    // Con letra más grande (1.1, como la de muchos teléfonos) el Inicio puede necesitar desplazarse, pero sigue
+    // mostrando solo 2 movimientos y 2 sublotes, y todos se alcanzan con la lista.
+    @Test fun conLetraGrandeSiguenDosMovimientosYDosSublotesAlcanzables() {
+        compose.setContent { InicioDeReferencia(escalaLetra = 1.1f) }
+        compose.onAllNodesWithTag("movimiento_inicio").assertCountEquals(2)
+        compose.onNodeWithText("Café verde · 5 kg").assertDoesNotExist()
+        compose.onNodeWithTag("inicio_sublote_3").assertDoesNotExist()
+        compose.onNodeWithText("Gasto").assertIsDisplayed()
+        compose.onNodeWithText("Flete de bodega").assertIsDisplayed()
+        compose.onNodeWithText("Café seco · 200 kg").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("inicio_sublote_2").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("inicio_sublote_1").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun compraHistoricaSinMovimientosDeHoyMuestraResumenYSuEstadoVacio() {
