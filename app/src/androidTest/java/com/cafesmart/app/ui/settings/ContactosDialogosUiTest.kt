@@ -14,6 +14,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.test.espresso.Espresso.closeSoftKeyboard
 import com.cafesmart.app.data.model.Cliente
 import com.cafesmart.app.data.model.Fecha
 import com.cafesmart.app.data.model.Productor
@@ -24,6 +25,7 @@ import com.cafesmart.app.data.purchase.ResultadoProductor
 import com.cafesmart.app.data.sale.ItemVenta
 import com.cafesmart.app.data.sale.ResultadoCliente
 import com.cafesmart.app.data.sale.VentaRepository
+import com.cafesmart.app.ui.components.TipoAviso
 import com.cafesmart.app.ui.theme.CafesmartTheme
 import com.cafesmart.app.viewmodel.contactos.ContactosViewModel
 import com.cafesmart.app.viewmodel.contactos.TipoContacto
@@ -38,6 +40,8 @@ import org.junit.Test
 
 private class Productores(private val compras: Map<Long, Int>) : PurchaseRepository {
     var fallarAlGuardar = false
+    // Cuántas veces se intentó actualizar: distingue "el toque se perdió" de "el aviso no se vio".
+    var intentosDeActualizar = 0
     var datos = listOf(
         Productor(id = 1, nombre = "Ana Pérez", documento = "1234567"),
         Productor(id = 2, nombre = "Luis Rojas", documento = "9876543"),
@@ -46,6 +50,7 @@ private class Productores(private val compras: Map<Long, Int>) : PurchaseReposit
     override suspend fun listarProductores() = datos
     override suspend fun guardarProductor(productor: Productor): ResultadoProductor = ResultadoProductor.Guardado(productor)
     override suspend fun actualizarProductor(productor: Productor): ResultadoProductor {
+        intentosDeActualizar++
         if (fallarAlGuardar) throw IllegalStateException("fallo simulado")
         datos = datos.map { if (it.id == productor.id) productor else it }
         return ResultadoProductor.Guardado(productor)
@@ -79,7 +84,8 @@ class ContactosDialogosUiTest {
 
     // En un teléfono real el teclado y las hojas se animan: un toque inyectado mientras el botón aún se mueve cae
     // en su posición vieja y se pierde. Se espera a que su posición deje de cambiar y luego se toca de verdad.
-    private fun tocarQuieto(nodo: SemanticsNodeInteraction) {
+    // [antesDeTocar] corre justo antes del toque, con el botón ya quieto (por ejemplo, para detener el reloj).
+    private fun tocarQuieto(nodo: SemanticsNodeInteraction, antesDeTocar: () -> Unit = {}) {
         nodo.performScrollTo()
         var antes = nodo.fetchSemanticsNode().boundsInRoot
         var quietas = 0
@@ -90,6 +96,7 @@ class ContactosDialogosUiTest {
             val ahora = nodo.fetchSemanticsNode().boundsInRoot
             if (ahora == antes) quietas++ else { quietas = 0; antes = ahora }
         }
+        antesDeTocar()
         nodo.performClick()
     }
 
@@ -109,6 +116,15 @@ class ContactosDialogosUiTest {
     private fun editar(nombre: String) {
         compose.waitUntil(5_000) { compose.onAllNodesWithText(nombre).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(nombre).performScrollTo().performClick()
+    }
+
+    // Cambia el texto de un campo de la hoja y cierra el teclado. Al escribir, el teclado se pide pero aparece
+    // tarde (en el Xiaomi, unos cientos de ms después): si sube mientras se toca un botón, la hoja se mueve entre
+    // el "bajar" y el "subir" del dedo y el toque se pierde. Cerrarlo deja la hoja en una posición conocida.
+    private fun cambiarTexto(actual: String, nuevo: String) {
+        compose.onNode(hasSetTextAction() and hasText(actual)).performTextReplacement(nuevo)
+        closeSoftKeyboard()
+        compose.waitForIdle()
     }
 
     private fun pedirEliminar(singular: String) =
@@ -224,8 +240,8 @@ class ContactosDialogosUiTest {
         val vm = ContactosViewModel(repo)
         abrir(vm)
         editar("Ana Pérez")
-        compose.onNode(hasSetTextAction() and hasText("Ana Pérez")).performTextReplacement("Ana Cambiada")
-        compose.onNodeWithContentDescription("Cerrar").performScrollTo().performClick()
+        cambiarTexto("Ana Pérez", "Ana Cambiada")
+        tocarQuieto(compose.onNodeWithContentDescription("Cerrar"))
         compose.onNodeWithText("¿Descartar cambios?").assertIsDisplayed()
         compose.onNodeWithText("Perderás los cambios que no hayas guardado.").assertIsDisplayed()
         fondoDelDialogoBlanco("¿Descartar cambios?")
@@ -257,8 +273,8 @@ class ContactosDialogosUiTest {
         val vm = ContactosViewModel(Productores(emptyMap()))
         abrir(vm, escala = 1.1f, ancho = 320)
         editar("Luis Rojas")
-        compose.onNode(hasSetTextAction() and hasText("Luis Rojas")).performTextReplacement("Luis Cambiado")
-        compose.onNodeWithContentDescription("Cerrar").performScrollTo().performClick()
+        cambiarTexto("Luis Rojas", "Luis Cambiado")
+        tocarQuieto(compose.onNodeWithContentDescription("Cerrar"))
         accionesLegibles("contacto_seguir_editando", "contacto_descartar")
         compose.onNodeWithText("Seguir editando").assertIsDisplayed()
         compose.onNodeWithText("Descartar").assertIsDisplayed()
@@ -286,13 +302,25 @@ class ContactosDialogosUiTest {
         val vm = ContactosViewModel(repo)
         abrir(vm)
         editar("Luis Rojas")
-        compose.onNode(hasSetTextAction() and hasText("Luis Rojas")).performTextReplacement("Luis Rojas Gil")
-        tocarQuieto(compose.onNodeWithText("Guardar productor"))
+        cambiarTexto("Luis Rojas", "Luis Rojas Gil")
+        // Igual que en el caso de error: el aviso verde dura 2,5 s en el reloj de Compose, que avanza rápido mientras
+        // la hoja se cierra. Se detiene el reloj al tocar y se revisa el aviso en un momento conocido.
+        tocarQuieto(compose.onNodeWithText("Guardar productor")) { compose.mainClock.autoAdvance = false }
+        compose.waitUntil(5_000) { repo.intentosDeActualizar > 0 }
         compose.waitUntil(5_000) { vm.estado.value.aviso != null }
+        assertEquals(TipoAviso.EXITO, vm.estado.value.aviso?.tipo)
+        compose.mainClock.advanceTimeBy(1_000) // la hoja termina de cerrarse y entra el aviso; falta 1,5 s
         compose.onNodeWithContentDescription("Cerrar").assertDoesNotExist()
         compose.onNodeWithText("Productor actualizado correctamente").assertIsDisplayed()
         compose.onNodeWithText("Luis Rojas Gil").assertIsDisplayed()
         assertEquals("Luis Rojas Gil", repo.datos.first { it.id == 2L }.nombre)
+        assertEquals(1, repo.intentosDeActualizar)
+        // Pasados los 2,5 s el aviso se va solo y la lista sigue con el nombre nuevo.
+        compose.mainClock.advanceTimeBy(2_500)
+        compose.waitUntil(5_000) { vm.estado.value.aviso == null }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        compose.onNodeWithText("Luis Rojas Gil").assertIsDisplayed()
     }
 
     // CON-M08 y CON-M14: el error sale dentro de la hoja (sin cerrarla) y se lee con letra 1,5.
@@ -301,13 +329,27 @@ class ContactosDialogosUiTest {
         val vm = ContactosViewModel(repo)
         abrir(vm, escala = 1.5f)
         editar("Luis Rojas")
-        compose.onNode(hasSetTextAction() and hasText("Luis Rojas")).performTextReplacement("Luis Rojas Gil")
-        tocarQuieto(compose.onNodeWithText("Guardar productor"))
+        cambiarTexto("Luis Rojas", "Luis Rojas Gil")
+        // El aviso rojo dura 4 s en el reloj de Compose. Ese reloj avanza solo y rápido mientras hay animaciones
+        // (la hoja, el teclado), así que el aviso podía aparecer y ocultarse antes de que la prueba lo mirara.
+        // Se detiene el reloj justo antes de tocar y se avanza a mano: el aviso se revisa en un momento conocido.
+        tocarQuieto(compose.onNodeWithText("Guardar productor")) { compose.mainClock.autoAdvance = false }
+        compose.waitUntil(5_000) { repo.intentosDeActualizar > 0 }
         compose.waitUntil(5_000) { vm.estado.value.aviso != null }
+        assertEquals(TipoAviso.ERROR, vm.estado.value.aviso?.tipo)
+        compose.mainClock.advanceTimeBy(1_000) // entra el aviso; faltan 3 s para que se oculte
         compose.onNodeWithText("No se pudo actualizar el productor. Inténtalo nuevamente").assertIsDisplayed()
         compose.onNodeWithContentDescription("Cerrar").assertExists()
         compose.onNode(hasSetTextAction() and hasText("Luis Rojas Gil")).assertExists()
         assertEquals("Luis Rojas", repo.datos.first { it.id == 2L }.nombre)
+        assertEquals(1, repo.intentosDeActualizar)
+        // Pasados los 4 s el aviso se va solo, pero la hoja sigue abierta con lo escrito para reintentar.
+        compose.mainClock.advanceTimeBy(4_000)
+        compose.waitUntil(5_000) { vm.estado.value.aviso == null }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Cerrar").assertExists()
+        compose.onNode(hasSetTextAction() and hasText("Luis Rojas Gil")).assertExists()
     }
 
     // Descartar a la izquierda y Seguir editando a la derecha, en una sola fila, con la letra del Xiaomi (1,1, 375 dp).
@@ -315,8 +357,8 @@ class ContactosDialogosUiTest {
         val vm = ContactosViewModel(Productores(emptyMap()))
         abrir(vm, escala = 1.1f, ancho = 375)
         editar("Luis Rojas")
-        compose.onNode(hasSetTextAction() and hasText("Luis Rojas")).performTextReplacement("Luis Cambiado")
-        compose.onNodeWithContentDescription("Cerrar").performScrollTo().performClick()
+        cambiarTexto("Luis Rojas", "Luis Cambiado")
+        tocarQuieto(compose.onNodeWithContentDescription("Cerrar"))
         val d = compose.onNodeWithTag("contacto_descartar").fetchSemanticsNode().boundsInRoot
         val s = compose.onNodeWithTag("contacto_seguir_editando").fetchSemanticsNode().boundsInRoot
         org.junit.Assert.assertEquals("Deben ir en la misma fila", d.center.y, s.center.y, 2f)
@@ -331,7 +373,7 @@ class ContactosDialogosUiTest {
         val vm = ContactosViewModel(Productores(emptyMap()), Clientes(emptyMap()))
         abrir(vm, escala = 1.1f, ancho = 375)
         editar("Luis Rojas")
-        compose.onNode(hasSetTextAction() and hasText("Luis Rojas")).performTextReplacement("Luis Cambiado")
+        cambiarTexto("Luis Rojas", "Luis Cambiado")
         compose.runOnIdle { vm.elegirTipo(TipoContacto.CLIENTES) }
         compose.onNodeWithText("¿Descartar cambios?").assertIsDisplayed()
         compose.onNodeWithTag("contacto_seguir_editando").performClick()
