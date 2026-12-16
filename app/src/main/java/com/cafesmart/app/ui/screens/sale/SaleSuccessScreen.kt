@@ -1,15 +1,19 @@
 package com.cafesmart.app.ui.screens.sale
 
-import com.cafesmart.app.data.model.TipoCafe
-import com.cafesmart.app.viewmodel.sale.ClavePrecio
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.cafesmart.app.data.model.Calidad
+import com.cafesmart.app.data.model.TipoCafe
 import com.cafesmart.app.data.sale.ModoCliente
 import com.cafesmart.app.data.sale.SubloteElegido
 import com.cafesmart.app.ui.screens.purchase.PantallaRegistroExitoso
 import com.cafesmart.app.ui.theme.CafesmartTheme
+import com.cafesmart.app.viewmodel.sale.ClavePrecio
 import com.cafesmart.app.viewmodel.sale.SaleUiState
 
 // Venta registrada: circulo verde con chulito, resumen y los botones "Registrar nueva venta" / "Ir a inventario".
@@ -21,18 +25,26 @@ fun SaleSuccessScreen(
     onIrAInventario: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Congela la última foto válida del comprobante: cuando se pulsa "Registrar nueva venta",
+    // reiniciarVenta() limpia el ViewModel (ventaRegistrada = false), pero aquí se conserva lo anterior
+    // hasta que termine la animación de salida hacia el Paso 1.
+    var comprobante by remember { mutableStateOf(estado) }
+    if (estado.ventaRegistrada) {
+        comprobante = estado
+    }
+
     PantallaRegistroExitoso(
         titulo = "Venta registrada",
         subtitulo = "La venta se guardó correctamente.",
         tituloResumen = "Resumen de venta",
         filas = listOf(
-            "Cliente" to estado.clienteTexto,
-            "Fecha" to estado.fechaResumenTexto,
-            "Café" to estado.cafeResumenTexto,
-            "Total kg" to estado.totalKgTexto
+            "Cliente" to comprobante.clienteTexto,
+            "Fecha" to comprobante.fechaResumenTexto,
+            "Café" to comprobante.cafeResumenTexto,
+            "Total kg" to comprobante.totalKgTexto
         ),
         etiquetaTotal = "Total recibido",
-        total = estado.totalARecibirTexto,
+        total = comprobante.totalARecibirTexto,
         textoNueva = "Registrar nueva venta",
         onRegistrarNueva = onRegistrarNueva,
         onIrAInventario = onIrAInventario,
