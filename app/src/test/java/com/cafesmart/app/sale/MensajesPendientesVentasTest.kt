@@ -7,6 +7,7 @@ import com.cafesmart.app.data.sale.clientesDeEjemplo
 import com.cafesmart.app.viewmodel.purchase.MENSAJE_PRECIO
 import com.cafesmart.app.viewmodel.sale.CampoCliente
 import com.cafesmart.app.viewmodel.sale.MENSAJE_REVISA_CAMPOS
+import com.cafesmart.app.viewmodel.sale.MENSAJE_REVISA_CAMPOS_PASO2
 import com.cafesmart.app.viewmodel.sale.SaleViewModel
 import com.cafesmart.app.viewmodel.sale.mensajePrecioPendiente
 import org.junit.Assert.assertEquals
@@ -193,7 +194,7 @@ class MensajesPendientesVentasTest {
     fun paso2_conSubloteSinPrecioPideElPrecioDeEsaCalidad() {
         val vm = viewModelDeVentasDePrueba().apply { elegir(5) }
         assertFalse(vm.intentarContinuarPaso2())
-        assertEquals(MENSAJE_REVISA_CAMPOS, vm.paso2())
+        assertEquals(MENSAJE_REVISA_CAMPOS_PASO2, vm.paso2())
         assertEquals("Escribe el precio por kg de la calidad buena.", vm.uiState.value.grupos.first { it.precio != null }.precio!!.error)
     }
 
@@ -204,7 +205,7 @@ class MensajesPendientesVentasTest {
             cambiarPrecio(Calidad.BUENA, "500000")
         }
         assertFalse(vm.intentarContinuarPaso2())
-        assertEquals(MENSAJE_REVISA_CAMPOS, vm.paso2())
+        assertEquals(MENSAJE_REVISA_CAMPOS_PASO2, vm.paso2())
         assertEquals(MENSAJE_PRECIO, vm.uiState.value.grupos.first { it.precio != null }.precio!!.error)
     }
 
@@ -249,7 +250,7 @@ class MensajesPendientesVentasTest {
             cambiarPrecio(Calidad.BUENA, "20000")
         }
         assertFalse(vm.intentarContinuarPaso2())
-        assertEquals(MENSAJE_REVISA_CAMPOS, vm.paso2())
+        assertEquals(MENSAJE_REVISA_CAMPOS_PASO2, vm.paso2())
         vm.cambiarPrecio(Calidad.REGULAR, "15000")
         assertNull(vm.paso2())
     }
@@ -320,6 +321,6 @@ class MensajesPendientesVentasTest {
             escribirCantidad(5L, "9999")
         }
         assertNotNull(vm.uiState.value.grupos.first { it.precio != null }.sublotes.first { it.elegido }.errorCantidad)
-        assertEquals(MENSAJE_REVISA_CAMPOS, vm.paso2())
+        assertEquals(MENSAJE_REVISA_CAMPOS_PASO2, vm.paso2())
     }
 }

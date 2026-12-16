@@ -2,7 +2,7 @@ package com.cafesmart.app.sale
 
 import com.cafesmart.app.data.model.Calidad
 import com.cafesmart.app.viewmodel.purchase.MENSAJE_PRECIO
-import com.cafesmart.app.viewmodel.sale.MENSAJE_REVISA_CAMPOS
+import com.cafesmart.app.viewmodel.sale.MENSAJE_REVISA_CAMPOS_PASO2
 import com.cafesmart.app.viewmodel.sale.SaleViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,7 +40,7 @@ class AvisoPrecioCortoVentasTest {
         assertFalse(vm.intentarContinuarPaso2())
         assertEquals("Escribe el precio por kg de la calidad buena.", vm.errorDe(Calidad.BUENA))
         assertEquals("Escribe el precio por kg de la calidad regular.", vm.errorDe(Calidad.REGULAR))
-        assertEquals(MENSAJE_REVISA_CAMPOS, vm.uiState.value.mensajePendientePaso2)
+        assertEquals(MENSAJE_REVISA_CAMPOS_PASO2, vm.uiState.value.mensajePendientePaso2)
     }
 
     @Test

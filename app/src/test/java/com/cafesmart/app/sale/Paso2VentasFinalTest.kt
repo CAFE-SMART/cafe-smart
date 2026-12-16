@@ -3,7 +3,7 @@ package com.cafesmart.app.sale
 import com.cafesmart.app.data.model.Calidad
 import com.cafesmart.app.data.model.TipoCafe
 import com.cafesmart.app.viewmodel.sale.GrupoCalidad
-import com.cafesmart.app.viewmodel.sale.MENSAJE_REVISA_CAMPOS
+import com.cafesmart.app.viewmodel.sale.MENSAJE_REVISA_CAMPOS_PASO2
 import com.cafesmart.app.viewmodel.sale.SaleViewModel
 import com.cafesmart.app.viewmodel.sale.mensajePrecioPendiente
 import org.junit.Assert.assertEquals
@@ -103,7 +103,7 @@ class Paso2VentasFinalTest {
         assertEquals("Debe ser menor o igual a 200 kg.", estado.errorDeCantidad(5))
         assertEquals("—", estado.totalKgPaso2Texto)
         assertEquals("—", estado.totalARecibirPaso2Texto)
-        assertEquals(MENSAJE_REVISA_CAMPOS, estado.mensajePendientePaso2)
+        assertEquals(MENSAJE_REVISA_CAMPOS_PASO2, estado.mensajePendientePaso2)
         assertFalse(estado.puedeContinuar)
     }
 
@@ -141,7 +141,7 @@ class Paso2VentasFinalTest {
         assertFalse(vm.intentarContinuarPaso2())
 
         val estado = vm.uiState.value
-        assertEquals(MENSAJE_REVISA_CAMPOS, estado.mensajePendientePaso2)
+        assertEquals(MENSAJE_REVISA_CAMPOS_PASO2, estado.mensajePendientePaso2)
         assertEquals(mensajePrecioPendiente(Calidad.BUENA, ""), vm.grupo(Calidad.BUENA).precio!!.error)
         assertEquals(0, estado.indiceGrupoPorCorregir)
     }

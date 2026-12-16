@@ -60,6 +60,8 @@ data class SaleUiState(
     val inventario: List<SubloteConLote> = emptyList(),
     // Pestana del paso 2 ("Verde", "Seco"...)
     val tipoCafe: TipoCafe = TipoCafe.SECO,
+    // Buscador del paso 2 (numero de sublote). Solo oculta filas: no cambia lo elegido, las cantidades ni los totales.
+    val busquedaSublote: String = "",
     // Hoy y la fecha de la venta (por defecto hoy); "Cambiar" en el paso 3 la modifica
     val hoy: Fecha = fechaDeHoy(),
     val fecha: Fecha = hoy,
@@ -206,7 +208,25 @@ data class SaleUiState(
     val algunosElegidos: Boolean
         get() = !todosElegidos && sublotesDelTipo.any { estaElegido(it) }
 
+    // Grupos que se ven: los sublotes que coinciden con el buscador (una calidad sin coincidencias no se ve).
     val grupos: List<GrupoCalidad>
+        get() = todosLosGrupos.mapNotNull { grupo ->
+            val visibles = grupo.sublotes.filter { coincideBusquedaSublote(it.sublote.sublote.id, busquedaSublote) }
+            if (visibles.isEmpty()) null else grupo.copy(sublotes = visibles)
+        }
+
+    // El buscador se ve siempre que hay cafe del tipo; "Seleccionar todo" se oculta mientras se busca, para no
+    // elegir de golpe sublotes que no se estan viendo.
+    val mostrarBuscadorSublotes: Boolean
+        get() = mensajeSinCafe == null
+
+    val mostrarSeleccionarTodo: Boolean
+        get() = mensajeSinCafe == null && busquedaSublote.isBlank()
+
+    val mensajeSinResultadosSublotes: String?
+        get() = if (mensajeSinCafe == null && busquedaSublote.isNotBlank() && grupos.isEmpty()) MENSAJE_SIN_SUBLOTES_BUSQUEDA else null
+
+    private val todosLosGrupos: List<GrupoCalidad>
         get() = sublotesDelTipo.groupBy { it.calidad }.map { (calidad, sublotes) ->
             val elegidosDeCalidad = elegidos.filter { it.calidad == calidad }
             GrupoCalidad(
@@ -313,8 +333,53 @@ data class SaleUiState(
     val totalKgPaso2Texto: String
         get() = if (hayCantidadPorCorregir) "—" else totalKgTexto
 
+    // Un precio escrito pero fuera de rango ("50") no entra en un total que se muestra como valido: sale "—".
+    // Un precio aun vacio sigue contando 0 (criterio de subtotales parciales de #71, sin cambios).
+    val hayPrecioPorCorregir: Boolean
+        get() = calidadesElegidas.any { textoPrecio(it).isNotEmpty() && !precioValido(textoPrecio(it)) }
+
     val totalARecibirPaso2Texto: String
-        get() = if (hayCantidadPorCorregir) "—" else totalARecibirTexto
+        get() = if (hayCantidadPorCorregir || hayPrecioPorCorregir) "—" else totalARecibirTexto
+
+    // Las cifras del pie van en color fuerte solo cuando son validas y hay algo que cobrar.
+    val totalesPaso2Validos: Boolean
+        get() = !hayCantidadPorCorregir && !hayPrecioPorCorregir && totalARecibir > 0
+
+    // Contador del pie: "3 sublotes elegidos" y, en el pie compacto, "3 sublotes · 450 kg".
+    val sublotesElegidosTexto: String
+        get() = textoSublotesElegidos(elegidos.size)
+
+    val resumenPiePaso2Texto: String
+        get() = resumenSublotesKg(elegidos.size, totalKgPaso2Texto)
+
+    // Primer campo por corregir (en el orden de la pantalla: precio de la calidad y luego sus sublotes), con su
+    // clave estable (clavePrecio / claveCantidad). null si no hay ninguno. No depende del buscador.
+    val campoPorCorregirPaso2: String?
+        get() = todosLosGrupos.firstNotNullOfOrNull { grupo ->
+            when {
+                grupo.precio == null -> null
+                !precioValido(textoPrecio(grupo.calidad)) -> clavePrecio(grupo.calidad)
+                else -> grupo.sublotes.firstOrNull { it.elegido && !it.cantidadValida }?.let { claveCantidad(it.sublote.sublote.id) }
+            }
+        }
+
+    // Calidad (grupo de la lista) donde esta ese campo.
+    val calidadPorCorregirPaso2: Calidad?
+        get() {
+            val campo = campoPorCorregirPaso2 ?: return null
+            return todosLosGrupos.firstOrNull { grupo ->
+                campo == clavePrecio(grupo.calidad) || grupo.sublotes.any { campo == claveCantidad(it.sublote.sublote.id) }
+            }?.calidad
+        }
+
+    // true si ese campo se ve con la busqueda actual (si no, "Continuar" borra la busqueda para mostrarlo).
+    val campoPorCorregirVisible: Boolean
+        get() {
+            val campo = campoPorCorregirPaso2 ?: return true
+            return grupos.any { grupo ->
+                campo == clavePrecio(grupo.calidad) || grupo.sublotes.any { campo == claveCantidad(it.sublote.sublote.id) }
+            }
+        }
 
     // Posición (en "grupos") de la primera calidad con un precio o una cantidad por corregir; -1 si no hay.
     val indiceGrupoPorCorregir: Int
@@ -344,12 +409,12 @@ data class SaleUiState(
         get() = when {
             elegidos.isEmpty() -> "Elige al menos un sublote para continuar."
             !cantidadesValidas -> if (elegidos.any { errorDeCantidad(it.id) != null }) {
-                MENSAJE_REVISA_CAMPOS
+                MENSAJE_REVISA_CAMPOS_PASO2
             } else {
                 "Escribe la cantidad a vender de cada sublote elegido."
             }
             errorDeTotal != null -> null
-            intentoContinuarPaso2 && calidadesElegidas.any { errorEnCampoPrecio(it) != null } -> MENSAJE_REVISA_CAMPOS
+            intentoContinuarPaso2 && calidadesElegidas.any { errorEnCampoPrecio(it) != null } -> MENSAJE_REVISA_CAMPOS_PASO2
             else -> null
         }
 

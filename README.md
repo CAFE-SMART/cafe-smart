@@ -294,6 +294,7 @@ En cada pull request el workflow `CI` corre las pruebas y guarda el reporte:
 | `data/inventario/OrigenOcupacionRoomTest.kt` | Kilos en bodega desde los sublotes (los agotados no suman)                                                                                                    | 4       |
 | `sale/SaleRulesTest.kt` | Reglas de la venta (cantidad disponible, precio por kg y total)                                                                                               | 13      |
 | `sale/SaleViewModelTest.kt` | Estado del registro de venta (sublotes, cantidad escrita con su error, reiniciar)                                                                             | 15      |
+| `sale/MejorasUxPaso2VentasTest.kt` | Paso 2 de Ventas: buscador, contador del pie, total con precio inválido, campo por corregir y pie según el espacio | 24 |
 | `sale/ClientesEjemploTest.kt` | Los clientes de ejemplo cumplen las reglas de documento                                                                                                       | 4       |
 | `data/auth/AuthErrorTest.kt` | Traducción de los errores de Firebase a errores de la app                                                                                                     | 8       |
 | `data/session/SesionInicialTest.kt` | Qué hace el Splash según la sesión y "Recordar mi cuenta"                                                                                                     | 3       |

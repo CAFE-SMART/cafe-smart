@@ -29,6 +29,7 @@ import com.cafesmart.app.data.sale.SubloteElegido
 import com.cafesmart.app.data.sale.sublotesParaVenderEjemplo
 import com.cafesmart.app.ui.screens.sale.SaleStep2Screen
 import com.cafesmart.app.ui.theme.CafesmartTheme
+import com.cafesmart.app.viewmodel.sale.MENSAJE_REVISA_CAMPOS_PASO2
 import com.cafesmart.app.viewmodel.sale.SaleUiState
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -163,7 +164,7 @@ class Paso2VentasUiTest {
         pantalla()
         compose.onNodeWithText("Precio por kg").assertExists()
         compose.onNodeWithText("Escribe el precio por kg de la calidad buena.").assertExists()
-        compose.onNodeWithText("Por favor, revisa los campos que faltan por llenar.").assertIsDisplayed()
+        compose.onNodeWithText(MENSAJE_REVISA_CAMPOS_PASO2).assertIsDisplayed()
     }
 
     @Test fun elCostoPromedioSeDiceEnPalabrasClaras() {

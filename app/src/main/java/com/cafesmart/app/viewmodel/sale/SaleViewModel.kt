@@ -456,7 +456,16 @@ class SaleViewModel(
     fun elegirTipoCafe(tipo: TipoCafe) {
         val estado = _uiState.value
         if (tipo == estado.tipoCafe) return
-        _uiState.value = estado.copy(tipoCafe = tipo, elegidos = emptyList(), precios = emptyMap(), textosCantidad = emptyMap()).sinPreciosSueltos()
+        _uiState.value = estado.copy(
+            tipoCafe = tipo, elegidos = emptyList(), precios = emptyMap(), textosCantidad = emptyMap(), busquedaSublote = ""
+        ).sinPreciosSueltos()
+    }
+
+    // Buscador del paso 2: solo filtra lo que se ve (lo elegido, cantidades y precios no cambian).
+    fun cambiarBusquedaSublote(texto: String) {
+        val limitado = limitarBusqueda(texto)
+        if (limitado == _uiState.value.busquedaSublote) return
+        _uiState.update { it.copy(busquedaSublote = limitado) }
     }
 
     // "Seleccionar todo": si ya estan todos elegidos los quita; si no, elige todos (a los ya elegidos
@@ -552,6 +561,8 @@ class SaleViewModel(
         _uiState.value = estado.copy(
             preciosVisitados = estado.preciosVisitados + estado.calidadesElegidas,
             intentoContinuarPaso2 = true,
+            // Si el buscador oculta el campo que hay que corregir, se borra para que la lista pueda ir hasta el.
+            busquedaSublote = if (estado.campoPorCorregirVisible) estado.busquedaSublote else "",
         )
         return false
     }
