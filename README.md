@@ -291,10 +291,14 @@ En cada pull request el workflow `CI` corre las pruebas y guarda el reporte:
 | `data/purchase/PurchaseRepositoryTest.kt` | Repositorio de compras con DAOs falsos: sublotes generados, lotes, total pagado, todo o nada y productores                                                    | 12      |
 | `data/gastos/GastoMapeosTest.kt` | Mapeos de Gasto y GastoSublote entre Room y el modelo | 12      |
 | `data/inventario/InventoryRepositoryTest.kt` | Repositorio de inventario con DAOs falsos: lotes con sus sublotes, agotados y compras que llegan sin reiniciar                                                | 8       |
+| `data/inventario/RoomMovimientosSubloteRepositoryTest.kt` | Movimientos del sublote: une compra, ventas, secados (sin los cancelados), ajustes y gastos | 5 |
+| `data/gastos/RoomGastosRepositoryTest.kt` | Repositorio de gastos con DAO falso: validaciones del reparto, id definitivo, sublote inexistente y gastos por sublote | 8 |
 | `data/inventario/OrigenOcupacionRoomTest.kt` | Kilos en bodega desde los sublotes (los agotados no suman)                                                                                                    | 4       |
 | `sale/SaleRulesTest.kt` | Reglas de la venta (cantidad disponible, precio por kg y total)                                                                                               | 13      |
 | `sale/SaleViewModelTest.kt` | Estado del registro de venta (sublotes, cantidad escrita con su error, reiniciar)                                                                             | 15      |
 | `sale/MejorasUxPaso2VentasTest.kt` | Paso 2 de Ventas: buscador, contador del pie, total con precio inválido, campo por corregir y pie según el espacio | 24 |
+| `sale/SaleViewModelErroresTest.kt` | Ventas con fallas: clientes que no cargan, documento repetido al editar, error al guardar y borrador de una venta ya guardada | 5 |
+| `data/sale/VentaRepositoryCasosTest.kt` | Repositorio de ventas: eliminar cliente con y sin ventas, operación repetida, validaciones de los items y costo histórico en el detalle | 10 |
 | `sale/ClientesEjemploTest.kt` | Los clientes de ejemplo cumplen las reglas de documento                                                                                                       | 4       |
 | `data/auth/AuthErrorTest.kt` | Traducción de los errores de Firebase a errores de la app                                                                                                     | 8       |
 | `data/session/SesionInicialTest.kt` | Qué hace el Splash según la sesión y "Recordar mi cuenta"                                                                                                     | 3       |
@@ -302,6 +306,7 @@ En cada pull request el workflow `CI` corre las pruebas y guarda el reporte:
 | `data/finanzas/LimiteIntentosTest.kt` | 3 intentos fallidos en 15 minutos y bloqueo de 5 minutos                                                                                                      | 9       |
 | `ui/auth/AuthErrorDialogDataTest.kt` | Textos y botones de los diálogos de error de cuenta                                                                                                           | 7       |
 | `ui/auth/AuthViewModelFirebaseTest.kt` | Inicio de sesión y registro con un Firebase simulado                                                                                                          | 7       |
+| `viewmodel/auth/AuthNavegacionTest.kt` | Navegación del registro: volver, avanzar con el paso 1 válido o con errores e ir al inicio de sesión | 5 |
 | `ui/auth/LoginValidationTest.kt` | Validaciones de inicio de sesión (correo y contraseña)                                                                                                        | 15      |
 | `ui/auth/RecuperarContrasenaViewModelTest.kt` | Recuperar contraseña: validar el correo, enviar y reenviar el enlace                                                                                          | 11      |
 | `ui/auth/RequisitosContrasenaTest.kt` | Requisitos de la contraseña de la cuenta (mínimo 8, minúscula, mayúscula y número) y coincidencia                                                             | 5       |
@@ -315,6 +320,7 @@ En cada pull request el workflow `CI` corre las pruebas y guarda el reporte:
 | `viewmodel/inventory/SublotesGrupoTest.kt` | Agrupamiento por calidad y totales, orden, filtro por tipo y calidad y estado vacío de Sublotes del grupo | 6 |
 | `viewmodel/inventory/InventoryViewModelTest.kt` | Estado de Inventario con repositorio falso: resumen, estado vacío, cargando y compra nueva que aparece sola                                                   | 9       |
 | `viewmodel/inventory/DetalleSubloteViewModelTest.kt` | Detalle del sublote con repositorio falso: datos, actualización automática, no encontrado, agotado, tiempo en bodega, datos de calidad y bultos según el negocio | 16      |
+| `viewmodel/inventory/MovimientosSubloteViewModelTest.kt` | Movimientos del sublote: id inválido o inexistente, cambios en vivo y textos de cada fila | 9 |
 | `viewmodel/inventory/WarehouseCapacityTest.kt` | Ocupación de la bodega y sus estados (normal, advertencia, crítica, sin capacidad)                                                                            | 36      |
 | `viewmodel/finance/ProfitCalculatorTest.kt` | Utilidad de una venta (ingresos − costo de compra − gastos)                                                                                                   | 25      |
 | `viewmodel/finance/ExpenseRulesTest.kt` | Validaciones de un gasto (concepto, tipo, valor, fecha, descripción)                                                                                          | 45      |
@@ -331,9 +337,9 @@ En cada pull request el workflow `CI` corre las pruebas y guarda el reporte:
 | `viewmodel/recordatorios/RecordatorioHumedadTest.kt` | Recordatorio de humedad: programar, apagar y encender, reinicio, atajos, texto del aviso y aislamiento por cuenta | 17 |
 | `ExampleUnitTest.kt` | Prueba de ejemplo de Android Studio                                                                                                                           | 1       |
 
-La tabla muestra las pruebas principales. En total `./gradlew testDebugUnitTest` corre 1.835 pruebas unitarias. El CI del proyecto corre `./gradlew testDebugUnitTest assembleDebug`.
+La tabla muestra las pruebas principales. En total `./gradlew testDebugUnitTest` corre 1.877 pruebas unitarias. El CI del proyecto corre `./gradlew testDebugUnitTest assembleDebug`.
 
-Las pruebas instrumentadas (`androidTest`: Room real en `data/local/AppDatabaseTest`, `data/local/ComprasRoomTest` e `data/local/InventarioRoomTest`, pantallas de Gastos, selector de fecha, paso 2 de Compras en `ui/screens/purchase/Paso2UsabilidadUiTest` y el chulo de `ui/components/ChoiceButtonMarcaUiTest`) compilan pero no corren en el CI: necesitan emulador. Para correr una clase: clic derecho sobre ella en Android Studio → Run, o `./gradlew connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.cafesmart.app.data.local.ComprasRoomTest"` (Cubre el documento repetido que podría colarse. Aclaración:cambia la clase por la que se desea probar; `--tests` no funciona con esta tarea).
+Las pruebas instrumentadas (`androidTest`: Room real en `data/local/AppDatabaseTest`, `data/local/ComprasRoomTest` e `data/local/InventarioRoomTest`, pantallas de Gastos, selector de fecha, paso 2 de Compras en `ui/screens/purchase/Paso2UsabilidadUiTest` el chulo de `ui/components/ChoiceButtonMarcaUiTest`, pantallas sin prueba previa en `ui/PantallasCuentaYAjustesUiTest`, `ui/inventory/PantallasInventarioUiTest` y `ui/screens/PantallasSecadoYCompraUiTest`, repositorios sobre Room en memoria en `data/local/RepositoriosSobreRoomTest` y preferencias locales en `data/PersistenciaLocalTest`) compilan pero no corren en el CI: necesitan emulador. Para correr una clase: clic derecho sobre ella en Android Studio → Run, o `./gradlew connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.cafesmart.app.data.local.ComprasRoomTest"` (Cubre el documento repetido que podría colarse. Aclaración:cambia la clase por la que se desea probar; `--tests` no funciona con esta tarea).
 Ojo: ese comando desinstala la app del emulador al terminar (borra la sesión y el negocio guardado).
 
 ## Flujo de trabajo en Git (trunk-based)
