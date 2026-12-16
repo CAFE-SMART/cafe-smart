@@ -27,6 +27,12 @@ import com.cafesmart.app.viewmodel.purchase.validarNombre
 import com.cafesmart.app.viewmodel.purchase.validarTelefono
 
 // Estado del registro de venta.
+// Solo vive durante la edición. El borrador conserva los datos, nunca una ventana abierta.
+data class HojaNuevoCliente(
+    val modoAnterior: ModoCliente?,
+    val datosAnteriores: NuevoCliente
+)
+
 // Los datos se guardan arriba; los valores con get() son lo que la vista muestra,
 // ya calculados aqui, para que la vista no tenga logica.
 data class SaleUiState(
@@ -37,7 +43,8 @@ data class SaleUiState(
     // Lo que se escribio en el buscador de la tarjeta "Cliente registrado" y en el de la hoja "Clientes"
     val busqueda: String = "",
     val busquedaLista: String = "",
-    // Lo que se va escribiendo en la tarjeta "Cliente nuevo"
+    val hojaNuevoCliente: HojaNuevoCliente? = null,
+    // Lo que se va escribiendo en la hoja "Cliente nuevo"
     val nuevoCliente: NuevoCliente = NuevoCliente(),
     // Campos de "Cliente nuevo" de los que la persona ya salio: solo esos pueden marcarse en rojo.
     val camposVisitados: Set<CampoCliente> = emptySet(),
@@ -98,6 +105,13 @@ data class SaleUiState(
 
     val nuevoSeleccionado: Boolean
         get() = modo == ModoCliente.NUEVO
+
+    val resumenNuevoCliente: String?
+        get() {
+            if (!nuevoSeleccionado || !clienteValido(nuevoCliente, clientes)) return null
+            val datos = crearCliente(nuevoCliente)
+            return "${datos.nombre} · ${documentoTexto(datos)}"
+        }
 
     // Los clientes de la tarjeta "Cliente registrado": los recientes o los que coinciden con la busqueda.
     val clientesEnPantalla: List<ClienteEnPantalla>

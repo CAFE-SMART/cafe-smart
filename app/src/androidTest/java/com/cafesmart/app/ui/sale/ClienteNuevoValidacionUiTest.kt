@@ -11,11 +11,13 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.assertCountEquals
 import com.cafesmart.app.data.sale.ModoCliente
+import com.cafesmart.app.data.sale.NuevoCliente
 import com.cafesmart.app.ui.screens.sale.SaleStep1Screen
 import com.cafesmart.app.ui.theme.CafesmartTheme
 import com.cafesmart.app.viewmodel.purchase.conDocumento
 import com.cafesmart.app.viewmodel.purchase.conNombre
 import com.cafesmart.app.viewmodel.purchase.conTelefono
+import com.cafesmart.app.viewmodel.sale.HojaNuevoCliente
 import com.cafesmart.app.viewmodel.sale.CampoCliente
 import com.cafesmart.app.viewmodel.sale.MENSAJE_REVISA_CAMPOS
 import com.cafesmart.app.viewmodel.sale.SaleUiState
@@ -28,7 +30,9 @@ import org.junit.Test
 class ClienteNuevoValidacionUiTest {
     @get:Rule val compose = createComposeRule()
 
-    private val estado = mutableStateOf(SaleUiState(modo = ModoCliente.NUEVO))
+    private val estado = mutableStateOf(
+        SaleUiState(modo = ModoCliente.NUEVO, hojaNuevoCliente = HojaNuevoCliente(null, NuevoCliente()))
+    )
 
     private fun campo(indice: Int) = compose.onAllNodes(hasSetTextAction())[indice]
 
@@ -53,7 +57,10 @@ class ClienteNuevoValidacionUiTest {
                     onDocumentoChange = { estado.value = estado.value.copy(nuevoCliente = estado.value.nuevoCliente.conDocumento(it)) },
                     onNombreChange = { estado.value = estado.value.copy(nuevoCliente = estado.value.nuevoCliente.conNombre(it)) },
                     onTelefonoChange = { estado.value = estado.value.copy(nuevoCliente = estado.value.nuevoCliente.conTelefono(it)) },
-                    onContinuar = { estado.value = estado.value.copy(camposVisitados = CampoCliente.entries.toSet()) },
+                    onContinuar = {},
+                    onCancelarNuevo = {},
+                    onCerrarNuevo = {},
+                    onAceptarNuevo = { estado.value = estado.value.copy(camposVisitados = CampoCliente.entries.toSet()) },
                     onBack = {},
                     onSalirDeCampo = { estado.value = estado.value.copy(camposVisitados = estado.value.camposVisitados + it) },
                 )
@@ -104,8 +111,8 @@ class ClienteNuevoValidacionUiTest {
         compose.onNodeWithText("Continuar").assertIsEnabled()
     }
 
-    @Test fun alPulsarContinuarSinDatos_seMarcaLoQueFalta() {
-        compose.onNodeWithText("Continuar").performClick()
+    @Test fun alPulsarAceptarSinDatos_seMarcaLoQueFalta() {
+        compose.onNodeWithText("Aceptar datos").performScrollTo().performClick()
         compose.onNodeWithText("Escribe el documento del cliente.").assertExists()
         compose.onNodeWithText("Escribe el nombre del cliente.").assertExists()
         compose.onNodeWithText(MENSAJE_REVISA_CAMPOS).assertExists()

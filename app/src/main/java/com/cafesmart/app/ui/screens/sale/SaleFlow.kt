@@ -45,7 +45,10 @@ fun SaleStep1Flow(
         onTelefonoChange = { viewModel.cambiarTelefono(it) },
         onSalirDeCampo = { viewModel.salirDeCampoCliente(it) },
         // Con "Cliente nuevo", continuarPaso1 lo guarda en Room y solo entonces se navega al paso 2.
-        onContinuar = { viewModel.continuarPaso1(alTerminar = onContinuar) },
+        onContinuar = { viewModel.solicitarContinuarPaso1(onContinuar) },
+        onAceptarNuevo = viewModel::aceptarNuevoCliente,
+        onCancelarNuevo = viewModel::cancelarNuevoCliente,
+        onCerrarNuevo = viewModel::cerrarHojaNuevoCliente,
         // La flecha del paso 1 sale del registro de venta.
         onBack = onSalir,
         onReintentarSublote = viewModel::reintentarSublote,

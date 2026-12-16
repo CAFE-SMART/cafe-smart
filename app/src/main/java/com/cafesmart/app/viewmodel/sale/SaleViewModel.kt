@@ -222,11 +222,57 @@ class SaleViewModel(
     // ---------------- Paso 1: cliente ----------------
 
     fun elegirModo(modo: ModoCliente) {
-        if (_uiState.value.guardando) return
         val actual = _uiState.value
-        if (actual.modo == modo) return
-        // Al cambiar de opcion se reinicia lo visitado: "Cliente nuevo" abre neutro y solo marca lo que ya tenia texto.
-        _uiState.value = actual.copy(modo = modo, camposVisitados = camposConTexto(actual.nuevoCliente))
+        if (actual.guardando || actual.guardandoCliente) return
+        val reabrir = actual.nuevoSeleccionado && actual.hojaNuevoCliente == null
+        if (modo == actual.modo && !reabrir) return
+        // Al editar un cliente ya aceptado, Cancelar recupera el resumen anterior.
+        val hoja = if (modo == ModoCliente.NUEVO) {
+            when {
+                !actual.nuevoSeleccionado -> HojaNuevoCliente(actual.modo, NuevoCliente())
+                actual.resumenNuevoCliente != null -> HojaNuevoCliente(modo, actual.nuevoCliente)
+                else -> HojaNuevoCliente(null, NuevoCliente())
+            }
+        } else null
+        _uiState.value = actual.copy(
+            modo = modo,
+            hojaNuevoCliente = hoja,
+            camposVisitados = camposConTexto(actual.nuevoCliente)
+        )
+    }
+
+    fun aceptarNuevoCliente() {
+        val actual = _uiState.value
+        if (actual.hojaNuevoCliente == null) return
+        _uiState.value = actual.copy(
+            camposVisitados = CampoCliente.entries.toSet(),
+            hojaNuevoCliente = if (clienteValido(actual.nuevoCliente, actual.clientes)) null else actual.hojaNuevoCliente
+        )
+    }
+
+    fun cancelarNuevoCliente() {
+        val actual = _uiState.value
+        val hoja = actual.hojaNuevoCliente ?: return
+        _uiState.value = actual.copy(
+            modo = hoja.modoAnterior,
+            nuevoCliente = hoja.datosAnteriores,
+            camposVisitados = emptySet(),
+            hojaNuevoCliente = null
+        )
+    }
+
+    // Como en Compras, deslizar conserva lo escrito para poder retomarlo.
+    fun cerrarHojaNuevoCliente() {
+        _uiState.update { it.copy(hojaNuevoCliente = null) }
+    }
+
+    fun solicitarContinuarPaso1(alTerminar: () -> Unit) {
+        val actual = _uiState.value
+        if (actual.hojaNuevoCliente != null) return
+        if (actual.nuevoSeleccionado && actual.resumenNuevoCliente == null) {
+            elegirModo(ModoCliente.NUEVO)
+        }
+        continuarPaso1(alTerminar)
     }
 
     // La vista avisa cuando la persona sale de un campo de "Cliente nuevo": desde ahi su error se puede ver.
