@@ -10,10 +10,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.Modifier
@@ -59,6 +62,8 @@ fun AppTextField(
     enabled: Boolean = true,
     // Variante de 48 dp del Figma de Gastos. Los errores quedan fuera de la altura fija.
     compact: Boolean = false,
+    // Al tocar el campo queda seleccionado todo, para que lo que se escriba reemplace el valor.
+    seleccionarAlEnfocar: Boolean = false,
     // true: la etiqueta lleva " *" y TalkBack dice "<etiqueta>, obligatorio". Apagado por defecto: los demas
     // formularios se ven igual que antes.
     obligatorio: Boolean = false
@@ -82,6 +87,14 @@ fun AppTextField(
         // escribía después entraba en otro lugar ("1.234,567" terminaba en "123,456").
         var campo by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
         val mostrado = if (campo.text == value) campo else TextFieldValue(value, TextRange(value.length))
+        var enfocado by remember { mutableStateOf(false) }
+        LaunchedEffect(enfocado) {
+            if (enfocado && seleccionarAlEnfocar) {
+                // Se espera un cuadro: el toque que da el foco también pone el cursor y borraría la selección.
+                withFrameNanos { }
+                campo = TextFieldValue(value, TextRange(0, value.length))
+            }
+        }
         // Campo de texto de Material con borde.
         OutlinedTextField(
             value = mostrado,
@@ -124,7 +137,10 @@ fun AppTextField(
             ),
             // Compacto: mínimo 48 dp, pero crece si el texto lo necesita (letra grande del sistema). Con un alto fijo
             // de 48 dp el texto de 16 sp y su relleno no cabían y se recortaban el valor y el ejemplo.
-            modifier = Modifier.fillMaxWidth().then(if (compact && singleLine) Modifier.heightIn(min = 48.dp) else Modifier)
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { enfocado = it.isFocused }
+                .then(if (compact && singleLine) Modifier.heightIn(min = 48.dp) else Modifier)
         )
         // Ayuda o error alineados con el borde del campo (supportingText los metía 16 dp).
         if (error != null || helper != null) {

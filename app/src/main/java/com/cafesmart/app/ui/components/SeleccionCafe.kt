@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -193,11 +195,13 @@ fun TarjetaFecha(
 }
 
 /** Etiqueta de una calidad con su resumen ("Calidad buena · 2 sublotes · 200 kg"); sus sublotes van debajo. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EncabezadoCalidad(calidad: Calidad, etiqueta: String, resumen: String, modifier: Modifier = Modifier) {
-    Row(
+    // FlowRow: con letra grande el resumen pasa a la línea de abajo.
+    FlowRow(
         modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
+        itemVerticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s8)
     ) {
         EtiquetaCalidad(calidad = calidad, texto = etiqueta)

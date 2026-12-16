@@ -32,7 +32,9 @@ data class SubloteEnPantalla(
     val ayudaCantidad: String,
     val errorCantidad: String?,
     // true si lo escrito en el campo sirve (mayor a 0 y sin pasar de lo disponible)
-    val cantidadValida: Boolean
+    val cantidadValida: Boolean,
+    // "Quedan 50 kg" cuando se vende solo una parte; null en los demás casos
+    val quedanTexto: String? = null
 )
 
 // Venta desde el detalle de un sublote (Figma "Ventas · Desde inventario · Paso 2"): lo que muestra la pantalla, ya listo.
@@ -66,7 +68,9 @@ data class PrecioEnPantalla(
     // Con punto de miles: "20.000"
     val texto: String,
     val error: String?,
-    val ayuda: String
+    val ayuda: String,
+    // "Te costó en promedio $ 18.000 por kg." (el rango solo se muestra cuando el precio está mal)
+    val costoTexto: String = ""
 )
 
 // Un grupo del paso 2: la etiqueta de una calidad, sus sublotes y (si hay alguno elegido) su precio
@@ -77,5 +81,7 @@ data class GrupoCalidad(
     // "2 sublotes · 280 kg"
     val resumen: String,
     val sublotes: List<SubloteEnPantalla>,
-    val precio: PrecioEnPantalla?
+    val precio: PrecioEnPantalla?,
+    // "$ 3.000.000"; null mientras falte el precio o haya una cantidad por corregir
+    val subtotalTexto: String? = null
 )

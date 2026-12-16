@@ -5,6 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -73,10 +75,24 @@ fun TotalConEtiqueta(
     }
 }
 
+/** Total en un renglón: etiqueta a la izquierda y valor a la derecha (baja de línea si no cabe). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TotalEnRenglon(etiqueta: String, valor: String, color: Color) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = etiqueta, style = AppTypography.caption)
+        Text(text = valor, style = AppTypography.valueStrongBold.copy(color = color))
+    }
+}
+
 /**
- * Bloque de pago del Paso 2 de Ventas: totales y boton Continuar en una tarjeta.
+ * Bloque de pago del Paso 2 de Ventas: totales y boton Continuar en una tarjeta, fijo abajo.
  * (Compras arma su propio pie en PurchaseStep2Screen.)
- * Va DENTRO del scroll, al final del contenido, y no fijo abajo: asi no le quita pantalla a la seleccion.
+ * [mostrarTotales] permite ocultar las cifras cuando queda muy poco alto (teclado abierto).
  * [arriba] es para avisos propios del flujo (minimo de kg en Ventas).
  */
 @Composable
@@ -90,6 +106,9 @@ fun BloqueDeTotales(
     onContinuar: () -> Unit,
     modifier: Modifier = Modifier,
     mensajePendiente: String? = null,
+    mostrarTotales: Boolean = true,
+    // Con letra grande: un total por renglón, para que las cifras no se partan.
+    enRenglones: Boolean = false,
     arriba: @Composable ColumnScope.() -> Unit = {}
 ) {
     Column(
@@ -101,19 +120,26 @@ fun BloqueDeTotales(
         verticalArrangement = Arrangement.spacedBy(Spacing.s12)
     ) {
         arriba()
-        // weight(1f): cada total tiene la mitad del ancho y el monto se achica si es muy largo.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s12)
-        ) {
-            TotalConEtiqueta(
-                etiqueta = etiquetaIzquierda, valor = valorIzquierdo, color = color,
-                modifier = Modifier.weight(1f)
-            )
-            TotalConEtiqueta(
-                etiqueta = etiquetaDerecha, valor = valorDerecho, color = color,
-                modifier = Modifier.weight(1f), alineadoALaDerecha = true
-            )
+        if (mostrarTotales && enRenglones) {
+            Column {
+                TotalEnRenglon(etiquetaIzquierda, valorIzquierdo, color)
+                TotalEnRenglon(etiquetaDerecha, valorDerecho, color)
+            }
+        } else if (mostrarTotales) {
+            // weight(1f): cada total tiene la mitad del ancho y el monto se achica si es muy largo.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s12)
+            ) {
+                TotalConEtiqueta(
+                    etiqueta = etiquetaIzquierda, valor = valorIzquierdo, color = color,
+                    modifier = Modifier.weight(1f)
+                )
+                TotalConEtiqueta(
+                    etiqueta = etiquetaDerecha, valor = valorDerecho, color = color,
+                    modifier = Modifier.weight(1f), alineadoALaDerecha = true
+                )
+            }
         }
         // Texto pequeno que dice que falta para poder seguir (no se dibuja si es null).
         if (mensajePendiente != null) {
