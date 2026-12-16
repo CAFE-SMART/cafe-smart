@@ -28,6 +28,7 @@ android {
 
     buildTypes {
         debug {
+            enableUnitTestCoverage = true
             buildConfigField("boolean", "DATOS_DEMO", cafeSmartDemo.toString())
         }
         release {
