@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cafesmart.app.data.model.TipoDocumento
 import com.cafesmart.app.ui.components.AppTextField
@@ -51,6 +52,10 @@ fun NewProducerForm(
     onGuardar: () -> Unit,
     onCancelar: () -> Unit,
     cierreEnEncabezado: Boolean = false,
+    onDocumentoSalir: () -> Unit = {},
+    onNombreSalir: () -> Unit = {},
+    onTelefonoSalir: () -> Unit = {},
+    altoMinimoCancelar: Dp = Dp.Unspecified,
     accionesAdicionales: @Composable () -> Unit = {},
 ) {
     Column(
@@ -81,7 +86,10 @@ fun NewProducerForm(
             onTipoDocumentoChange = onTipoDocumentoChange,
             onDocumentoChange = onDocumentoChange,
             onNombreChange = onNombreChange,
-            onTelefonoChange = onTelefonoChange
+            onTelefonoChange = onTelefonoChange,
+            onDocumentoSalir = onDocumentoSalir,
+            onNombreSalir = onNombreSalir,
+            onTelefonoSalir = onTelefonoSalir
         )
         if (cierreEnEncabezado) {
             Column {
@@ -90,7 +98,10 @@ fun NewProducerForm(
             }
         } else {
             ContinueButton(text = textoGuardar, enabled = guardarHabilitado, onClick = onGuardar)
-            TextButton(onClick = onCancelar, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            TextButton(
+                onClick = onCancelar,
+                modifier = Modifier.align(Alignment.CenterHorizontally).sizeIn(minHeight = altoMinimoCancelar)
+            ) {
                 Text(text = "Cancelar", style = AppTypography.labelSection)
             }
         }
@@ -98,7 +109,7 @@ fun NewProducerForm(
 }
 
 // Los cuatro campos de una persona (tipo de documento, documento, nombre y celular): los usan las hojas
-// "Productor nuevo" y "Modificar productor" y la tarjeta "Cliente nuevo" de Ventas.
+// "Productor nuevo" y "Modificar productor" y la hoja "Cliente nuevo" de Ventas.
 // Los avisos al salir de cada campo son opcionales: los usa Ventas para validar al salir; Compras no los pasa.
 @Composable
 fun CamposPersona(

@@ -3,7 +3,6 @@ package com.cafesmart.app.ui.screens.sale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -15,16 +14,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.cafesmart.app.data.model.Cliente
 import com.cafesmart.app.data.model.TipoDocumento
 import com.cafesmart.app.data.sale.ModoCliente
+import com.cafesmart.app.ui.components.AppBottomSheet
 import com.cafesmart.app.ui.components.MarcoPasoConPie
 import com.cafesmart.app.ui.components.AppIcons
 import com.cafesmart.app.ui.components.ContinueButton
 import com.cafesmart.app.ui.screens.purchase.PendingMessage
 import com.cafesmart.app.ui.components.OptionCard
 import com.cafesmart.app.ui.screens.purchase.BuscadorPersonas
-import com.cafesmart.app.ui.screens.purchase.CamposPersona
+import com.cafesmart.app.ui.screens.purchase.NewProducerForm
 import com.cafesmart.app.ui.screens.purchase.ProducerRow
 import com.cafesmart.app.ui.screens.purchase.PurchaseBottomBar
 import com.cafesmart.app.ui.screens.purchase.PurchaseHeader
@@ -62,6 +63,9 @@ fun SaleStep1Screen(
     onNombreChange: (String) -> Unit,
     onTelefonoChange: (String) -> Unit,
     onContinuar: () -> Unit,
+    onAceptarNuevo: () -> Unit,
+    onCancelarNuevo: () -> Unit,
+    onCerrarNuevo: () -> Unit,
     onSalirDeCampo: (CampoCliente) -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -71,8 +75,6 @@ fun SaleStep1Screen(
     // Estado visual: si la hoja "Clientes" esta abierta
     var mostrarLista by rememberSaveable { mutableStateOf(false) }
 
-    // imePadding(): cuando sale el teclado, la pantalla se encoge para que no tape
-    // los campos ni el boton Continuar
     MarcoPasoConPie(
         modifier = modifier,
         contenido = {
@@ -131,31 +133,19 @@ fun SaleStep1Screen(
                     onClick = { onModoChange(ModoCliente.SIN_REGISTRAR) }
                 )
 
-                // Aqui el formulario va dentro de la tarjeta; "Continuar" registra al cliente y sigue.
+                val abrirCliente = { onModoChange(ModoCliente.NUEVO) }
                 OptionCard(
                     title = "Cliente nuevo",
-                    description = "Guarda sus datos.",
+                    description = estado.resumenNuevoCliente ?: "Guarda sus datos.",
                     icon = AppIcons.UserPlus,
                     selected = estado.nuevoSeleccionado,
-                    onClick = { onModoChange(ModoCliente.NUEVO) }
+                    onClick = abrirCliente
                 ) {
-                    CamposPersona(
-                        esEmpresa = estado.esEmpresa,
-                        documento = estado.nuevoCliente.documento,
-                        nombre = estado.nuevoCliente.nombre,
-                        telefono = estado.nuevoCliente.telefono,
-                        documentoError = estado.documentoError,
-                        nombreError = estado.nombreError,
-                        telefonoError = estado.telefonoError,
-                        onTipoDocumentoChange = onTipoDocumentoChange,
-                        onDocumentoChange = onDocumentoChange,
-                        onNombreChange = onNombreChange,
-                        onTelefonoChange = onTelefonoChange,
-                        // Al salir de un campo, el ViewModel ya puede marcarlo en rojo si quedo mal.
-                        onDocumentoSalir = { onSalirDeCampo(CampoCliente.DOCUMENTO) },
-                        onNombreSalir = { onSalirDeCampo(CampoCliente.NOMBRE) },
-                        onTelefonoSalir = { onSalirDeCampo(CampoCliente.TELEFONO) }
-                    )
+                    // Si Room detecta un duplicado al continuar, el aviso queda junto a Editar datos.
+                    if (estado.hojaNuevoCliente == null) {
+                        estado.documentoError?.let { Text(it, style = AppTypography.caption.copy(color = ErrorText)) }
+                    }
+                    TextButton(onClick = abrirCliente) { Text("Editar datos", style = AppTypography.buttonLink) }
                 }
             }
         },
@@ -185,6 +175,34 @@ fun SaleStep1Screen(
             }
         }
     )
+
+    if (estado.hojaNuevoCliente != null) {
+        AppBottomSheet(onDismiss = onCerrarNuevo, skipPartiallyExpanded = true) {
+            NewProducerForm(
+                titulo = "Cliente nuevo",
+                textoGuardar = "Aceptar datos",
+                guardarHabilitado = true,
+                onGuardar = onAceptarNuevo,
+                onCancelar = onCancelarNuevo,
+                altoMinimoCancelar = 48.dp,
+                esEmpresa = estado.esEmpresa,
+                documento = estado.nuevoCliente.documento,
+                nombre = estado.nuevoCliente.nombre,
+                telefono = estado.nuevoCliente.telefono,
+                documentoError = estado.documentoError,
+                nombreError = estado.nombreError,
+                telefonoError = estado.telefonoError,
+                onTipoDocumentoChange = onTipoDocumentoChange,
+                onDocumentoChange = onDocumentoChange,
+                onNombreChange = onNombreChange,
+                onTelefonoChange = onTelefonoChange,
+                // Al salir de un campo, el ViewModel ya puede marcarlo en rojo si quedo mal.
+                onDocumentoSalir = { onSalirDeCampo(CampoCliente.DOCUMENTO) },
+                onNombreSalir = { onSalirDeCampo(CampoCliente.NOMBRE) },
+                onTelefonoSalir = { onSalirDeCampo(CampoCliente.TELEFONO) }
+            )
+        }
+    }
 
     if (mostrarLista) {
         ClientListSheet(
@@ -236,6 +254,9 @@ private fun Paso1Preview(estado: SaleUiState) {
             onNombreChange = {},
             onTelefonoChange = {},
             onContinuar = {},
+            onAceptarNuevo = {},
+            onCancelarNuevo = {},
+            onCerrarNuevo = {},
             onBack = {}
         )
     }
