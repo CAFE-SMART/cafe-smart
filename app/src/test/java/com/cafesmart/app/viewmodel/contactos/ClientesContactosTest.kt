@@ -9,6 +9,7 @@ import com.cafesmart.app.sale.RepositorioDeVentasFalso
 import com.cafesmart.app.viewmodel.sale.SaleViewModel
 import com.cafesmart.app.data.sale.ModoCliente
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -22,6 +23,7 @@ import org.junit.Before
 import org.junit.Test
 
 // Contactos registrados · Clientes (Amelia, orden 16), con el mismo repositorio de Ventas. Casos CON-01 a CON-19 y CON-24.
+@OptIn(ExperimentalCoroutinesApi::class)
 class ClientesContactosTest {
     @Before fun antes() { Dispatchers.setMain(UnconfinedTestDispatcher()) }
     @After fun despues() { Dispatchers.resetMain() }

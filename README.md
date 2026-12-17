@@ -334,7 +334,7 @@ En cada pull request el workflow `CI` corre las pruebas y guarda el reporte:
 | `viewmodel/settings/NegocioInfoRulesTest.kt` | Validación y guardado de Información de empresa (conserva capacidad y bulto)                                                                                  | 10      |
 | `viewmodel/settings/NegocioInfoViewModelTest.kt` | Estado de la pantalla Información de empresa                                                                                                                  | 7       |
 | `viewmodel/settings/CapacidadBodegaTest.kt` | Capacidad de bodega y peso por bulto (reglas, guardado y lectura en Inventario)                                                                               | 13      |
-| `viewmodel/recordatorios/RecordatorioHumedadTest.kt` | Recordatorio de humedad: programar, apagar y encender, reinicio, atajos, texto del aviso y aislamiento por cuenta | 17 | | 1       |
+| `viewmodel/recordatorios/RecordatorioHumedadTest.kt` | Recordatorio de humedad: programar, apagar y encender, reinicio, atajos, texto del aviso y aislamiento por cuenta | 17 |
 
 La tabla muestra las pruebas principales. En total `./gradlew testDebugUnitTest` corre 1.877 pruebas unitarias. El CI del proyecto corre `./gradlew testDebugUnitTest assembleDebug`.
 

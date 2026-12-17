@@ -82,7 +82,7 @@ class MovimientosSubloteViewModelTest {
         assertEquals("Hoy · 10 de diciembre de 2026", ui.grupos.first().etiqueta)
         assertEquals("Venta · Cliente Demo", ui.grupos.first().filas.single().titulo)
         assertEquals("20 kg", ui.resumen!!.salio)
-        assertTrue(ui.resumen!!.cuadra)
+        assertTrue(ui.resumen.cuadra)
     }
 
     // ── Textos de cada fila ───────────────────────────────
