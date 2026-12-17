@@ -58,6 +58,7 @@ private val Cyan = Color(0xFF00E5FF)
 internal fun SplashRoute(
     resolverDestino: () -> DestinoInicial,
     onDestino: (DestinoInicial) -> Unit,
+    motion: Boolean? = null,
 ) {
     var destino by remember { mutableStateOf<DestinoInicial?>(null) }
     var presentacionCompleta by remember { mutableStateOf(false) }
@@ -67,17 +68,21 @@ internal fun SplashRoute(
     LaunchedEffect(destino, presentacionCompleta) {
         if (presentacionCompleta) destino?.let(navegar)
     }
-    SplashScreen { presentacionCompleta = true }
+    SplashScreen(
+        onSplashFinished = { presentacionCompleta = true },
+        motion = motion,
+    )
 }
 
 @Composable
-fun SplashScreen(onSplashFinished: () -> Unit = {}) {
-    val motion = startupMotionEnabled()
+fun SplashScreen(onSplashFinished: () -> Unit = {},
+                 motion: Boolean? = null) {
+    val motionEnabled = motion ?: startupMotionEnabled()
     val latestFinish by rememberUpdatedState(onSplashFinished)
-    val progress = remember { Animatable(if (motion) 0f else 1f) }
-    var showCopy by remember { mutableStateOf(!motion) }
+    val progress = remember { Animatable(if (motionEnabled) 0f else 1f) }
+    var showCopy by remember { mutableStateOf(!motionEnabled) }
     LaunchedEffect(motion) {
-        if (motion) {
+        if (motionEnabled) {
             coroutineScope {
                 launch { progress.animateTo(1f, tween(1400)) }
                 showCopy = true
@@ -88,10 +93,10 @@ fun SplashScreen(onSplashFinished: () -> Unit = {}) {
     StartupArtwork(
         title = "Café Smart",
         subtitle = "Compra, almacena y vende con claridad",
-        motion = motion,
+        motion = motionEnabled,
         showCopy = showCopy,
         logoAlpha = { progress.value },
-        gathering = if (motion) {{ progress.value * 1400f }} else null,
+        gathering = if (motionEnabled) {{ progress.value * 1400f }} else null,
     )
 }
 
