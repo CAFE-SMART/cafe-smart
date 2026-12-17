@@ -253,7 +253,7 @@ Para una sola clase:
 El reporte en HTML queda en `app/build/reports/tests/testDebugUnitTest/index.html` (ábrelo en el navegador) y los resultados en XML en `app/build/test-results/testDebugUnitTest/`.
 
 ### Pruebas instrumentadas sin perder datos
-Las pruebas de `androidTest` necesitan un celular o emulador y no corren en el CI.
+Las pruebas de `androidTest` necesitan un celular o emulador. En el CI corren en un emulador aparte (job `instrumentadas`; ver *Reporte en GitHub Actions*).
 
 **Cuidado:** `connectedAndroidTest`, y «Run» de Android Studio sobre la carpeta `androidTest`, **desinstalan la app y su APK de pruebas al terminar**, con todos sus datos. En un celular donde la app tiene datos que quieres conservar:
 
@@ -269,9 +269,35 @@ Las pruebas de `androidTest` necesitan un celular o emulador y no corren en el C
 Las pruebas usan bases y cuentas sintéticas: nunca la base de la cuenta con la sesión abierta.
 
 ### Reporte en GitHub Actions
-En cada pull request el workflow `CI` corre las pruebas y guarda el reporte:
-- En la pestaña *Summary* de la ejecución hay una tabla con las pruebas, fallos y errores de cada archivo.
-- Al final de esa página, en *Artifacts*, se descarga `reporte-pruebas-junit` (el HTML y los XML; se conserva 14 días).
+En cada pull request el workflow `CI` tiene dos jobs:
+- **`build`** (el check requerido por la protección de `main`): corre las pruebas unitarias con cobertura y compila el APK debug, todo en una sola ejecución de Gradle.
+- **`instrumentadas`**: corre las pruebas de `androidTest` en un emulador (Android 15, API 35) con cobertura. Tarda bastante más que `build` (el emulador arranca en cada ejecución). No es un check requerido.
+
+Los dos fallan si alguna prueba falla. En la pestaña *Summary* de la ejecución hay una tabla con las pruebas de cada archivo (unitarias) y un resumen de cobertura por tipo de prueba. Al final de esa página, en *Artifacts* (se conservan 14 días), se descargan:
+
+| Artefacto | Contenido |
+|---|---|
+| `reporte-pruebas-junit` | HTML y XML de las pruebas unitarias |
+| `cobertura-unitarias` | Reporte de cobertura de las unitarias (HTML y `report.xml`) y los datos de ejecución de JaCoCo |
+| `reporte-pruebas-instrumentadas` | HTML y XML de las pruebas instrumentadas |
+| `cobertura-instrumentadas` | Reporte de cobertura de las instrumentadas y los datos de ejecución (`.ec`) |
+
+Los artefactos se suben aunque un paso falle, cuando el paso alcanzó a generarlos. Si una prueba falla, AGP no genera el reporte de cobertura de ese tipo. Si las pruebas pasan pero el reporte esperado no aparece (por ejemplo, una ruta incorrecta), el paso de resumen de cobertura falla a propósito para que no pase inadvertido.
+
+### Cobertura de las pruebas
+La cobertura usa JaCoCo a través del Android Gradle Plugin y está **apagada por defecto**: se activa con `-Pcobertura=unitarias`, `-Pcobertura=instrumentadas` o `-Pcobertura=true` (las dos) para no instrumentar el APK ni frenar las pruebas del día a día. Mide la variante `debug`. La de instrumentadas sí instrumenta el APK; la de unitarias no.
+
+| Qué | Comando | Reporte |
+|---|---|---|
+| Unitarias (JUnit) | `./gradlew -Pcobertura=unitarias testDebugUnitTest createDebugUnitTestCoverageReport` | `app/build/reports/coverage/test/debug/index.html` |
+| Instrumentadas (celular o emulador conectado) | `./gradlew -Pcobertura=instrumentadas createDebugAndroidTestCoverageReport` | `app/build/reports/coverage/androidTest/debug/connected/index.html` |
+
+Ábrelos en el navegador. La segunda tarea corre `connectedDebugAndroidTest`, así que vale el aviso de *Pruebas instrumentadas sin perder datos*: nunca en un celular con datos que quieras conservar.
+
+**Limitaciones**
+- **No hay un reporte combinado** (unitarias + instrumentadas). El reporte unificado de AGP (`testAllSuites`) requiere AGP 9.5.0-alpha05 o superior y es experimental; el proyecto usa AGP 9.3.3. Sumar o promediar los dos porcentajes daría una cifra engañosa, así que se publican por separado. El 80,62 % «combinado» que se ha compartido sale de Android Studio y este pipeline no lo reproduce.
+- **Origen de las cifras** El reporte de las unitarias de este pipeline reproduce el 28,07 % de «General (JUnit)» que se había compartido (6.050 de 21.552 líneas, medido el 17 de diciembre de 2026). Las cifras de instrumentadas y combinada (70,28 % y 80,62 %) todavía no se han contrastado con el CI.
+- **No hay umbral de cobertura** que haga fallar el CI. Para fijar uno después: tomar los totales de varias ejecuciones del CI en `main`, comprobar que sean estables y usarlos como línea base de no-regresión (no bajar de ese valor), no como un porcentaje arbitrario.
 
 ### Archivos de prueba
 | Archivo | Qué prueba                                                                                                                                                    | Pruebas |
@@ -337,9 +363,9 @@ En cada pull request el workflow `CI` corre las pruebas y guarda el reporte:
 | `viewmodel/recordatorios/RecordatorioHumedadTest.kt` | Recordatorio de humedad: programar, apagar y encender, reinicio, atajos, texto del aviso y aislamiento por cuenta | 17 |
 | `ExampleUnitTest.kt` | Prueba de ejemplo de Android Studio                                                                                                                           | 1       |
 
-La tabla muestra las pruebas principales. En total `./gradlew testDebugUnitTest` corre 1.877 pruebas unitarias. El CI del proyecto corre `./gradlew testDebugUnitTest assembleDebug`.
+La tabla muestra las pruebas principales. En total `./gradlew testDebugUnitTest` corre 1.877 pruebas unitarias. El job `build` del CI corre `./gradlew -Pcobertura=unitarias testDebugUnitTest createDebugUnitTestCoverageReport assembleDebug`.
 
-Las pruebas instrumentadas (`androidTest`: Room real en `data/local/AppDatabaseTest`, `data/local/ComprasRoomTest` e `data/local/InventarioRoomTest`, pantallas de Gastos, selector de fecha, paso 2 de Compras en `ui/screens/purchase/Paso2UsabilidadUiTest` el chulo de `ui/components/ChoiceButtonMarcaUiTest`, pantallas sin prueba previa en `ui/PantallasCuentaYAjustesUiTest`, `ui/inventory/PantallasInventarioUiTest` y `ui/screens/PantallasSecadoYCompraUiTest`, repositorios sobre Room en memoria en `data/local/RepositoriosSobreRoomTest` y preferencias locales en `data/PersistenciaLocalTest`) compilan pero no corren en el CI: necesitan emulador. Para correr una clase: clic derecho sobre ella en Android Studio → Run, o `./gradlew connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.cafesmart.app.data.local.ComprasRoomTest"` (Cubre el documento repetido que podría colarse. Aclaración:cambia la clase por la que se desea probar; `--tests` no funciona con esta tarea).
+Las pruebas instrumentadas (`androidTest`: Room real en `data/local/AppDatabaseTest`, `data/local/ComprasRoomTest` e `data/local/InventarioRoomTest`, pantallas de Gastos, selector de fecha, paso 2 de Compras en `ui/screens/purchase/Paso2UsabilidadUiTest` el chulo de `ui/components/ChoiceButtonMarcaUiTest`, pantallas sin prueba previa en `ui/PantallasCuentaYAjustesUiTest`, `ui/inventory/PantallasInventarioUiTest` y `ui/screens/PantallasSecadoYCompraUiTest`, repositorios sobre Room en memoria en `data/local/RepositoriosSobreRoomTest` y preferencias locales en `data/PersistenciaLocalTest`) corren en el CI en un emulador (job `instrumentadas`) y también se pueden correr en local. Para correr una clase: clic derecho sobre ella en Android Studio → Run, o `./gradlew connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=com.cafesmart.app.data.local.ComprasRoomTest"` (Cubre el documento repetido que podría colarse. Aclaración:cambia la clase por la que se desea probar; `--tests` no funciona con esta tarea).
 Ojo: ese comando desinstala la app del emulador al terminar (borra la sesión y el negocio guardado).
 
 ## Flujo de trabajo en Git (trunk-based)

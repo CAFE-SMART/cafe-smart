@@ -17,7 +17,7 @@ App Android (Kotlin + Jetpack Compose) que digitaliza compra, inventario, secado
 - Todas las pruebas y el APK: `./gradlew testDebugUnitTest assembleDebug`.
 - Una clase: `./gradlew :app:testDebugUnitTest --tests "*NombreDeLaClase"`.
 - Para probar un PR sin tocar tu carpeta: worktree temporal, copiar `local.properties` y `app/google-services.json.example` como `google-services.json`.
-- Las pruebas de `androidTest` no corren en el CI; necesitan emulador.
+- Las pruebas de `androidTest` necesitan emulador o celular; en el CI corren en el job `instrumentadas` (no requerido). Cobertura: `-Pcobertura=unitarias|instrumentadas|true` (ver README, "Cobertura de las pruebas").
 
 ## Dónde está cada cosa
 - `app/src/main/java/com/cafesmart/app/`: `ui/` (pantallas Compose), `viewmodel/` (estado y reglas puras), `data/` (modelo, repositorios, datos de ejemplo), `navigation/` (`Routes.kt` y `AppNavHost.kt`).

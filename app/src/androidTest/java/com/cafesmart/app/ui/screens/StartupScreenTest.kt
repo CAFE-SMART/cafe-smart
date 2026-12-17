@@ -39,6 +39,7 @@ class StartupScreenTest {
                 SplashRoute(
                     resolverDestino = { resolutions++; DestinoInicial.LOGIN },
                     onDestino = { navigations++; destination.value = it },
+                    motion= true,
                 )
             } else {
                 Text("Destino: ${destination.value}")
@@ -108,5 +109,14 @@ class StartupScreenTest {
             compose.onNodeWithText("Preparando tu experiencia…").assertIsDisplayed()
             compose.onNode(progress).assertIsDisplayed()
         }
+    }
+    @Test fun splashWithMotionDisabledFinishesImmediately() {
+        var finished = false
+        compose.setContent {
+            SplashScreen(onSplashFinished = { finished = true }, motion = false)
+        }
+        compose.onNodeWithText("Café Smart").assertIsDisplayed()
+        compose.onNodeWithText("Compra, almacena y vende con claridad").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(true, finished) }
     }
 }

@@ -5,6 +5,7 @@ on:
     branches: [main]
 
 jobs:
+  # Este job conserva el nombre `build`: es el check requerido por la protección de `main`.
   build:
     runs-on: ubuntu-latest
     steps:
@@ -25,8 +26,11 @@ jobs:
       - name: Permisos de gradlew
         run: chmod +x gradlew
 
-      - name: Tests y build
-        run: ./gradlew testDebugUnitTest assembleDebug
+      # Una sola invocación de Gradle, como antes: falla el job si una prueba falla o el APK no compila.
+      # -Pcobertura=unitarias mide solo las unitarias; no instrumenta el APK que arma assembleDebug.
+      - name: Pruebas unitarias con cobertura y APK debug
+        id: unitarias
+        run: ./gradlew -Pcobertura=unitarias testDebugUnitTest createDebugUnitTestCoverageReport assembleDebug
 
       - name: Resumen de pruebas JUnit
         if: always()
@@ -46,6 +50,10 @@ jobs:
             done
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Resumen de cobertura de las unitarias
+        if: always()
+        run: python3 .github/scripts/resumen_cobertura.py app/build/reports/coverage/test/debug/report.xml "Cobertura de las pruebas unitarias (JUnit)" "${{ steps.unitarias.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Guardar reporte de pruebas
         if: always()
         uses: actions/upload-artifact@v4
@@ -54,5 +62,85 @@ jobs:
           path: |
             app/build/reports/tests/testDebugUnitTest/
             app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Guardar cobertura de las unitarias
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-unitarias
+          path: |
+            app/build/reports/coverage/test/
+            app/build/outputs/unit_test_code_coverage/
+          if-no-files-found: warn
+          retention-days: 14
+
+  # Pruebas instrumentadas en un solo emulador (Android 15, API 35). Corren aparte de `build`
+  # para que un emulador lento o inestable no bloquee las unitarias.
+  instrumentadas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Crear google-services.json de ejemplo
+        run: cp app/google-services.json.example app/google-services.json
+
+      - name: Permisos de gradlew
+        run: chmod +x gradlew
+
+      # El emulador necesita KVM; en los runners de Linux hay que dar permiso a todos los usuarios.
+      - name: Habilitar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # createDebugAndroidTestCoverageReport ejecuta connectedDebugAndroidTest y, si pasa, genera el reporte.
+      # Si una prueba falla, el paso falla (y los reportes de fallos se suben igual en el paso siguiente).
+      - name: Pruebas instrumentadas con cobertura (emulador)
+        id: instrumentadas
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          script: ./gradlew -Pcobertura=instrumentadas createDebugAndroidTestCoverageReport
+
+      - name: Resumen de cobertura de las instrumentadas
+        if: always()
+        run: python3 .github/scripts/resumen_cobertura.py app/build/reports/coverage/androidTest/debug/connected/report.xml "Cobertura de las pruebas instrumentadas (emulador)" "${{ steps.instrumentadas.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Guardar reporte de pruebas instrumentadas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporte-pruebas-instrumentadas
+          path: |
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Guardar cobertura de las instrumentadas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-instrumentadas
+          path: |
+            app/build/reports/coverage/androidTest/
+            app/build/outputs/code_coverage/
           if-no-files-found: warn
           retention-days: 14

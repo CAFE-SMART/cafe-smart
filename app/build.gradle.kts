@@ -10,6 +10,15 @@ plugins {
 // Sin la propiedad (o en release) la app nunca crea datos de ejemplo. Ver README, "Modo demostración".
 val cafeSmartDemo = (findProperty("cafeSmartDemo") as String?)?.trim().equals("true", ignoreCase = true)
 
+// Cobertura de pruebas (variante debug), solo si se pide: -Pcobertura=unitarias | instrumentadas | true (las dos).
+// La de instrumentadas instrumenta el APK, así que `unitarias` permite medir sin alterar lo que arma assembleDebug.
+val cafeSmartCoberturaModo = (findProperty("cobertura") as String?)?.trim()?.lowercase()
+require(cafeSmartCoberturaModo == null || cafeSmartCoberturaModo in listOf("true", "false", "unitarias", "instrumentadas")) {
+    "Valor no válido para -Pcobertura: '$cafeSmartCoberturaModo'. Usa unitarias, instrumentadas, true o false."
+}
+val cafeSmartCoberturaUnitarias = cafeSmartCoberturaModo == "true" || cafeSmartCoberturaModo == "unitarias"
+val cafeSmartCoberturaInstrumentadas = cafeSmartCoberturaModo == "true" || cafeSmartCoberturaModo == "instrumentadas"
+
 android {
     namespace = "com.cafesmart.app"
     compileSdk {
@@ -29,6 +38,10 @@ android {
     buildTypes {
         debug {
             buildConfigField("boolean", "DATOS_DEMO", cafeSmartDemo.toString())
+            // Cobertura JaCoCo (de AGP): apagada por defecto para no instrumentar el APK ni frenar las
+            // pruebas del día a día. Ver README, "Cobertura de las pruebas".
+            enableUnitTestCoverage = cafeSmartCoberturaUnitarias
+            enableAndroidTestCoverage = cafeSmartCoberturaInstrumentadas
         }
         release {
             // En release el modo demostración no existe, aunque se pase la propiedad.
