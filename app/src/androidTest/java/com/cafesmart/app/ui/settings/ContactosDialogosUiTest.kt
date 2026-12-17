@@ -142,7 +142,7 @@ class ContactosDialogosUiTest {
     private fun relacion(a: Color, b: Color): Double {
         val la = a.luminance() + 0.05
         val lb = b.luminance() + 0.05
-        return (maxOf(la, lb) / minOf(la, lb)).toDouble()
+        return (maxOf(la, lb) / minOf(la, lb))
     }
 
     /** El fondo del diálogo con [titulo] es blanco, no el lila por defecto de Material 3. */

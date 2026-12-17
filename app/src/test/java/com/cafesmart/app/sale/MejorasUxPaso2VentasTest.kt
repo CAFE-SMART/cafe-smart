@@ -2,6 +2,7 @@ package com.cafesmart.app.sale
 
 import com.cafesmart.app.data.model.Calidad
 import com.cafesmart.app.data.model.TipoCafe
+import com.cafesmart.app.viewmodel.sale.claveGrupo
 import com.cafesmart.app.viewmodel.MAX_CARACTERES_BUSQUEDA
 import com.cafesmart.app.viewmodel.sale.MENSAJE_REVISA_CAMPOS
 import com.cafesmart.app.viewmodel.sale.MENSAJE_REVISA_CAMPOS_PASO2
@@ -254,5 +255,10 @@ class MejorasUxPaso2VentasTest {
 
     @Test fun conTecladoYCasiSinAltoElPieSeOculta() {
         assertEquals(ModoPiePaso2.OCULTO, modoPiePaso2(150f, 1f, tecladoAbierto = true))
+    }
+    @Test
+    fun claveGrupoIncluyeElNombreDeLaCalidad() {
+        assertEquals("calidad-BUENA", claveGrupo(Calidad.BUENA))
+        assertEquals("calidad-REGULAR", claveGrupo(Calidad.REGULAR))
     }
 }
